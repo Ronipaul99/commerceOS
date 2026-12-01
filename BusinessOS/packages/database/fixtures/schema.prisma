@@ -187,3 +187,158 @@ model FileJob {
   @@index([state, leaseUntil, id], map: "file_jobs_lease_idx")
   @@map("file_jobs")
 }
+
+model OwnerUser {
+  id String @id @db.Uuid
+  status String
+  securityVersion BigInt @default(1) @map("security_version")
+  securityChangedAt DateTime @default(now()) @map("security_changed_at") @db.Timestamptz(6)
+  mfaEnrolledAt DateTime? @map("mfa_enrolled_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  email OwnerVerifiedEmail?
+  identities OwnerIdentity[]
+  sessions OwnerSession[]
+  flows OwnerIdentityFlow[]
+  passkeys OwnerPasskey[]
+  audit OwnerAudit[]
+
+  @@map("users")
+}
+
+model OwnerVerifiedEmail {
+  id String @id @db.Uuid
+  userId String @unique @map("user_id") @db.Uuid
+  addressDigest Bytes @unique @map("address_digest")
+  sealedAddress Bytes @map("sealed_address")
+  verifiedAt DateTime @default(now()) @map("verified_at") @db.Timestamptz(6)
+  user OwnerUser @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("user_verified_emails")
+}
+
+model OwnerIdentity {
+  id String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  method String
+  issuerKey String @map("issuer_key") @db.VarChar(64)
+  providerSubject String @map("provider_subject") @db.VarChar(255)
+  verifiedAt DateTime @default(now()) @map("verified_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user OwnerUser @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions OwnerSession[]
+
+  @@unique([issuerKey, providerSubject])
+  @@unique([id, userId])
+  @@map("user_identities")
+}
+
+model OwnerSession {
+  id String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  identityId String @map("identity_id") @db.Uuid
+  securityVersion BigInt @map("security_version")
+  generation Int @default(1)
+  authenticatedAt DateTime @default(now()) @map("authenticated_at") @db.Timestamptz(6)
+  elevatedUntil DateTime? @map("elevated_until") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastRotatedAt DateTime @default(now()) @map("last_rotated_at") @db.Timestamptz(6)
+  idleExpiresAt DateTime @map("idle_expires_at") @db.Timestamptz(6)
+  absoluteExpiresAt DateTime @map("absolute_expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revocationReason String? @map("revocation_reason")
+  user OwnerUser @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  identity OwnerIdentity @relation(fields: [identityId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  refresh OwnerRefreshCredential[]
+  flows OwnerIdentityFlow[]
+  audit OwnerAudit[]
+
+  @@unique([id, userId])
+  @@index([userId, revokedAt])
+  @@map("sessions")
+}
+
+model OwnerRefreshCredential {
+  sessionId String @map("session_id") @db.Uuid
+  generation Int
+  credentialDigest Bytes @unique @map("credential_digest")
+  issuedAt DateTime @default(now()) @map("issued_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  usedAt DateTime? @map("used_at") @db.Timestamptz(6)
+  session OwnerSession @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([sessionId, generation])
+  @@map("session_refresh_credentials")
+}
+
+model OwnerIdentityFlow {
+  id String @id @db.Uuid
+  method String
+  purpose String
+  bindingDigest Bytes @map("binding_digest")
+  status String @default("PENDING")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+  userId String? @map("user_id") @db.Uuid
+  sessionId String? @map("session_id") @db.Uuid
+  securityVersion BigInt? @map("security_version")
+  parentFlowId String? @map("parent_flow_id") @db.Uuid
+  proofDigest Bytes @map("proof_digest")
+  addressDigest Bytes? @map("address_digest")
+  sealedContext Bytes? @map("sealed_context")
+  attemptsLeft Int @default(1) @map("attempts_left")
+  user OwnerUser? @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  session OwnerSession? @relation(fields: [sessionId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  parent OwnerIdentityFlow? @relation("OwnerFlowParent", fields: [parentFlowId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  children OwnerIdentityFlow[] @relation("OwnerFlowParent")
+  delivery OwnerEmailDelivery?
+
+  @@index([expiresAt])
+  @@index([bindingDigest, purpose])
+  @@map("identity_flows")
+}
+
+model OwnerPasskey {
+  id String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  credentialId String @unique @map("credential_id") @db.VarChar(1024)
+  publicKey Bytes @map("public_key")
+  signatureCount BigInt @map("signature_count")
+  kind String
+  enrolledAt DateTime @default(now()) @map("enrolled_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  user OwnerUser @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId])
+  @@map("user_passkeys")
+}
+
+model OwnerEmailDelivery {
+  id String @id @db.Uuid
+  flowId String @unique @map("flow_id") @db.Uuid
+  payload Bytes?
+  state String @default("PENDING")
+  attempts Int @default(0)
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(6)
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  flow OwnerIdentityFlow @relation(fields: [flowId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([state, nextAttemptAt])
+  @@map("identity_email_deliveries")
+}
+
+model OwnerAudit {
+  id String @id @db.Uuid
+  userId String? @map("user_id") @db.Uuid
+  sessionId String? @map("session_id") @db.Uuid
+  event String
+  requestId String @map("request_id") @db.VarChar(64)
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  user OwnerUser? @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  session OwnerSession? @relation(fields: [sessionId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, occurredAt, id])
+  @@map("identity_audit")
+}

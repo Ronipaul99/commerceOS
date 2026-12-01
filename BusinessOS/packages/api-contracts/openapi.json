@@ -500,6 +500,811 @@
           }
         }
       }
+    },
+    "/api/v1/auth/google/start": {
+      "post": {
+        "operationId": "startOwnerGoogle",
+        "x-businessos-browser": true,
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleAuthStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleAuthorization"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google/callback": {
+      "post": {
+        "operationId": "completeOwnerGoogle",
+        "x-businessos-callback": true,
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "state"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "error": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "error",
+                      "state"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Continue through a fixed BusinessOS route"
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/email/start": {
+      "post": {
+        "operationId": "startOwnerEmail",
+        "x-businessos-browser": true,
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerEmailStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerEmailChallenge"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/email/verify": {
+      "post": {
+        "operationId": "verifyOwnerEmail",
+        "x-businessos-browser": true,
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerEmailProof"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerEmailResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/enrollment/verify-contact": {
+      "post": {
+        "operationId": "verifyOwnerEnrollmentContact",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerEnrollmentProof"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerEmailChallenge"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Contact verified"
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/enrollment/options": {
+      "post": {
+        "operationId": "startOwnerPasskeyEnrollment",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerEnrollmentKind"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPasskeyEnrollOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/enrollment/verify": {
+      "post": {
+        "operationId": "finishOwnerPasskeyEnrollment",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerPasskeyRegistration"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/step-up/options": {
+      "post": {
+        "operationId": "startOwnerStepUp",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPasskeyProofOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/step-up/verify": {
+      "post": {
+        "operationId": "finishOwnerStepUp",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerPasskeyAssertion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/recovery/options": {
+      "post": {
+        "operationId": "startOwnerRecoveryProof",
+        "x-businessos-browser": true,
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPasskeyProofOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/recovery/verify": {
+      "post": {
+        "operationId": "finishOwnerRecoveryProof",
+        "x-businessos-browser": true,
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerPasskeyAssertion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "operationId": "getOwnerSession",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          },
+          {
+            "OwnerRefreshCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerSessionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "operationId": "refreshOwnerSession",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerRefreshCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "logoutOwner",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          },
+          {
+            "OwnerRefreshCookie": []
+          },
+          {}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "operationId": "logoutAllOwnerSessions",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -522,6 +1327,16 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "OwnerSessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-businessos-session"
+      },
+      "OwnerRefreshCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-businessos-refresh"
       }
     },
     "responses": {
@@ -532,6 +1347,16 @@
             "$ref": "#/components/headers/RequestId"
           }
         },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "OwnerAuthRejected": {
+        "description": "Request rejected",
         "content": {
           "application/json": {
             "schema": {
@@ -748,6 +1573,571 @@
           "failure"
         ],
         "additionalProperties": false
+      },
+      "EmptyAuthBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "GoogleAuthStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "intent": {
+            "type": "string",
+            "enum": [
+              "REGISTER",
+              "LOGIN"
+            ]
+          }
+        },
+        "required": [
+          "intent"
+        ]
+      },
+      "GoogleAuthorization": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "authorizationUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "authorizationUrl"
+        ]
+      },
+      "OwnerEmailStart": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "intent": {
+                "type": "string",
+                "enum": [
+                  "REGISTER",
+                  "LOGIN",
+                  "RECOVER"
+                ]
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "maxLength": 254
+              }
+            },
+            "required": [
+              "intent",
+              "email"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "intent": {
+                "type": "string",
+                "enum": [
+                  "CONFIRM_GOOGLE_EMAIL"
+                ]
+              }
+            },
+            "required": [
+              "intent"
+            ]
+          }
+        ]
+      },
+      "OwnerEmailProof": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          }
+        },
+        "required": [
+          "challengeId",
+          "code"
+        ]
+      },
+      "OwnerEmailChallenge": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "next": {
+            "type": "string",
+            "enum": [
+              "ENTER_CODE"
+            ]
+          }
+        },
+        "required": [
+          "challengeId",
+          "next"
+        ]
+      },
+      "OwnerEmailResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "next": {
+            "type": "string",
+            "enum": [
+              "ACCOUNT",
+              "RECOVERY_PROOF",
+              "SIGN_IN"
+            ]
+          }
+        },
+        "required": [
+          "next"
+        ]
+      },
+      "OwnerEnrollmentProof": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "START"
+                ]
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "VERIFY"
+                ]
+              },
+              "challengeId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "code": {
+                "type": "string",
+                "pattern": "^[0-9]{6}$"
+              }
+            },
+            "required": [
+              "action",
+              "challengeId",
+              "code"
+            ]
+          }
+        ]
+      },
+      "OwnerEnrollmentKind": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PRIMARY",
+              "BACKUP"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "OwnerPasskeyEnrollOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "flowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publicKey": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "challenge": {
+                "type": "string"
+              },
+              "rp": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "user": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "displayName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "displayName"
+                ]
+              },
+              "pubKeyCredParams": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "public-key"
+                      ]
+                    },
+                    "alg": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "alg"
+                  ]
+                }
+              },
+              "timeout": {
+                "type": "integer"
+              },
+              "excludeCredentials": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "public-key"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ]
+                }
+              },
+              "authenticatorSelection": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "userVerification": {
+                    "type": "string",
+                    "enum": [
+                      "required"
+                    ]
+                  }
+                },
+                "required": [
+                  "userVerification"
+                ]
+              }
+            },
+            "required": [
+              "challenge",
+              "rp",
+              "user",
+              "pubKeyCredParams",
+              "timeout",
+              "excludeCredentials",
+              "authenticatorSelection"
+            ]
+          }
+        },
+        "required": [
+          "flowId",
+          "publicKey"
+        ]
+      },
+      "OwnerPasskeyProofOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "flowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publicKey": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "challenge": {
+                "type": "string"
+              },
+              "rpId": {
+                "type": "string"
+              },
+              "timeout": {
+                "type": "integer"
+              },
+              "allowCredentials": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "public-key"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ]
+                }
+              },
+              "userVerification": {
+                "type": "string",
+                "enum": [
+                  "required"
+                ]
+              }
+            },
+            "required": [
+              "challenge",
+              "rpId",
+              "timeout",
+              "allowCredentials",
+              "userVerification"
+            ]
+          }
+        },
+        "required": [
+          "flowId",
+          "publicKey"
+        ]
+      },
+      "OwnerPasskeyRegistration": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "flowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "credential": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "rawId": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "public-key"
+                ]
+              },
+              "response": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "clientDataJSON": {
+                    "type": "string"
+                  },
+                  "attestationObject": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "clientDataJSON",
+                  "attestationObject"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "rawId",
+              "type",
+              "response"
+            ]
+          }
+        },
+        "required": [
+          "flowId",
+          "credential"
+        ]
+      },
+      "OwnerPasskeyAssertion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "flowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "credential": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "rawId": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "public-key"
+                ]
+              },
+              "response": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "clientDataJSON": {
+                    "type": "string"
+                  },
+                  "authenticatorData": {
+                    "type": "string"
+                  },
+                  "signature": {
+                    "type": "string"
+                  },
+                  "userHandle": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "clientDataJSON",
+                  "authenticatorData",
+                  "signature",
+                  "userHandle"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "rawId",
+              "type",
+              "response"
+            ]
+          }
+        },
+        "required": [
+          "flowId",
+          "credential"
+        ]
+      },
+      "OwnerSessionView": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE"
+                ]
+              },
+              "userId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "assurance": {
+                "type": "string",
+                "enum": [
+                  "STANDARD",
+                  "ELEVATED"
+                ]
+              },
+              "accessExpiresAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "csrfToken": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "userId",
+              "assurance",
+              "accessExpiresAt",
+              "csrfToken"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "REFRESH_REQUIRED"
+                ]
+              },
+              "csrfToken": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "csrfToken"
+            ]
+          }
+        ]
       }
     },
     "parameters": {

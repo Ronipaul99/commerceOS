@@ -1,0 +1,38 @@
+.surface {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: clamp(1.25rem, 5vw, 4rem);
+  background: #eff5f2;
+  color: #17352d;
+}
+.card {
+  display: grid;
+  gap: 1.125rem;
+  width: min(100%, 28rem);
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  background: #fff;
+  border: 1px solid #cbd9d1;
+  border-radius: 1.25rem;
+}
+.card h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1.15; letter-spacing: -.035em; }
+.card h2 { margin: 0; font-size: 1.15rem; }
+.brand { margin: 0; color: #265c4d; font-weight: 700; }
+.card p { margin: 0; }
+.form { display: grid; gap: .75rem; }
+.card label { font-weight: 600; }
+.card input, .card button {
+  width: 100%;
+  min-height: 44px;
+  padding: .625rem .75rem;
+  font: inherit;
+  border-radius: .625rem;
+}
+.card input { border: 1px solid #758b80; color: inherit; background: #fff; }
+.card button { border: 1px solid #17604b; background: #17604b; color: white; font-weight: 600; cursor: pointer; }
+.card .secondary { color: #174c3e; background: white; }
+.card button:disabled { opacity: .6; cursor: wait; }
+.card :focus-visible { outline: 3px solid #20795f; outline-offset: 3px; }
+.card a { color: #145d4a; text-decoration: underline; text-underline-offset: .2em; }
+.links { display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; }
+.message { border-left: 3px solid #20795f; padding-left: .75rem; }

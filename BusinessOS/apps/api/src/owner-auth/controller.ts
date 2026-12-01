@@ -1,0 +1,347 @@
+import {
+  BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpException, Inject, Post, Req, Res,
+  ServiceUnavailableException, UnauthorizedException,
+} from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import type { ServerResponse } from "node:http";
+import { PublicRoute } from "../http/contract.js";
+import type { ContractRequest } from "../http/contract.js";
+import type { ProtectedConfig } from "../security/config.js";
+import { secured, serializeSessionCookie, sessionCookieName } from "../security/http.js";
+import { randomProof, uuid } from "./crypto.js";
+import { OwnerIdentity } from "./service.js";
+import type { EmailPurpose } from "./types.js";
+
+export const ownerConfig = Symbol("owner-auth-config");
+const refreshCookie = "__Host-businessos-refresh";
+const googleCookie = "__Host-businessos-google";
+const proofCookie = "__Host-businessos-proof";
+const opaque = /^[A-Za-z0-9_-]{43}$/;
+const cookieValue = /^[A-Za-z0-9._~-]{1,2048}$/;
+const unauthorized = () => new UnauthorizedException();
+
+function fields(value: unknown, ...names: string[]) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new BadRequestException();
+  const record = value as Record<string, unknown>;
+  if (Object.keys(record).length !== names.length || names.some(name => !Object.hasOwn(record, name))) {
+    throw new BadRequestException();
+  }
+  return record;
+}
+
+function string(value: unknown, pattern: RegExp) {
+  if (typeof value !== "string" || !pattern.test(value)) throw new BadRequestException();
+  return value;
+}
+
+function credentialInput(value: unknown, registration: boolean) {
+  const input = fields(value, "id", "rawId", "type", "response");
+  if (input.type !== "public-key") throw new BadRequestException();
+  const id = string(input.id, /^[A-Za-z0-9_-]{1,1024}$/);
+  if (id !== string(input.rawId, /^[A-Za-z0-9_-]{1,1024}$/)) throw new BadRequestException();
+  const keys = registration ? ["clientDataJSON", "attestationObject"] : ["clientDataJSON", "authenticatorData", "signature", "userHandle"];
+  const response = fields(input.response, ...keys);
+  for (const field of keys) {
+    if (field === "userHandle" && response[field] === null) continue;
+    string(response[field], /^[A-Za-z0-9_-]{1,16384}$/);
+  }
+  return { id, rawId: id, type: "public-key", response };
+}
+
+function header(req: ContractRequest, name: string) {
+  const values = req.rawHeaders.reduce<string[]>((items, entry, index) => {
+    if (index % 2 === 0 && entry.toLowerCase() === name) items.push(req.rawHeaders[index + 1]!);
+    return items;
+  }, []);
+  if (values.length > 1) throw new BadRequestException();
+  return values[0];
+}
+
+function cookie(req: ContractRequest, name: string) {
+  const matches = (req.headers.cookie ?? "").split(";").map(part => part.trim())
+    .filter(part => part.startsWith(name + "="));
+  if (matches.length > 1) throw unauthorized();
+  const value = matches[0]?.slice(name.length + 1);
+  if (value !== undefined && !cookieValue.test(value)) throw unauthorized();
+  return value;
+}
+
+function set(res: ServerResponse, ...cookies: string[]) {
+  const previous = res.getHeader("set-cookie");
+  res.setHeader("Set-Cookie", [...(Array.isArray(previous) ? previous : []), ...cookies]);
+}
+function cookieHeader(name: string, value = "", maxAge = 0, sameSite = "Lax") {
+  return name + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=" + sameSite + "; Max-Age=" + String(maxAge);
+}
+function finish(res: ServerResponse, session: { access: string; refresh: string }) {
+  set(res, serializeSessionCookie(session.access), cookieHeader(refreshCookie, session.refresh, 900));
+}
+function clear(res: ServerResponse) {
+  set(res, cookieHeader(sessionCookieName), cookieHeader(refreshCookie), cookieHeader(proofCookie));
+}
+function redirect(res: ServerResponse, location: string) {
+  res.statusCode = 303;
+  res.setHeader("Location", location);
+  res.end();
+}
+
+@PublicRoute()
+@Controller("api/v1/auth")
+export class OwnerAuthController {
+  constructor(@Inject(OwnerIdentity) private readonly identity: OwnerIdentity,
+    @Inject(ownerConfig) private readonly config: ProtectedConfig) {}
+
+  private boundary(req: ContractRequest, origin?: string) {
+    if (!secured(req, this.config) || header(req, "authorization") !== undefined
+        || (origin && header(req, "origin") !== origin)) throw new ForbiddenException();
+  }
+
+  private write(req: ContractRequest, origin = this.identity.options.origin, type = "application/json") {
+    this.boundary(req, origin);
+    if (header(req, "content-type")?.split(";", 1)[0]?.trim().toLowerCase() !== type) {
+      throw new HttpException("Unsupported media type", 415);
+    }
+  }
+
+  private async limit(req: ContractRequest, operation: string, limit: number) {
+    const network = req.socket.remoteAddress;
+    if (!network) throw new ServiceUnavailableException();
+    if (!await this.identity.limit(operation + ":" + network, limit, 60)) {
+      throw new HttpException("Too many requests", 429);
+    }
+  }
+
+  private async session(req: ContractRequest) {
+    const token = cookie(req, sessionCookieName);
+    const found = await this.identity.fromAccess(token);
+    if (!token || !found) throw unauthorized();
+    this.identity.requireCsrf(found.session.id, found.session.generation, header(req, "x-csrf-token"));
+    return { ...found, token };
+  }
+
+  private binding(req: ContractRequest, res?: ServerResponse) {
+    const previous = cookie(req, proofCookie);
+    if (previous && opaque.test(previous)) return previous;
+    if (!res) throw unauthorized();
+    const proof = randomProof();
+    set(res, cookieHeader(proofCookie, proof, 300));
+    return proof;
+  }
+
+  @Post("google/start")
+  async googleStart(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.write(req);
+    await this.limit(req, "google-start", 20);
+    const intent = fields(body, "intent").intent;
+    if (intent !== "REGISTER" && intent !== "LOGIN") throw new BadRequestException();
+    const binding = randomProof();
+    const authorizationUrl = await this.identity.startGoogle(intent, binding);
+    set(res, cookieHeader(googleCookie, binding, 300, "None"));
+    return { authorizationUrl };
+  }
+
+  @Post("google/callback")
+  async googleCallback(@Body() body: unknown, @Req() req: ContractRequest, @Res() res: ServerResponse) {
+    this.write(req, this.identity.options.google.origin, "application/x-www-form-urlencoded");
+    await this.limit(req, "google-finish", 30);
+    const binding = cookie(req, googleCookie);
+    if (!binding || !opaque.test(binding)) throw unauthorized();
+    const hasCode = Boolean(body && typeof body === "object" && Object.hasOwn(body, "code"));
+    const input = fields(body, "state", hasCode ? "code" : "error");
+    const state = string(input.state, opaque);
+    const code = hasCode ? string(input.code, /^[A-Za-z0-9._~/-]{1,1024}$/) : undefined;
+    const proof = randomProof();
+    const result = await this.identity.finishGoogle(state, binding, code, proof, randomUUID());
+    set(res, cookieHeader(googleCookie, "", 0, "None"));
+    if (result === "CONFIRM_EMAIL") {
+      set(res, cookieHeader(proofCookie, proof, 300));
+      redirect(res, "/register?step=verify-email");
+    } else if (result) {
+      finish(res, result);
+      redirect(res, "/account");
+    } else redirect(res, "/sign-in?result=retry");
+  }
+
+  @Post("email/start")
+  @HttpCode(202)
+  async emailStart(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.write(req);
+    await this.limit(req, "email-start", 15);
+    const continuation = Boolean(body && typeof body === "object" && "intent" in body && body.intent === "CONFIRM_GOOGLE_EMAIL");
+    const input = continuation ? fields(body, "intent") : fields(body, "intent", "email");
+    const { intent } = input;
+    if (intent !== "REGISTER" && intent !== "LOGIN" && intent !== "RECOVER" && intent !== "CONFIRM_GOOGLE_EMAIL") {
+      throw new BadRequestException();
+    }
+    const purpose: EmailPurpose = intent === "RECOVER" ? "RECOVER_EMAIL" : intent;
+    return this.identity.startEmail(purpose, continuation ? undefined : string(input.email, /^.{3,254}$/),
+      this.binding(req, continuation ? undefined : res));
+  }
+
+  @Post("email/verify")
+  @HttpCode(200)
+  async emailVerify(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.write(req);
+    await this.limit(req, "email-verify", 30);
+    const { challengeId, code } = fields(body, "challengeId", "code");
+    const result = await this.identity.verifyEmail(string(challengeId, uuid), string(code, /^\d{6}$/), this.binding(req), randomUUID());
+    if (!result || result === "CONTACT_VERIFIED") throw unauthorized();
+    if (result === "RECOVERY_PROOF") return { next: result };
+    if (result === "SIGN_IN") {
+      clear(res);
+      return { next: result };
+    }
+    set(res, cookieHeader(proofCookie));
+    finish(res, result);
+    return { next: "ACCOUNT" };
+  }
+
+  @Post("mfa/enrollment/verify-contact")
+  async verifyContact(@Body() body: unknown, @Req() req: ContractRequest, @Res() res: ServerResponse) {
+    this.write(req);
+    await this.limit(req, "enroll-contact", 15);
+    const { session } = await this.session(req);
+    if (body && typeof body === "object" && "action" in body && body.action === "START") {
+      fields(body, "action");
+      const result = await this.identity.startEmail("VERIFY_ENROLLMENT_CONTACT", undefined, this.binding(req, res), session);
+      res.statusCode = 202;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(result));
+      return;
+    }
+    const { action, challengeId, code } = fields(body, "action", "challengeId", "code");
+    if (action !== "VERIFY") throw new BadRequestException();
+    if (await this.identity.verifyEmail(string(challengeId, uuid), string(code, /^\d{6}$/),
+      this.binding(req), randomUUID(), session) !== "CONTACT_VERIFIED") throw unauthorized();
+    res.statusCode = 204;
+    res.end();
+  }
+
+  @Post("mfa/enrollment/options")
+  @HttpCode(200)
+  async enrollmentOptions(@Body() body: unknown, @Req() req: ContractRequest) {
+    this.write(req);
+    await this.limit(req, "enroll-options", 15);
+    const { session, token } = await this.session(req);
+    const { kind } = fields(body, "kind");
+    if (kind !== "PRIMARY" && kind !== "BACKUP") throw new BadRequestException();
+    return this.identity.passkeyOptions(kind === "PRIMARY" ? "ENROLL_PRIMARY" : "ENROLL_BACKUP", token, session);
+  }
+
+  @Post("mfa/enrollment/verify")
+  @HttpCode(204)
+  async enrollmentVerify(@Body() body: unknown, @Req() req: ContractRequest) {
+    this.write(req);
+    await this.limit(req, "enroll-verify", 15);
+    const { session, token } = await this.session(req);
+    const { flowId, credential } = fields(body, "flowId", "credential");
+    if (await this.identity.passkeyFinish(string(flowId, uuid), "enrollment", credentialInput(credential, true),
+      token, randomUUID(), session) !== "COMPLETE") {
+      throw unauthorized();
+    }
+  }
+
+  @Post("mfa/step-up/options")
+  @HttpCode(200)
+  async stepUpOptions(@Body() body: unknown, @Req() req: ContractRequest) {
+    this.write(req);
+    fields(body);
+    await this.limit(req, "step-up-options", 15);
+    const { session, token } = await this.session(req);
+    return this.identity.passkeyOptions("STEP_UP", token, session);
+  }
+
+  @Post("mfa/step-up/verify")
+  @HttpCode(204)
+  async stepUpVerify(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.write(req);
+    await this.limit(req, "step-up-verify", 15);
+    const { session, token } = await this.session(req);
+    const { flowId, credential } = fields(body, "flowId", "credential");
+    const result = await this.identity.passkeyFinish(string(flowId, uuid), "step-up", credentialInput(credential, false),
+      token, randomUUID(), session);
+    if (!result || result === "COMPLETE") throw unauthorized();
+    finish(res, result);
+  }
+
+  @Post("recovery/options")
+  @HttpCode(200)
+  async recoverOptions(@Body() body: unknown, @Req() req: ContractRequest) {
+    this.write(req);
+    fields(body);
+    await this.limit(req, "recover-options", 10);
+    return this.identity.passkeyOptions("RECOVER_BACKUP", this.binding(req));
+  }
+
+  @Post("recovery/verify")
+  @HttpCode(204)
+  async recoverVerify(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.write(req);
+    await this.limit(req, "recover-verify", 10);
+    const { flowId, credential } = fields(body, "flowId", "credential");
+    if (await this.identity.passkeyFinish(string(flowId, uuid), "recovery", credentialInput(credential, false),
+      this.binding(req), randomUUID()) !== "COMPLETE") {
+      throw unauthorized();
+    }
+    clear(res);
+  }
+
+  @Get("session")
+  async sessionView(@Req() req: ContractRequest) {
+    this.boundary(req);
+    const providedOrigin = header(req, "origin");
+    if (providedOrigin && providedOrigin !== this.identity.options.origin) throw new ForbiddenException();
+    const active = await this.identity.fromAccess(cookie(req, sessionCookieName));
+    if (active) {
+      return {
+        state: "ACTIVE", userId: active.session.user_id, assurance: this.identity.elevated(active.session) ? "ELEVATED" : "STANDARD",
+        accessExpiresAt: new Date(active.claims.exp * 1000).toISOString(),
+        csrfToken: this.identity.csrf(active.session.id, active.session.generation),
+      };
+    }
+    const refresh = cookie(req, refreshCookie);
+    const csrfToken = refresh && opaque.test(refresh) && await this.identity.refreshBootstrap(refresh);
+    if (!csrfToken) throw unauthorized();
+    return { state: "REFRESH_REQUIRED", csrfToken };
+  }
+
+  @Post("refresh")
+  @HttpCode(204)
+  async refresh(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.write(req);
+    fields(body);
+    await this.limit(req, "refresh", 150);
+    const token = cookie(req, refreshCookie);
+    const response = token && opaque.test(token) && await this.identity.refresh(token, header(req, "x-csrf-token"), randomUUID());
+    if (!response) throw unauthorized();
+    finish(res, response);
+  }
+
+  @Post("logout")
+  @HttpCode(204)
+  async logout(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.write(req);
+    fields(body);
+    const access = cookie(req, sessionCookieName);
+    const refresh = cookie(req, refreshCookie);
+    const current = await this.identity.fromAccess(access);
+    if (current) {
+      this.identity.requireCsrf(current.session.id, current.session.generation, header(req, "x-csrf-token"));
+      await this.identity.logout(current.session.id, current.session.user_id, false, randomUUID());
+    } else if (refresh && opaque.test(refresh)) {
+      await this.identity.logoutRefresh(refresh, header(req, "x-csrf-token"), randomUUID());
+    }
+    clear(res);
+  }
+
+  @Post("logout-all")
+  @HttpCode(204)
+  async logoutAll(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.write(req);
+    fields(body);
+    const { session } = await this.session(req);
+    if (!this.identity.elevated(session)) throw new ForbiddenException();
+    await this.identity.logout(session.id, session.user_id, true, randomUUID());
+    clear(res);
+  }
+}

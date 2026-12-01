@@ -122,6 +122,12 @@ importers:
 
   apps/business-web:
     dependencies:
+      '@businessos/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@businessos/api-contracts':
+        specifier: workspace:*
+        version: link:../../packages/api-contracts
       '@businessos/ui-web':
         specifier: workspace:*
         version: link:../../packages/ui-web

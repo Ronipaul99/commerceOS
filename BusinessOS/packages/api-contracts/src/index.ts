@@ -48,3 +48,127 @@ export type FileJob = {
   "version": number;
   "failure": "SCAN_REJECTED" | "SCAN_UNAVAILABLE" | null;
 };
+
+export type EmptyAuthBody = Record<string, never>;
+
+export type GoogleAuthStart = {
+  "intent": "REGISTER" | "LOGIN";
+};
+
+export type GoogleAuthorization = {
+  "authorizationUrl": string;
+};
+
+export type OwnerEmailStart = {
+  "intent": "REGISTER" | "LOGIN" | "RECOVER";
+  "email": string;
+} | {
+  "intent": "CONFIRM_GOOGLE_EMAIL";
+};
+
+export type OwnerEmailProof = {
+  "challengeId": string;
+  "code": string;
+};
+
+export type OwnerEmailChallenge = {
+  "challengeId": string;
+  "next": "ENTER_CODE";
+};
+
+export type OwnerEmailResult = {
+  "next": "ACCOUNT" | "RECOVERY_PROOF" | "SIGN_IN";
+};
+
+export type OwnerEnrollmentProof = {
+  "action": "START";
+} | {
+  "action": "VERIFY";
+  "challengeId": string;
+  "code": string;
+};
+
+export type OwnerEnrollmentKind = {
+  "kind": "PRIMARY" | "BACKUP";
+};
+
+export type OwnerPasskeyEnrollOptions = {
+  "flowId": string;
+  "publicKey": {
+  "challenge": string;
+  "rp": {
+  "id": string;
+  "name": string;
+};
+  "user": {
+  "id": string;
+  "name": string;
+  "displayName": string;
+};
+  "pubKeyCredParams": Array<{
+  "type": "public-key";
+  "alg": number;
+}>;
+  "timeout": number;
+  "excludeCredentials": Array<{
+  "type": "public-key";
+  "id": string;
+}>;
+  "authenticatorSelection": {
+  "userVerification": "required";
+};
+};
+};
+
+export type OwnerPasskeyProofOptions = {
+  "flowId": string;
+  "publicKey": {
+  "challenge": string;
+  "rpId": string;
+  "timeout": number;
+  "allowCredentials": Array<{
+  "type": "public-key";
+  "id": string;
+}>;
+  "userVerification": "required";
+};
+};
+
+export type OwnerPasskeyRegistration = {
+  "flowId": string;
+  "credential": {
+  "id": string;
+  "rawId": string;
+  "type": "public-key";
+  "response": {
+  "clientDataJSON": string;
+  "attestationObject": string;
+};
+};
+};
+
+export type OwnerPasskeyAssertion = {
+  "flowId": string;
+  "credential": {
+  "id": string;
+  "rawId": string;
+  "type": "public-key";
+  "response": {
+  "clientDataJSON": string;
+  "authenticatorData": string;
+  "signature": string;
+  "userHandle": string | null;
+};
+};
+};
+
+export type OwnerSessionView = {
+  "state": "ACTIVE";
+  "userId": string;
+  "assurance": "STANDARD" | "ELEVATED";
+  "accessExpiresAt": string;
+  "csrfToken": string;
+} | {
+  "state": "REFRESH_REQUIRED";
+  "csrfToken": string;
+};
