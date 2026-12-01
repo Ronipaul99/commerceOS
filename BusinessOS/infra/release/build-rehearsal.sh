@@ -32,16 +32,21 @@ candidate_tag="businessos-candidate:$GITHUB_SHA"
 docker buildx build --builder "$builder" --platform linux/amd64 --load \
   --label "org.opencontainers.image.revision=$M0109_BASE_SHA" \
   -f "$prior/BusinessOS/infra/local/api.Dockerfile" -t "$previous_tag" "$prior/BusinessOS"
-docker buildx build --builder "$builder" --platform linux/amd64 --load \
+docker buildx build --builder "$builder" --platform linux/amd64 --provenance=mode=min \
   --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-  --metadata-file "$artifact/buildkit.json" -f infra/local/api.Dockerfile -t "$candidate_tag" .
+  --output "type=oci,dest=$artifact/api.tar" --metadata-file "$artifact/buildkit.json" \
+  -f infra/local/api.Dockerfile -t "$candidate_tag" .
+docker image load -i "$artifact/api.tar"
 previous="$(docker image inspect --format '{{.Id}}' "$previous_tag")"
 candidate="$(docker image inspect --format '{{.Id}}' "$candidate_tag")"
 if [[ "$(docker image inspect --format '{{.Config.User}}' "$candidate")" != node ]]; then
   printf '%s\n' ROOT_IMAGE_REJECTED >&2
   exit 1
 fi
-docker image save "$candidate_tag" -o "$artifact/api.tar"
+if [[ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$candidate")" != "$GITHUB_SHA" ]]; then
+  printf '%s\n' RELEASE_SOURCE_MISMATCH >&2
+  exit 1
+fi
 M0109_IMAGE="$candidate" M0109_SOURCE="$GITHUB_SHA" node scripts/release/artifact.mjs \
   "$artifact/api.tar" "$artifact/buildkit.json" "$artifact/provenance.json"
 cp infra/release/rollout.json "$artifact/rollout.json"

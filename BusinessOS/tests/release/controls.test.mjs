@@ -164,6 +164,15 @@ test("REL-04 artifact metadata binds the candidate and rejects missing provenanc
     "buildx.build.provenance": { buildType: "fixture" } };
   assert.equal(imageEvidence(metadata, image, head).image, image);
   assert.throws(() => imageEvidence({ ...metadata, "buildx.build.provenance": {} }, image, head), /PROVENANCE_INVALID/);
+  const index = metadata["containerimage.digest"];
+  const ociMetadata = { "containerimage.digest": index, "containerimage.descriptor": { digest: index },
+    "buildx.build.provenance": metadata["buildx.build.provenance"] };
+  assert.equal(imageEvidence(ociMetadata, index, head).image, index);
+  assert.throws(() => imageEvidence(ociMetadata, image, head), /PROVENANCE_INVALID/);
+  assert.throws(() => imageEvidence({ ...ociMetadata, "containerimage.descriptor": { digest: image } }, index, head),
+    /PROVENANCE_INVALID/);
+  assert.throws(() => imageEvidence({ ...ociMetadata, "buildx.build.provenance": undefined }, index, head),
+    /PROVENANCE_INVALID/);
 });
 
 test("REL-01 static analysis reports dynamic execution without executing its input", () => {

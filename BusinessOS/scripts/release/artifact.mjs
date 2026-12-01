@@ -9,8 +9,11 @@ const sha = /^[0-9a-f]{40}$/;
 export function imageEvidence(metadata, image, source) {
   const proof = metadata?.["buildx.build.provenance"];
   const manifestDigest = metadata?.["containerimage.digest"];
+  // The classic Docker store uses the config digest. The containerd store uses the exported descriptor.
+  const matchesImage = metadata?.["containerimage.config.digest"] === image
+    || (metadata?.["containerimage.descriptor"]?.digest === image && manifestDigest === image);
   if (!digest.test(image) || !digest.test(manifestDigest) || !sha.test(source)
-      || metadata["containerimage.config.digest"] !== image || !proof || typeof proof !== "object"
+      || !matchesImage || !proof || typeof proof !== "object"
       || Array.isArray(proof) || !Object.keys(proof).length) throw new Error("ARTIFACT_PROVENANCE_INVALID");
   return { source, image, manifestDigest, builderProvenance: proof };
 }
