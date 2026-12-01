@@ -63,11 +63,15 @@ test("OUT-02 observed lease with matching proof is acknowledged without adding a
   const principal = { kind: "service", id: "relay", identityRef: "configured" };
   const reference = { version: 1, keyId: "k", issuer: "i", audience: "a", queue: "q", operation: "op",
     jobId: deliveryId(eventId, 1), correlationId: eventId, issuedAt: 10, expiresAt: 20, signature: "placeholder" };
-  const row = { eventId, generation: 1, proofDigest: referenceDigest(reference) };
+  const row = { eventId, generation: 1, proofDigest: referenceDigest(reference), occurredAt: new Date() };
   const actions = [];
   const store = {
     limits: defaultLimits, claim: async () => [row],
     acknowledge: async (seen) => { actions.push(seen.eventId); },
+    telemetry: {
+      queueSample: () => {},
+      observe: (_operation, dispatch) => dispatch(),
+    },
   };
   const queue = {
     size: async () => 1,
