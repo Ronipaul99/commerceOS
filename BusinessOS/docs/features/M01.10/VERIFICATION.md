@@ -1,6 +1,6 @@
 # M01.10 verification
 
-**Status** `PASS_REVIEW_REQUIRED` for the local engineering baseline. Hosted closeout Step 4 is `BLOCKED`. Verified on 25 November 2026, Asia/Kolkata, on Windows with Node 22.22.2 and pnpm 9.4.0. Fixtures used fictional Tenant A/B only. The M01 platform release remains gated.
+**Status** The local engineering baseline and Oracle fault and recovery drill passed. Founder/Product approval and recipient confirmation of all three Slack alerts are recorded below. Independent review remains open. The baseline was verified on 25 November 2026, Asia/Kolkata, on Windows with Node 22.22.2 and pnpm 9.4.0. Fixtures used fictional Tenant A/B only. The M01 platform release remains gated.
 
 | Check | Actual result |
 |---|---|
@@ -55,3 +55,9 @@ Hosted timestamps, trace IDs and receipt references remain unavailable. Step 4 w
 | Native fault and recovery | The previously recorded OBS-02 and OBS-03 runs above show rollback of the failed projection and successful redelivery after a stall with one receipt and one effect. Step 4 used those recorded results for native fault evidence. |
 
 The runbook now records the named routing contact, approval prerequisites, staging test sequence, evidence fields and rollback. [Staging drill and rollback](RUNBOOK.md)
+
+## Oracle staging and Founder/Product approval
+
+On 2 December 2026 IST, Roni paul approved the M01.10 change and staging evidence for deployed revision `f091fcc6ff8505b621ff68cd2c8b5c38ad75fed6`. The Oracle ARM64 drill passed four tests covering detection, redaction, and recovery with disposable PostgreSQL and BullMQ fixtures. Detailed trace evidence is retained in the requester's private test report.
+
+The three requests to the approved private Slack destination returned HTTP 500. On 2 December 2026 IST, Roni paul confirmed in the project conversation that all three synthetic alerts arrived. This verifies receipt by the intended operator through a replay of the staging drill signals. Continuous telemetry export and stateful alert clearing were outside this drill. Oracle staging remained ready. Independent review and integration into `main` remain open.
