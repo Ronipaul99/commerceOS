@@ -1,6 +1,6 @@
 # M02.02 verification
 
-**Result** `PASS_REVIEW_REQUIRED` for local synthetic testing. On 2 December 2026 IST, the working tree was based on `5c280b54f3c2200c0b48b85ddcae41de879b54ee` on `businessos/m02-01`. Tests used Windows, Node.js 22.22.2, pnpm 9.4.0, fictional Tenant A/B, Docker PostgreSQL 17.9 and Redis 7.4.8, plus loopback Chromium and TLS. Candidate commit, PR and independent review are pending. [Approval](APPROVAL.md) · [Implementation evidence and rollback](IMPLEMENTATION_EVIDENCE.md)
+**Result** `PASS_REVIEW_REQUIRED` for local synthetic testing. On 2 December 2026 IST, the automated tests ran in a working tree based on `5c280b54f3c2200c0b48b85ddcae41de879b54ee` on `businessos/m02-01`. Tests used Windows, Node.js 22.22.2, pnpm 9.4.0, fictional Tenant A/B, Docker PostgreSQL 17.9 and Redis 7.4.8, plus loopback Chromium and TLS. The local implementation commit is `70618c0618a3ca6abedd5b596fc2d0b1d7cca178`. Independent review is pending. [Approval](APPROVAL.md) · [Implementation evidence and rollback](IMPLEMENTATION_EVIDENCE.md)
 
 | Check | Exact command and result |
 |---|---|
@@ -12,6 +12,10 @@
 | Workspace native | `node --test tests/workspaces/native.test.mjs` passed 5 of 5 with the Redis setup below. Duration was 66.1 seconds including fixture startup and migration. Earlier runs exposed a denial-message assertion, a timeout during a concurrent cold build, and a fault fixture that stopped at authentication before reaching workspace telemetry. The final run asserted both outage boundaries and captured redacted traces. |
 | Connected Business Web | `node --test tests/workspaces/browser.test.mjs` passed 1 of 1 with the browser setup below. The run took 59.7 seconds and verified 390, 430 and 1280 px layouts. The final workspace outage test observed HTTP `503`. |
 | Secret scan and scope | `node scripts/security/scan-secrets.mjs` passed for 843 files with `GITLEAKS_BIN` pointing to the checksum-verified Gitleaks 8.30.1 executable. The synthetic canary was detected and findings stayed redacted. `git diff --check` passed. Only the M02.02 tracker row changed. |
+
+## Manual preview and synthetic signoff
+
+On 2 December 2026 IST, Roni paul confirmed that the M02.02 preview worked after manual testing, confirmed completion of manual review, and approved synthetic signoff. The preview used a fictional owner session and disposable PostgreSQL on the local Windows PC. Independent review and external customer validation are pending. [Signoff record](APPROVAL.md#synthetic-signoff)
 
 ## Cases and invariants
 

@@ -1,6 +1,6 @@
 # M02.02 implementation evidence
 
-**Scope** OWN-001 and master §16.2. This is the synthetic workspace slice approved on 2 December 2026 IST. It contributes to RG1. The worktree is based on `5c280b54f3c2200c0b48b85ddcae41de879b54ee` on `businessos/m02-01`. Candidate commit, PR and independent review are pending. [Approved design](DESIGN.md) · [Approval](APPROVAL.md) · [Verification](VERIFICATION.md)
+**Scope** OWN-001 and master §16.2. This is the synthetic workspace slice approved on 2 December 2026 IST. It contributes to RG1. The local implementation commit is `70618c0618a3ca6abedd5b596fc2d0b1d7cca178` on `businessos/m02-01`. Independent review remains pending. [Approved design](DESIGN.md) · [Approval](APPROVAL.md) · [Verification](VERIFICATION.md)
 
 | Area | Implementation |
 |---|---|
