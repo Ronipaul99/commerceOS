@@ -13,7 +13,7 @@ const headings = {
   CONFIRM_GOOGLE_EMAIL: "Verify your email",
 } as const;
 type Mode = keyof typeof headings;
-const authFields = ["email", "code", "password"] as const;
+const authFields = ["email", "code", "password", "confirmPassword"] as const;
 type AuthField = typeof authFields[number];
 type FieldErrors = Partial<Record<AuthField, string>>;
 const client = () => new BusinessOSApiClient(window.location.origin, () => "");
@@ -107,6 +107,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
   const { run, pending, message, setMessage, actionFailed } = useAction();
   const [email, setEmail] = useState("");
   const [challengeId, setChallenge] = useState("");
+  const [signupCode, setSignupCode] = useState("");
   const [recovery, setRecovery] = useState(false);
   const [passwordReset, setPasswordReset] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -117,10 +118,13 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
   function validateFields(form: HTMLFormElement) {
     const errors: FieldErrors = {};
     let firstInvalid: HTMLInputElement | undefined;
+    const password = form.elements.namedItem("password");
     for (const name of authFields) {
       const input = form.elements.namedItem(name);
       if (!(input instanceof HTMLInputElement)) continue;
-      const error = validateAuthField(name, input);
+      const error = name === "confirmPassword"
+        ? validatePasswordConfirmation(input, password)
+        : validateAuthField(name, input);
       if (!error) continue;
       errors[name] = error;
       firstInvalid ??= input;
@@ -131,6 +135,10 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
     requestAnimationFrame(() => firstInvalid.focus());
     return false;
   }
+  function validatePasswordConfirmation(input: HTMLInputElement, password: RadioNodeList | Element | null) {
+    if (!input.value) return "Confirm your new password.";
+    if (password instanceof HTMLInputElement && input.value !== password.value) return "Passwords don’t match.";
+  }
   function clearFieldError(name: AuthField) {
     setFieldErrors(current => current[name] ? { ...current, [name]: undefined } : current);
   }
@@ -139,6 +147,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
     const name = input instanceof HTMLInputElement ? authFields.find(field => field === input.name) : undefined;
     if (!name) return;
     clearFieldError(name);
+    if (name === "password") clearFieldError("confirmPassword");
     if (actionFailed && feedbackField) setMessage("");
   }
   function fieldFeedback(name: AuthField) {
@@ -146,11 +155,12 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
     const text = localError || (feedbackField === name ? message : "");
     const error = Boolean(localError || (text && actionFailed));
     const id = `auth-${name}-feedback`;
-    const fieldName = name === "code" ? "verification code" : name;
+    const fieldName = name === "code" ? "verification code" : name === "confirmPassword" ? "password confirmation" : name;
     const note = <AuthFeedback id={id} text={text} error={error} dismissLabel={`Dismiss ${fieldName} error`} onDismiss={() => {
       clearFieldError(name);
       if (feedbackField === name) setMessage("");
-      const inputId = name === "email" ? emailId : name === "code" ? "owner-code" : "stage-password";
+      const inputId = name === "email" ? emailId : name === "code" ? "owner-code"
+        : name === "confirmPassword" ? "stage-confirm-password" : "stage-password";
       requestAnimationFrame(() => document.getElementById(inputId)?.focus());
     }} />;
     return { describedBy: text ? id : undefined, invalid: error, note };
@@ -191,7 +201,15 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
     if (pending || !validateFields(form)) return;
     const values = new FormData(form);
     const signingIn = mode === "LOGIN" && !passwordReset;
-    const target = signingIn ? "password" : challengeId ? "code" : "email";
+    const registering = mode === "REGISTER";
+    if (registering && challengeId && !signupCode) {
+      setSignupCode(String(values.get("code")));
+      setMessage("");
+      setFeedbackField(undefined);
+      requestAnimationFrame(() => document.getElementById("stage-password")?.focus());
+      return;
+    }
+    const target = signingIn || signupCode ? "password" : challengeId ? "code" : "email";
     setFeedbackField(target);
     void run(async () => {
       const password = String(values.get("password") ?? "");
@@ -208,7 +226,8 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
         requestAnimationFrame(() => document.getElementById("owner-code")?.focus());
         return;
       }
-      const result = await auth().finishOwnerPassword({ challengeId, code: String(values.get("code")), password });
+      const code = signupCode || String(values.get("code"));
+      const result = await auth().finishOwnerPassword({ challengeId, code, password });
       if (result.next === "ACCOUNT") window.location.assign("/account");
       else {
         setChallenge("");
@@ -218,11 +237,17 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
       }
     }, error => {
       if (error instanceof ApiError) {
-        if (error.status === 400 && target === "code") {
+        if (error.status === 400 && challengeId) {
           setFeedbackField("password");
           return "Choose a longer, unique password.";
         }
         if (error.status === 400 && target === "email") return "Enter a valid email address.";
+        if (error.status === 401 && signupCode) {
+          setSignupCode("");
+          setFeedbackField("code");
+          requestAnimationFrame(() => document.getElementById("owner-code")?.focus());
+          return "That verification code is invalid or expired.";
+        }
         if (error.status === 401 && target === "code") return "That verification code is invalid or expired.";
         if (error.status === 401 && target === "password") return "The email address or password is incorrect.";
       }
@@ -247,6 +272,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
     const registering = mode === "REGISTER";
     function restartEmailStep() {
       setChallenge("");
+      setSignupCode("");
       setMessage("");
       setFieldErrors({});
       setFeedbackField(undefined);
@@ -256,16 +282,19 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
       restartEmailStep();
       setPasswordReset(!passwordReset);
     }
-    const title = challengeId ? "Verify your email"
+    const title = signupCode ? "Set your password"
+      : challengeId ? (registering ? "Enter your verification code" : "Verify your email")
       : registering ? "Create your account" : passwordReset ? "Reset your password" : "Sign in to your account";
-    const description = challengeId ? "Enter the code from your email and choose a password."
+    const description = signupCode ? "We’ll check your code when you create your account."
+      : challengeId ? (registering ? "Enter the six-digit code from your email." : "Enter the code from your email and choose a password.")
       : passwordReset ? "We’ll send a verification code to your email."
       : registering ? (stagePassword ? "Use an email address you control." : "Use your invited Google account.")
       : passwordAdded ? "Password added. Sign in with Google or your new password." : "Access your BusinessOS workspace.";
-    const showPasswordField = Boolean(challengeId) || (!registering && !passwordReset);
-    const submitLabel = challengeId ? (registering ? "Verify and create account" : "Reset password")
+    const showPasswordField = registering ? Boolean(signupCode) : Boolean(challengeId) || !passwordReset;
+    const submitLabel = challengeId ? (registering ? (signupCode ? "Create account" : "Continue") : "Reset password")
       : showPasswordField ? "Sign in" : "Send verification code";
     const password = fieldFeedback("password");
+    const confirmation = fieldFeedback("confirmPassword");
     const googleFailed = googleRetry && !googleRetryDismissed && !pending && !message;
     const googleMessage = feedbackField === undefined ? message : "";
     const providerFeedback = googleMessage || (googleFailed ? "Google sign-in could not be completed. Use the invited account and try again." : "");
@@ -273,11 +302,15 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
       <OwnerAuthPanel title={title} description={description} legal>
         {stagePassword && <form key={passwordReset ? "reset" : mode} className={cardStyles.form}
           onSubmit={submitPassword} onChange={onFieldChange} noValidate>
-          {entryField}
+          {!signupCode && entryField}
           {showPasswordField && <div>
             <OwnerPasswordField key={challengeId || "login"} fresh={Boolean(challengeId)}
               describedBy={password.describedBy} invalid={password.invalid} />
             {password.note}
+          </div>}
+          {signupCode && <div>
+            <OwnerPasswordField confirm describedBy={confirmation.describedBy} invalid={confirmation.invalid} />
+            {confirmation.note}
           </div>}
           {!registering && !passwordReset && <button type="button" className={cardStyles.forgot} disabled={pending} onClick={togglePasswordReset}>
             Forgot password?
@@ -286,7 +319,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
             {pending ? "Please wait…" : submitLabel}
           </button>
         </form>}
-        {!passwordReset && <>
+        {!passwordReset && !(registering && challengeId) && <>
           <OwnerAuthProviders pending={pending} showDivider={stagePassword} onGoogle={() => {
             setFeedbackField(undefined);
             void run(google);
@@ -301,6 +334,13 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
           {passwordReset
             ? <button type="button" disabled={pending} onClick={togglePasswordReset}>Back to sign-in</button>
             : registering ? <>
+              {signupCode && <button type="button" disabled={pending} onClick={() => {
+                setSignupCode("");
+                setFieldErrors({});
+                setMessage("");
+                setFeedbackField("code");
+                requestAnimationFrame(() => document.getElementById("owner-code")?.focus());
+              }}>Back to verification code</button>}
               {challengeId && <button type="button" disabled={pending} onClick={restartEmailStep}>Use a new code</button>}
               <p>Already have an account? <Link href="/sign-in">Sign in</Link></p>
             </>

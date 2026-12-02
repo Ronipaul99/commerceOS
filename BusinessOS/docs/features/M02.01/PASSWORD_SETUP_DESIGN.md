@@ -2,6 +2,10 @@
 
 **Status** Proposed for disposable BusinessOS staging. G-01 design approval is pending for the separate credential steps and the eight-character minimum. This proposal covers email signup, password reset, and adding a password to an existing Google account. [Owner identity design](DESIGN.md) · [Password staging](STAGING_PASSWORD.md) · [Add password design](ADD_PASSWORD_DESIGN.md)
 
+## Signup rollout
+
+The first rollout can be approved for email signup alone. After the user submits their email on `/register`, show a dedicated verification screen with the Amibey header, six code boxes and **Verify code**. A valid server response advances to **Set your password** with **New password** and **Confirm password**. Use the proposed eight-character minimum for this signup path. The password reset and Google Add password flows remain on their current contracts until separately approved for the split flow.
+
 ## User flow
 
 1. The browser shows **Verify your email address** with six code boxes, a single accessible input, and **Verify code**. Pasting and platform code autofill are supported. The current code expires in five minutes. It can be retried within the existing attempt and delivery limits.

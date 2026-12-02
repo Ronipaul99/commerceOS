@@ -34,19 +34,22 @@ export function OwnerAuthPanel({ title, description, legal = false, children }:
   );
 }
 
-export function OwnerPasswordField({ fresh = false, describedBy, invalid }:
-  { fresh?: boolean; describedBy?: string; invalid?: boolean }) {
+export function OwnerPasswordField({ fresh = false, confirm = false, describedBy, invalid }:
+  { fresh?: boolean; confirm?: boolean; describedBy?: string; invalid?: boolean }) {
   const [visible, setVisible] = useState(false);
+  const fieldId = confirm ? "stage-confirm-password" : "stage-password";
+  const label = confirm ? "Confirm password" : fresh ? "New password" : "Password";
   return (
     <div className={styles.field}>
-      <label htmlFor="stage-password">{fresh ? "New password" : "Password"}</label>
+      <label htmlFor={fieldId}>{label}</label>
       <div className={styles.password}>
-        <input id="stage-password" name="password" type={visible ? "text" : "password"} required
-          autoComplete={fresh ? "new-password" : "current-password"} minLength={fresh ? 15 : undefined} maxLength={128}
-          placeholder={fresh ? "Enter your new password" : "Enter your password"}
+        <input id={fieldId} name={confirm ? "confirmPassword" : "password"} type={visible ? "text" : "password"} required
+          autoComplete={fresh || confirm ? "new-password" : "current-password"} minLength={fresh ? 15 : undefined} maxLength={128}
+          placeholder={confirm ? "Re-enter your new password" : fresh ? "Enter your new password" : "Enter your password"}
           aria-describedby={describedBy} aria-invalid={invalid || undefined} />
-        <button type="button" className={styles.reveal} aria-label={visible ? "Hide password" : "Show password"}
-          aria-controls="stage-password" onClick={() => setVisible(!visible)}>
+        <button type="button" className={styles.reveal}
+          aria-label={`${visible ? "Hide" : "Show"} ${confirm ? "password confirmation" : "password"}`}
+          aria-controls={fieldId} onClick={() => setVisible(!visible)}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
