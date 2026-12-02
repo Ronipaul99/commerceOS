@@ -37,6 +37,7 @@ async function start() {
   ]);
   const google = stagingGoogle(clientId, clientSecret, allowedGmail);
   const stagePasswordEnabled = process.env.BUSINESSOS_STAGE_PASSWORD_AUTH === "1";
+  const stagePasswordLinkEnabled = process.env.BUSINESSOS_STAGE_PASSWORD_LINK === "1";
   const pool = new Pool({ host: "auth-postgres", port: 5432, database: "businessos_owner_stage", user: "m0201_runtime",
     password, max: 4, connectionTimeoutMillis: 1800, statement_timeout: 1800 });
   pool.on("error", () => console.error("Staging owner database connection unavailable"));
@@ -69,7 +70,7 @@ async function start() {
     await redis.connect();
     await redis.ping();
     const identity = new OwnerIdentity({
-      origin: stageOrigin, keys: readKeys(keys), google, database, stagePasswordEnabled,
+      origin: stageOrigin, keys: readKeys(keys), google, database, stagePasswordEnabled, stagePasswordLinkEnabled,
       passkeys: { register: async () => undefined, verify: async () => undefined },
       async throttle(id, limit, period) {
         const key = "owner-stage:" + id + ":" + Math.floor(Date.now() / (period * 1000));

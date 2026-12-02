@@ -25,3 +25,7 @@ On 2 December 2026 IST, Roni paul directed that the single-inbox restriction be 
 ## Staging signoff
 
 On 2 December 2026 IST, Roni paul confirmed manual testing of both live email-and-password scenarios on `dev.amibey.com` and approved M02.01 staging signoff. The reported scenarios cover signup verification email and password sign-in, and password reset email and subsequent sign-in. The approval covers the deployed password flow in revision `4164da969cab` and the previously verified Google staging flow. Independent engineering and security review, required PR checks, and human merge authorization remain pending. [Live test evidence](STAGING_PASSWORD.md#manual-staging-verification)
+
+## Add password staging approval
+
+On 3 December 2026 IST, Roni paul approved the Add password design under G-01 for staging, following the request to deploy it there. The approval covers a signed-in Google account adding a password after Google confirmation and email verification. Independent engineering and security review remains required before merge. [Design](ADD_PASSWORD_DESIGN.md)

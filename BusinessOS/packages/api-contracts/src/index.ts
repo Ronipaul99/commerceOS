@@ -250,3 +250,16 @@ export type WorkspacePage = {
   "activeContext": WorkspaceContext | null;
   "contextVersion": number;
 };
+
+export type OwnerPasswordLinkFinish = {
+  "code": string;
+  "password": string;
+};
+
+export type OwnerPasswordLinkStatus = {
+  "state": "AVAILABLE" | "VERIFY_EMAIL" | "UNAVAILABLE";
+};
+
+export type OwnerPasswordLinkResult = {
+  "next": "SIGN_IN";
+};

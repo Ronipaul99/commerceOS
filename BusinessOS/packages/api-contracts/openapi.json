@@ -1782,6 +1782,185 @@
           }
         }
       }
+    },
+    "/api/v1/auth/password/link/status": {
+      "get": {
+        "operationId": "getOwnerPasswordLink",
+        "x-businessos-browser": true,
+        "description": "Staging-only password setup for an authenticated Google account.",
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPasswordLinkStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/link/start": {
+      "post": {
+        "operationId": "startOwnerPasswordLink",
+        "x-businessos-browser": true,
+        "description": "Staging-only password setup for an authenticated Google account.",
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleAuthorization"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/link/finish": {
+      "post": {
+        "operationId": "finishOwnerPasswordLink",
+        "x-businessos-browser": true,
+        "description": "Staging-only password setup for an authenticated Google account.",
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerPasswordLinkFinish"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPasswordLinkResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2980,6 +3159,55 @@
           "contextVersion"
         ],
         "additionalProperties": false
+      },
+      "OwnerPasswordLinkFinish": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "code",
+          "password"
+        ]
+      },
+      "OwnerPasswordLinkStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "VERIFY_EMAIL",
+              "UNAVAILABLE"
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "OwnerPasswordLinkResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "next": {
+            "type": "string",
+            "const": "SIGN_IN"
+          }
+        },
+        "required": [
+          "next"
+        ]
       }
     },
     "parameters": {

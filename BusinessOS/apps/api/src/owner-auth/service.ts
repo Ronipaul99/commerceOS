@@ -14,7 +14,8 @@ const denied = () => new UnauthorizedException();
 type KnownEmail = { id: string; user_id: string; sealed_address: Buffer };
 type Refresh = { session_id: string; generation: number; used_at: Date | null; expires_at: Date };
 type Provisioned = { session: Session; refresh: string; access: string };
-type AuditEvent = "REGISTER" | "LOGIN" | "REFRESH_REUSE" | "LOGOUT" | "LOGOUT_ALL" | "RECOVER" | "ENROLL_PASSKEY" | "STEP_UP";
+type AuditEvent = "REGISTER" | "LOGIN" | "REFRESH_REUSE" | "LOGOUT" | "LOGOUT_ALL" | "RECOVER" | "ENROLL_PASSKEY" | "STEP_UP" | "PASSWORD_LINK";
+type PasswordLinkContact = KnownEmail & { address_digest: Buffer; google_subject: string };
 type EntryMethod = "GOOGLE" | "EMAIL_OTP" | "EMAIL_PASSWORD";
 const issuers: Record<EntryMethod, string> = { GOOGLE: "google", EMAIL_OTP: "email", EMAIL_PASSWORD: "email-password" };
 
@@ -56,6 +57,7 @@ export class OwnerIdentity {
   get db() { return this.options.database; }
   get keys() { return this.options.keys; }
   get stagePasswordEnabled() { return this.stageGoogleOnly && this.options.stagePasswordEnabled === true; }
+  get stagePasswordLinkEnabled() { return this.stagePasswordEnabled && this.options.stagePasswordLinkEnabled === true; }
 
   private emailDigest(email: string) { return mac(this.keys.lookup, email); }
   async limit(key: string, limit: number, window: number) {
@@ -67,25 +69,31 @@ export class OwnerIdentity {
   }
 
   async startGoogle(intent: "REGISTER" | "LOGIN", binding: string) {
+    return this.createGoogleFlow(this.db, intent, binding);
+  }
+
+  private async createGoogleFlow(tx: Sql, intent: "REGISTER" | "LOGIN" | "LINK_PASSWORD", binding: string, session?: Session) {
     const state = randomProof(), nonce = randomProof(), verifier = randomProof();
     const url = new URL(this.options.google.start({ state, nonce, challenge: digest(verifier).toString("base64url") }));
     if (url.origin !== this.options.google.origin || url.username || url.password) throw new ServiceUnavailableException();
     const now = this.now();
-    await this.db.query(
-      "INSERT INTO identity_flows(id,method,purpose,binding_digest,proof_digest,sealed_context,created_at,expires_at) "
-      + "VALUES ($1,'GOOGLE',$2,$3,$4,$5,$6,$7)",
+    await tx.query(
+      "INSERT INTO identity_flows(id,method,purpose,binding_digest,proof_digest,sealed_context,created_at,expires_at,user_id,session_id,security_version) "
+      + "VALUES ($1,'GOOGLE',$2,$3,$4,$5,$6,$7,$8,$9,$10)",
       [randomUUID(), intent, digest(binding), digest(state), seal(this.keys.sealing, "google-flow", { nonce, verifier }),
-        now, new Date(+now + lifetime)],
+        now, new Date(+now + lifetime), session?.user_id ?? null, session?.id ?? null, session?.security_version ?? null],
     );
     return url.href;
   }
 
-  async finishGoogle(state: string, binding: string, code: string | undefined, continuation: string, request: string) {
-    const flow = single(await this.db.query<Flow>(
+  private async claimGoogleFlow(state: string, binding: string, purposes: readonly string[]) {
+    return single(await this.db.query<Flow>(
       "UPDATE identity_flows SET status='EXCHANGING' WHERE method='GOOGLE' AND proof_digest=$1 AND binding_digest=$2 "
-      + "AND status='PENDING' AND expires_at>$3 RETURNING *", [digest(state), digest(binding), this.now()],
+      + "AND status='PENDING' AND expires_at>$3 AND purpose=ANY($4::text[]) RETURNING *", [digest(state), digest(binding), this.now(), purposes],
     ));
-    if (!flow) return;
+  }
+
+  private async exchangeGoogle(flow: Flow, state: string, code: string | undefined) {
     let result: GoogleIdentity | undefined;
     if (code) {
       const context = unseal<{ nonce: string; verifier: string }>(this.keys.sealing, "google-flow", flow.sealed_context!);
@@ -94,11 +102,22 @@ export class OwnerIdentity {
           signal => this.options.google.exchange({ code, state, ...context }, signal));
       } catch { /* Provider failure cannot authorize a session. */ }
     }
+    return result;
+  }
+
+  private async consumeGoogleFlow(tx: Sql, id: string) {
+    return single(await tx.query<Flow>(
+      "UPDATE identity_flows SET status='COMPLETED',consumed_at=$2,sealed_context=NULL "
+      + "WHERE id=$1 AND status='EXCHANGING' AND expires_at>$2 RETURNING *", [id, this.now()],
+    ));
+  }
+
+  async finishGoogle(state: string, binding: string, code: string | undefined, continuation: string, request: string) {
+    const flow = await this.claimGoogleFlow(state, binding, ["REGISTER", "LOGIN"]);
+    if (!flow) return;
+    const result = await this.exchangeGoogle(flow, state, code);
     return this.db.transaction(async (tx) => {
-      const accepted = single(await tx.query<Flow>(
-        "UPDATE identity_flows SET status='COMPLETED',consumed_at=$2,sealed_context=NULL "
-        + "WHERE id=$1 AND status='EXCHANGING' AND expires_at>$2 RETURNING *", [flow.id, this.now()],
-      ));
+      const accepted = await this.consumeGoogleFlow(tx, flow.id);
       if (!accepted || !result || !/^[\x21-\x7e]{1,255}$/.test(result.subject)
           || (this.stageGoogleOnly && !result.authoritativeEmail)) return;
       if (flow.purpose === "LOGIN") {
@@ -111,6 +130,102 @@ export class OwnerIdentity {
         [flow.id, digest(continuation), seal(this.keys.sealing, "google-contact", { subject: result.subject, address })]);
       return "CONFIRM_EMAIL" as const;
     });
+  }
+
+  private async passwordLinkContact(tx: Sql, session: Session) {
+    if (!this.stagePasswordLinkEnabled || this.elevated(session)) return;
+    return single(await tx.query<PasswordLinkContact>(
+      "SELECT e.*, i.provider_subject AS google_subject FROM user_verified_emails e JOIN users u ON u.id=e.user_id "
+      + "JOIN user_identities i ON i.user_id=u.id AND i.id=$2 AND i.method='GOOGLE' AND i.issuer_key='google' "
+      + "WHERE u.id=$1 AND u.status='ACTIVE' AND u.mfa_enrolled_at IS NULL AND u.security_version=$3 "
+      + "AND NOT EXISTS (SELECT 1 FROM user_identities other WHERE other.user_id=u.id AND other.method<>'GOOGLE')",
+      [session.user_id, session.identity_id, session.security_version],
+    ));
+  }
+
+  private async passwordLinkProof(tx: Sql, session: Session, binding: string, lock = false) {
+    return single(await tx.query<Flow>(
+      "SELECT * FROM identity_flows WHERE binding_digest=$1 AND purpose='PASSWORD_LINK' AND method='EMAIL_OTP' "
+      + "AND session_id=$2 AND user_id=$3 AND security_version=$4 AND status='PENDING' AND attempts_left>0 AND expires_at>$5"
+      + (lock ? " FOR UPDATE" : ""), [digest(binding), session.id, session.user_id, session.security_version, this.now()],
+    ));
+  }
+
+  async passwordLinkStatus(session: Session, binding?: string) {
+    if (!await this.passwordLinkContact(this.db, session)) return "UNAVAILABLE";
+    return binding && await this.passwordLinkProof(this.db, session, binding) ? "VERIFY_EMAIL" : "AVAILABLE";
+  }
+
+  async startPasswordLink(session: Session, binding: string) {
+    if (!this.stagePasswordLinkEnabled) return;
+    return this.db.transaction(async tx => {
+      const current = await this.lockSession(tx, session.id);
+      if (current?.generation !== session.generation || !await this.passwordLinkContact(tx, current)) return;
+      return this.createGoogleFlow(tx, "LINK_PASSWORD", binding, current);
+    });
+  }
+
+  async finishGooglePasswordLink(state: string, binding: string, code: string | undefined, continuation: string) {
+    if (!this.stagePasswordLinkEnabled) return;
+    const flow = await this.claimGoogleFlow(state, binding, ["LINK_PASSWORD"]);
+    if (!flow) return;
+    const google = await this.exchangeGoogle(flow, state, code);
+    const session = flow.session_id ? await this.active(flow.session_id) : undefined;
+    const contact = session && await this.passwordLinkContact(this.db, session);
+    const allowed = google?.authoritativeEmail && contact && contact.google_subject === google.subject && session?.security_version === flow.security_version
+      && await this.allowEmailSend(contact.address_digest, true);
+
+    return this.db.transaction(async tx => {
+      const accepted = await this.consumeGoogleFlow(tx, flow.id);
+      if (!allowed || !accepted || !session || !contact) return false;
+      const current = await this.lockSession(tx, session.id);
+      const eligible = current && await this.passwordLinkContact(tx, current);
+      if (current?.security_version !== flow.security_version || !eligible || !equal(contact.address_digest, eligible.address_digest)) return false;
+      const now = this.now(), id = randomUUID();
+      const otp = String(randomInt(0, 1_000_000)).padStart(6, "0");
+      const expiresAt = new Date(+now + lifetime);
+      const address = unseal<string>(this.keys.sealing, "verified-email", eligible.sealed_address);
+      await tx.query("UPDATE identity_flows SET status='ABANDONED' WHERE session_id=$1 AND purpose='PASSWORD_LINK' AND status='PENDING'", [session.id]);
+      await tx.query(
+        "INSERT INTO identity_flows(id,method,purpose,binding_digest,proof_digest,address_digest,attempts_left,"
+        + "user_id,session_id,security_version,parent_flow_id,created_at,expires_at) "
+        + "VALUES ($1,'EMAIL_OTP','PASSWORD_LINK',$2,$3,$4,5,$5,$6,$7,$8,$9,$10)",
+        [id, digest(continuation), mac(this.keys.otp, id, "PASSWORD_LINK", otp), eligible.address_digest,
+          eligible.user_id, session.id, session.security_version, flow.id, now, expiresAt],
+      );
+      await tx.query("INSERT INTO identity_email_deliveries(id,flow_id,payload,next_attempt_at,expires_at) VALUES ($1,$2,$3,$4,$5)",
+        [randomUUID(), id, seal(this.keys.sealing, "email-delivery", { address, code: otp }), now, expiresAt]);
+      return true;
+    });
+  }
+
+  async finishPasswordLink(session: Session, binding: string, code: string, password: string, request: string) {
+    if (!this.stagePasswordLinkEnabled || !await this.passwordLinkProof(this.db, session, binding)) return false;
+    const verifier = await createPasswordVerifier(password);
+    return this.db.transaction(async tx => {
+      const current = await this.lockSession(tx, session.id);
+      if (current?.generation !== session.generation) return false;
+      const contact = await this.passwordLinkContact(tx, current);
+      const flow = await this.passwordLinkProof(tx, current, binding, true);
+      if (!contact || !flow?.address_digest || !equal(flow.address_digest, contact.address_digest)) return false;
+      if (!equal(flow.proof_digest, mac(this.keys.otp, flow.id, "PASSWORD_LINK", code))) {
+        await tx.query("UPDATE identity_flows SET attempts_left=attempts_left-1 WHERE id=$1", [flow.id]);
+        return false;
+      }
+      const id = randomUUID();
+      await tx.query("INSERT INTO user_identities(id,user_id,method,issuer_key,provider_subject) VALUES ($1,$2,'EMAIL_PASSWORD','email-password',$3)",
+        [id, current.user_id, contact.id]);
+      await tx.query("INSERT INTO owner_password_credentials(identity_id,verifier) VALUES ($1,$2)", [id, verifier]);
+      await tx.query("UPDATE identity_flows SET status='COMPLETED',consumed_at=$2 WHERE id=$1", [flow.id, this.now()]);
+      await this.revokeUser(tx, current.user_id, "PASSWORD_LINK");
+      await this.audit(tx, "PASSWORD_LINK", current.user_id, current.id, request);
+      return true;
+    });
+  }
+
+  private async allowEmailSend(key: Buffer, passwordFlow: boolean) {
+    return await this.limit("email-send:" + key.toString("hex"), 1, 60)
+      && (!passwordFlow || await this.limit("password-email-stage-daily", 20, 86400));
   }
 
   async startEmail(purpose: EmailPurpose, address: string | undefined, binding: string, session?: Session) {
@@ -136,8 +251,7 @@ export class OwnerIdentity {
     const key = this.emailDigest(canonical);
     const passwordFlow = purpose === "PASSWORD_REGISTER" || purpose === "PASSWORD_RESET";
     const deliveryAllowed = (!passwordFlow || await this.passwordDeliveryAllowed(purpose, key))
-      && await this.limit("email-send:" + key.toString("hex"), 1, 60)
-      && (!passwordFlow || await this.limit("password-email-stage-daily", 20, 86400));
+      && await this.allowEmailSend(key, passwordFlow);
     await this.db.transaction(async (tx) => {
       const pending = deliveryAllowed ? "PENDING" : "ABANDONED";
       if (deliveryAllowed) {
@@ -169,7 +283,7 @@ export class OwnerIdentity {
         "SELECT * FROM identity_flows WHERE id=$1 AND method='EMAIL_OTP' AND binding_digest=$2 "
         + "AND status='PENDING' AND attempts_left>0 AND expires_at>$3 FOR UPDATE", [id, digest(binding), now],
       ));
-      if (!flow?.sealed_context || !flow.address_digest || flow.purpose === "PASSWORD_REGISTER" || flow.purpose === "PASSWORD_RESET"
+      if (!flow?.sealed_context || !flow.address_digest || flow.purpose === "PASSWORD_REGISTER" || flow.purpose === "PASSWORD_RESET" || flow.purpose === "PASSWORD_LINK"
           || flow.session_id !== (session?.id ?? null)
           || flow.security_version !== (session?.security_version ?? null)) return;
       const matched = equal(flow.proof_digest, mac(this.keys.otp, id, flow.purpose, code));
@@ -435,7 +549,7 @@ export class OwnerIdentity {
     await this.audit(tx, reason, session.user_id, session.id, request);
   }
 
-  private async revokeUser(tx: Sql, userId: string, reason: "LOGOUT_ALL" | "RECOVERY") {
+  private async revokeUser(tx: Sql, userId: string, reason: "LOGOUT_ALL" | "RECOVERY" | "PASSWORD_LINK") {
     const now = this.now();
     await tx.query("UPDATE users SET security_version=security_version+1,security_changed_at=$2,updated_at=$2 WHERE id=$1",
       [userId, now]);

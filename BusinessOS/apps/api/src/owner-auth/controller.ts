@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpException, Inject, NotFoundException, Post, Req, Res,
+  BadRequestException, Body, Controller, ForbiddenException, Get, Header, HttpCode, HttpException, Inject, NotFoundException, Post, Req, Res,
   ServiceUnavailableException, UnauthorizedException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
@@ -17,6 +17,8 @@ export const ownerConfig = Symbol("owner-auth-config");
 const refreshCookie = "__Host-businessos-refresh";
 const googleCookie = "__Host-businessos-google";
 const proofCookie = "__Host-businessos-proof";
+const linkGoogleCookie = "__Host-businessos-link-google";
+const linkProofCookie = "__Host-businessos-link-proof";
 const opaque = /^[A-Za-z0-9_-]{43}$/;
 const cookieValue = /^[A-Za-z0-9._~-]{1,2048}$/;
 const googleCode = /^[A-Za-z0-9._~/-]{1,1024}$/;
@@ -79,7 +81,8 @@ function finish(res: ServerResponse, session: { access: string; refresh: string 
   set(res, serializeSessionCookie(session.access), cookieHeader(refreshCookie, session.refresh, 900));
 }
 function clear(res: ServerResponse) {
-  set(res, cookieHeader(sessionCookieName), cookieHeader(refreshCookie), cookieHeader(proofCookie));
+  set(res, cookieHeader(sessionCookieName), cookieHeader(refreshCookie), cookieHeader(proofCookie),
+    cookieHeader(linkGoogleCookie), cookieHeader(linkProofCookie));
 }
 function redirect(res: ServerResponse, location: string) {
   res.statusCode = 303;
@@ -100,6 +103,10 @@ export class OwnerAuthController {
   private passwordBoundary(req: ContractRequest) {
     if (!this.identity.stagePasswordEnabled) throw new NotFoundException();
     this.write(req);
+  }
+
+  private requirePasswordLink() {
+    if (!this.identity.stagePasswordLinkEnabled) throw new NotFoundException();
   }
 
   private boundary(req: ContractRequest, origin?: string) {
@@ -190,6 +197,19 @@ export class OwnerAuthController {
     if (issuer && issuer !== this.identity.options.google.origin) throw new BadRequestException();
     if (parameters.has("code") === parameters.has("error")) throw new BadRequestException();
     const code = parameters.has("code") ? string(parameters.get("code"), googleCode) : undefined;
+    if (this.identity.stagePasswordLinkEnabled) {
+      const linkBinding = cookie(req, linkGoogleCookie);
+      if (linkBinding && opaque.test(linkBinding)) {
+        const proof = randomProof();
+        const linked = await this.identity.finishGooglePasswordLink(state, linkBinding, code, proof);
+        if (linked !== undefined) {
+          set(res, cookieHeader(linkGoogleCookie));
+          if (linked) set(res, cookieHeader(linkProofCookie, proof, 300));
+          redirect(res, linked ? "/account?password=verify" : "/account?password=retry");
+          return;
+        }
+      }
+    }
     const binding = cookie(req, googleCookie);
     if (!binding || !opaque.test(binding)) throw unauthorized();
     const result = await this.identity.finishGoogle(state, binding, code, randomProof(), randomUUID());
@@ -253,6 +273,48 @@ export class OwnerAuthController {
     if (!session) throw unauthorized();
     finish(res, session);
     return { next: "ACCOUNT" };
+  }
+
+  @Get("password/link/status")
+  @Header("Cache-Control", "no-store")
+  async passwordLinkStatus(@Req() req: ContractRequest) {
+    this.requirePasswordLink();
+    const origin = header(req, "origin");
+    this.boundary(req, origin === undefined ? undefined : this.identity.options.origin);
+    const { session } = await this.session(req);
+    const proof = cookie(req, linkProofCookie);
+    return { state: await this.identity.passwordLinkStatus(session, proof && opaque.test(proof) ? proof : undefined) };
+  }
+
+  @Post("password/link/start")
+  async passwordLinkStart(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.requirePasswordLink();
+    this.write(req);
+    fields(body);
+    await this.limit(req, "password-link-start", 10);
+    const { session } = await this.session(req);
+    const binding = randomProof();
+    const authorizationUrl = await this.identity.startPasswordLink(session, binding);
+    if (!authorizationUrl) throw unauthorized();
+    set(res, cookieHeader(linkGoogleCookie, binding, 300));
+    return { authorizationUrl };
+  }
+
+  @Post("password/link/finish")
+  @HttpCode(200)
+  async passwordLinkFinish(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.requirePasswordLink();
+    this.write(req);
+    await this.limit(req, "password-link-finish", 10);
+    const { session } = await this.session(req);
+    const proof = cookie(req, linkProofCookie);
+    if (!proof || !opaque.test(proof)) throw unauthorized();
+    const { code, password } = fields(body, "code", "password");
+    if (!await this.identity.finishPasswordLink(session, proof, string(code, /^\d{6}$/), passwordInput(password, true), randomUUID())) {
+      throw unauthorized();
+    }
+    clear(res);
+    return { next: "SIGN_IN" };
   }
 
   @Post("email/verify")

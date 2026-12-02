@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError, BusinessOSApiClient } from "@businessos/api-client";
-import type { OwnerSessionView } from "@businessos/api-contracts";
+import type { OwnerPasswordLinkStatus, OwnerSessionView } from "@businessos/api-contracts";
 import { OwnerAuthPanel, OwnerAuthProviders, OwnerPasswordField } from "./sign-in/panel";
 import cardStyles from "./sign-in/sign-in.module.css";
 
@@ -87,8 +87,8 @@ function AuthFeedback({ id, text, error, dismissLabel, onDismiss }:
   );
 }
 
-export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = false, googleRetry = false }:
-  { mode: Mode; stageGoogleOnly?: boolean; stagePassword?: boolean; googleRetry?: boolean }) {
+export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = false, googleRetry = false, passwordAdded = false }:
+  { mode: Mode; stageGoogleOnly?: boolean; stagePassword?: boolean; googleRetry?: boolean; passwordAdded?: boolean }) {
   const { run, pending, message, setMessage, actionFailed } = useAction();
   const [email, setEmail] = useState("");
   const [challengeId, setChallenge] = useState("");
@@ -246,7 +246,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
     const description = challengeId ? "Enter the code from your email and choose a password."
       : passwordReset ? "We’ll send a verification code to your email."
       : registering ? (stagePassword ? "Use an email address you control." : "Use your invited Google account.")
-      : "Access your BusinessOS workspace.";
+      : passwordAdded ? "Password added. Sign in with Google or your new password." : "Access your BusinessOS workspace.";
     const showPasswordField = Boolean(challengeId) || (!registering && !passwordReset);
     const submitLabel = challengeId ? (registering ? "Verify and create account" : "Reset password")
       : showPasswordField ? "Sign in" : "Send verification code";
@@ -344,8 +344,109 @@ async function currentSession(signal?: AbortSignal, force = false) {
   return typeof navigator.locks?.request === "function" ? navigator.locks.request("businessos-owner-refresh", load) : load();
 }
 
-export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = false }:
-  { workspacesEnabled?: boolean; stageGoogleOnly?: boolean }) {
+function OwnerPasswordLink({ csrfToken, returning }: { csrfToken: string; returning: boolean }) {
+  const { run, pending, message, setMessage, actionFailed } = useAction();
+  const [state, setState] = useState<OwnerPasswordLinkStatus["state"]>();
+  const [statusError, setStatusError] = useState("");
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [target, setTarget] = useState<"code" | "password">();
+  const [showReturnNotice, setShowReturnNotice] = useState(returning);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void client().getOwnerPasswordLink({ csrfToken, signal: controller.signal })
+      .then(result => setState(result.state))
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setStatusError(failure(error));
+      });
+    return () => controller.abort();
+  }, [csrfToken]);
+
+  function startLink() {
+    setShowReturnNotice(false);
+    void run(async () => {
+      const { authorizationUrl } = await client().startOwnerPasswordLink({}, { csrfToken });
+      window.location.assign(authorizationUrl);
+    });
+  }
+
+  function finishLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = event.currentTarget;
+    const code = form.elements.namedItem("code");
+    const password = form.elements.namedItem("password");
+    if (!(code instanceof HTMLInputElement) || !(password instanceof HTMLInputElement)) return;
+    const invalid = { code: validateAuthField("code", code), password: validateAuthField("password", password) };
+    setErrors(invalid);
+    setMessage("");
+    if (invalid.code || invalid.password) {
+      (invalid.code ? code : password).focus();
+      return;
+    }
+    setTarget("code");
+    void run(async () => {
+      await client().finishOwnerPasswordLink({ code: code.value, password: password.value }, { csrfToken });
+      window.location.assign("/sign-in?result=password-added");
+    }, error => {
+      if (error instanceof ApiError && error.status === 400) {
+        setTarget("password");
+        return "Choose a longer, unique password.";
+      }
+      if (error instanceof ApiError && error.status === 401) return "That code is invalid or expired. Start again if needed.";
+      return failure(error);
+    });
+  }
+
+  if (state === "UNAVAILABLE" && !statusError) return null;
+  if (state !== "VERIFY_EMAIL") {
+    return <>
+      {state === "AVAILABLE" && <button className={cardStyles.submit} type="button" disabled={pending} onClick={startLink}>
+        {pending ? "Connecting to Google…" : "Add password"}
+      </button>}
+      <AuthFeedback text={message || statusError || (showReturnNotice && state === "AVAILABLE" ? "Verification could not be completed. Start again." : "")}
+        error={actionFailed || Boolean(statusError) || showReturnNotice} dismissLabel="Dismiss password setup message"
+        onDismiss={() => { setMessage(""); setStatusError(""); setShowReturnNotice(false); }} />
+    </>;
+  }
+
+  const codeError = errors.code || (target === "code" ? message : "");
+  const passwordError = errors.password || (target === "password" ? message : "");
+  function dismiss(field: "code" | "password") {
+    setErrors(current => ({ ...current, [field]: undefined }));
+    if (target === field) setMessage("");
+  }
+  return (
+    <form className={cardStyles.form} aria-label="Add password" onSubmit={finishLink} noValidate onChange={event => {
+      const input = event.target;
+      if (input instanceof HTMLInputElement && (input.name === "code" || input.name === "password")) dismiss(input.name);
+    }}>
+      <p className={cardStyles.stepText}>Enter the code sent to your verified email and choose a password.</p>
+      <div>
+        <div className={cardStyles.field}>
+          <CodeField describedBy={codeError ? "link-code-feedback" : undefined} invalid={Boolean(codeError)} />
+        </div>
+        <AuthFeedback id="link-code-feedback" text={codeError || ""} error={Boolean(codeError)} dismissLabel="Dismiss verification code error"
+          onDismiss={() => { dismiss("code"); document.getElementById("owner-code")?.focus(); }} />
+      </div>
+      <div>
+        <OwnerPasswordField fresh describedBy={passwordError ? "link-password-feedback" : undefined} invalid={Boolean(passwordError)} />
+        <AuthFeedback id="link-password-feedback" text={passwordError || ""} error={Boolean(passwordError)} dismissLabel="Dismiss password error"
+          onDismiss={() => { dismiss("password"); document.getElementById("stage-password")?.focus(); }} />
+      </div>
+      <button className={cardStyles.submit} type="submit" disabled={pending}>{pending ? "Adding password…" : "Confirm and add password"}</button>
+      <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => {
+        setErrors({});
+        setMessage("");
+        setShowReturnNotice(false);
+        setState("AVAILABLE");
+      }}>Back to account</button>
+    </form>
+  );
+}
+
+export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = false, passwordLinkEnabled = false, passwordLinkReturn = false }:
+  { workspacesEnabled?: boolean; stageGoogleOnly?: boolean; passwordLinkEnabled?: boolean; passwordLinkReturn?: boolean }) {
   const { pending, message, setMessage, run, actionFailed } = useAction();
   const [session, setSession] = useState<OwnerSessionView>();
   const [sessionError, setSessionError] = useState("");
@@ -422,6 +523,7 @@ export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = fals
       <div className={cardStyles.form}>
         {loading ? <p className={cardStyles.stepText} role="status">Checking your session…</p>
           : !active ? <Link id="account-sign-in" className={cardStyles.submit} href="/sign-in">Sign in</Link> : <>
+            {stageGoogleOnly && passwordLinkEnabled && csrfToken && <OwnerPasswordLink csrfToken={csrfToken} returning={passwordLinkReturn} />}
             {!stageGoogleOnly && <>
               {workspacesEnabled && <Link className={cardStyles.secondary} href="/workspaces">Your workspaces</Link>}
               {!challengeId ? <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void contact()}>

@@ -4,6 +4,23 @@ The approved tester confirmed Google registration and repeat sign-in on `dev.ami
 
 Roni paul confirmed the live email signup, password sign-in and password reset scenarios on the same staging site and approved staging signoff on 2 December 2026 IST. The deployed flow supports eligible recipients without an allowlist, and the disposable PostgreSQL fixture passed with two separate addresses. [Staging signoff](APPROVAL.md#staging-signoff) · [Password staging evidence](STAGING_PASSWORD.md#manual-staging-verification)
 
+## Add password staging verification
+
+Roni paul approved the G-01 design for disposable staging on 3 December 2026 IST. The Add password action requires a signed-in eligible Google account, a separate Google confirmation, and a browser-bound email code. The transaction creates one password credential for the same user and revokes existing sessions. [Approval](APPROVAL.md#add-password-staging-approval) · [Design](ADD_PASSWORD_DESIGN.md)
+
+| Check | Actual result |
+|---|---|
+| Builds and static analysis | `pnpm.cmd --filter @businessos/api build`, `pnpm.cmd --filter @businessos/business-web build --webpack`, `pnpm.cmd --filter @businessos/database db:validate`, `pnpm.cmd lint`, and scoped ESLint for `tests/owner-auth/google-stage-http.test.mjs` passed. The redacted Gitleaks scan passed for 870 files. |
+| PostgreSQL and auth | `node --test --test-concurrency=1 tests/owner-auth/controls.test.mjs tests/owner-auth/google-stage.test.mjs tests/owner-auth/google-stage-http.test.mjs` passed 7 of 7 with disposable PostgreSQL. Google and password sign-in returned the same user ID. Assertions covered invalid CSRF, wrong Google subject, missing proof or different session, invalid and expired codes, replay, prior passkey enrollment, concurrent completion, session revocation, unchanged separate accounts, and flag-disabled behavior. The combined PostgreSQL subtest took 67.7 seconds including provisioning. |
+| Contract and security | `node scripts/contracts/generate.mjs --check --base-ref (git rev-parse HEAD)` passed against working-tree base `cd07cda`. `node --test --test-concurrency=1 tests/contracts/http.test.mjs tests/security/http.test.mjs` passed 10 of 10. |
+| Browser | Playwright CLI exercised the account action, validation errors, wrong-code rejection and the success redirect at 1448 px and 390 px. Google, email and account responses were mocked. |
+| Isolated migration | `bash infra/staging/owner-google/migrate-password-link.sh </dev/null` applied migration `20261203000100_owner_password_link` to `businessos_owner_stage`. Repeat runs verified the marker for SHA-256 `a961623655f162a0acac1887f80ce2cfa442da2b7afb778213a906a5c8638665`. |
+| Staging rollout | Oracle built the ARM64 API and web images from source bundle `928b1e391720`. A disposable API probe started with the link flag enabled. The first Nginx candidate checks encountered the read-only gateway and a permission error on the private candidate file. A temporary Nginx container with read-only mounts passed validation, followed by the live gateway's own `nginx -t` and reload. Compose recreated the staging API and web only. PostgreSQL, Redis, and WBS container IDs and start times matched preflight. |
+| Staging smoke | Public sign-in, signup, account and readiness returned 200. The password-link status and trusted-origin writes rejected anonymous callers with 401, and the start endpoint rejected an outside origin with 403. Existing Google start returned 201, an empty signup request returned 400, and the WBS homepage returned 200. |
+| Live linking | Pending. An approved tester must sign in with Google, select Add password, confirm Google again, receive the real verification email, and verify both sign-in methods after setting a password. No live credential was linked during deployment. |
+
+**Rollback** Disable `BUSINESSOS_STAGE_PASSWORD_LINK`, restore `gateway-before-password-link-928b1e391720.conf` and reload Nginx. Restore auth API `4164da969cab` and auth web `dfff2acc11be` independently in the existing Compose project. The additive database migration and audit history can stay in place. Independent engineering and security review remains pending before merge.
+
 **Result** `PASS_REVIEW_REQUIRED` for the synthetic slice. Observed on 2 December 2026 IST on Windows, Node.js 22.22.2 and pnpm 9.4.0. PostgreSQL 17.9 and Redis 7.4.8 ran in isolated local Docker fixtures. The approval applies to the recorded design and synthetic identities only. [Approval](APPROVAL.md) · [Implementation evidence](IMPLEMENTATION_EVIDENCE.md)
 
 | Check | Command and result |

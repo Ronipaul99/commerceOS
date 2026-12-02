@@ -4,9 +4,10 @@ import { EmailDPClient } from "oci-emaildataplane";
 import { deliverOwnerEmail, scheduleOwnerEmail } from "./delivery.js";
 import { emailAddress, type OwnerIdentity } from "./service.js";
 
-const passwordPurposes = ["PASSWORD_REGISTER", "PASSWORD_RESET"] as const;
-
 export async function runPasswordEmailWorker(identity: OwnerIdentity, compartmentId: string) {
+  const passwordPurposes = identity.stagePasswordLinkEnabled
+    ? ["PASSWORD_REGISTER", "PASSWORD_RESET", "PASSWORD_LINK"] as const
+    : ["PASSWORD_REGISTER", "PASSWORD_RESET"] as const;
   if (!/^ocid1\.(?:tenancy|compartment)\.oc1\.\.[a-z0-9]+$/.test(compartmentId)) throw new Error("Invalid OCI sender compartment");
   const authenticationDetailsProvider = await new InstancePrincipalsAuthenticationDetailsProviderBuilder().build();
   const email = new EmailDPClient({ authenticationDetailsProvider });

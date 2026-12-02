@@ -15,7 +15,7 @@ const origin = "https://dev.amibey.com";
 const provider = "https://accounts.google.com";
 const prefix = "/api/v1/auth/";
 
-test("Staging owner auth restricts Google and verifies separate password accounts", { timeout: 180_000 }, async () => {
+test("Staging owner auth verifies password accounts and links a password to the same Google account", { timeout: 210_000 }, async () => {
   assert.equal(process.env.M0104_ADMIN_URL, undefined, "Use disposable PostgreSQL");
   process.env.NODE_ENV = "production";
   process.env.BUSINESSOS_STAGE_GOOGLE_AUTH = "1";
@@ -29,12 +29,15 @@ test("Staging owner auth restricts Google and verifies separate password account
       const identity = new OwnerIdentity({
         origin, keys, database: databaseAdapter(db), throttle: async () => true,
         stagePasswordEnabled: true,
+        stagePasswordLinkEnabled: true,
         passkeys: { register: async () => undefined, verify: async () => undefined },
         google: {
           origin: provider,
           start: ({ state }) => provider + "?state=" + state,
           exchange: async ({ code }) => code === "invited-fixture"
-            ? { subject: "local-fixture", email: "invited.fixture@gmail.com", authoritativeEmail: true } : undefined,
+            ? { subject: "local-fixture", email: "invited.fixture@gmail.com", authoritativeEmail: true }
+            : code === "wrong-subject-fixture"
+              ? { subject: "different-fixture", email: "invited.fixture@gmail.com", authoritativeEmail: true } : undefined,
         },
       }, "stage-google");
       ({ app } = await composeOwnerApi(identity, "127.0.0.1"));
@@ -79,7 +82,8 @@ test("Staging owner auth restricts Google and verifies separate password account
       assert.equal((await post("logout", {}, cookies, current.body.csrfToken)).status, 204);
       assert.equal((await get("session", cookies)).status, 401);
       const login = await begin("LOGIN");
-      assert.equal((await get("google/callback?state=" + login[0] + "&code=invited-fixture", login[1])).headers.location, "/account");
+      const googleLogin = await get("google/callback?state=" + login[0] + "&code=invited-fixture", login[1]);
+      assert.equal(googleLogin.headers.location, "/account");
       assert.equal((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n, 1);
 
       const email = "password.fixture@gmail.com";
@@ -135,6 +139,77 @@ test("Staging owner auth restricts Google and verifies separate password account
       assert.equal((await post("password/login", { email: secondEmail, password: resetPassword })).status, 401);
       assert.equal((await post("password/login", { email: secondEmail, password: secondPassword })).status, 200);
       assert.equal((await db.query("SELECT count(*)::int AS n FROM owner_password_credentials")).rows[0].n, 2);
+
+      function browserCookies(result) {
+        return result.headers["set-cookie"].filter(value => !value.includes("Max-Age=0"))
+          .map(value => value.split(";", 1)[0]).join("; ");
+      }
+      const googleCookies = browserCookies(googleLogin);
+      const googleSession = await get("session", googleCookies);
+      const csrf = googleSession.body.csrfToken;
+      const linkStatus = (bound = googleCookies) => get("password/link/status", bound).set("X-CSRF-Token", csrf);
+      assert.equal((await post("password/link/start", {})).status, 401);
+      assert.equal((await post("password/link/start", {}, googleCookies, "bad-csrf")).status, 403);
+      assert.equal((await post("password/link/start", { email }, googleCookies, csrf)).status, 400);
+      assert.equal((await linkStatus()).body.state, "AVAILABLE");
+      const passwordSession = await get("session", secondCookies);
+      assert.equal((await post("password/link/start", {}, secondCookies, passwordSession.body.csrfToken)).status, 401);
+
+      async function beginLink() {
+        const started = await post("password/link/start", {}, googleCookies, csrf);
+        assert.equal(started.status, 201);
+        const authorizationState = new URL(started.body.authorizationUrl).searchParams.get("state");
+        return { path: "google/callback?state=" + authorizationState, browser: browserCookies(started) };
+      }
+      const wrongSubject = await beginLink();
+      assert.equal((await get(wrongSubject.path + "&code=wrong-subject-fixture", wrongSubject.browser)).headers.location, "/account?password=retry");
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM identity_flows WHERE purpose='PASSWORD_LINK'")).rows[0].n, 0);
+      await db.query("UPDATE users SET mfa_enrolled_at=clock_timestamp() WHERE id=$1", [googleSession.body.userId]);
+      assert.equal((await linkStatus()).body.state, "UNAVAILABLE");
+      assert.equal((await post("password/link/start", {}, googleCookies, csrf)).status, 401);
+      await db.query("UPDATE users SET mfa_enrolled_at=NULL WHERE id=$1", [googleSession.body.userId]);
+      const link = await beginLink();
+      assert.equal((await get(link.path + "&code=invited-fixture")).status, 401);
+      const confirmed = await get(link.path + "&code=invited-fixture", link.browser);
+      assert.equal(confirmed.headers.location, "/account?password=verify");
+      const bound = googleCookies + "; " + browserCookies(confirmed);
+      assert.equal((await linkStatus(bound)).body.state, "VERIFY_EMAIL");
+      assert.equal((await get(link.path + "&code=invited-fixture", link.browser)).status, 401);
+      const delivery = (await db.query("SELECT d.id FROM identity_email_deliveries d JOIN identity_flows f ON f.id=d.flow_id "
+        + "WHERE f.purpose='PASSWORD_LINK'")).rows[0];
+      let linkEmail;
+      assert.equal(await deliverOwnerEmail(identity, delivery.id, async value => { linkEmail = value; }, ["PASSWORD_LINK"]), true);
+      assert.equal(linkEmail?.address, "invited.fixture@gmail.com");
+      const linkPassword = "Fictional linked password 92";
+      const finishLink = { code: linkEmail.code, password: linkPassword };
+      assert.equal((await post("password/link/finish", finishLink, googleCookies, csrf)).status, 401);
+      assert.equal((await post("password/link/finish", finishLink, secondCookies + "; " + browserCookies(confirmed), passwordSession.body.csrfToken)).status, 401);
+      const wrongCode = finishLink.code === "000000" ? "111111" : "000000";
+      assert.equal((await post("password/link/finish", { ...finishLink, code: wrongCode }, bound, csrf)).status, 401);
+      assert.equal((await db.query("SELECT attempts_left FROM identity_flows WHERE purpose='PASSWORD_LINK'")).rows[0].attempts_left, 4);
+      await db.query("UPDATE identity_flows SET created_at=clock_timestamp()-interval '7 minutes', expires_at=clock_timestamp()-interval '2 minutes' "
+        + "WHERE purpose='PASSWORD_LINK'");
+      assert.equal((await post("password/link/finish", finishLink, bound, csrf)).status, 401);
+      await db.query("UPDATE identity_flows SET expires_at=clock_timestamp()+interval '2 minutes' WHERE purpose='PASSWORD_LINK'");
+      const race = await Promise.all([post("password/link/finish", finishLink, bound, csrf), post("password/link/finish", finishLink, bound, csrf)]);
+      assert.deepEqual(race.map(result => result.status).sort(), [200, 401]);
+      assert.equal(race.find(result => result.status === 200).body.next, "SIGN_IN");
+      assert.equal((await get("session", googleCookies)).status, 401);
+      assert.equal((await post("password/link/finish", finishLink, bound, csrf)).status, 401);
+      const linkedLogin = await post("password/login", { email: "invited.fixture@gmail.com", password: linkPassword });
+      assert.equal(linkedLogin.status, 200);
+      assert.equal((await get("session", browserCookies(linkedLogin))).body.userId, googleSession.body.userId);
+      const googleAgain = await begin("LOGIN");
+      const freshGoogle = await get("google/callback?state=" + googleAgain[0] + "&code=invited-fixture", googleAgain[1]);
+      const freshCookies = browserCookies(freshGoogle);
+      const freshSession = await get("session", freshCookies);
+      assert.equal(freshSession.body.userId, googleSession.body.userId);
+      assert.equal((await get("password/link/status", freshCookies).set("X-CSRF-Token", freshSession.body.csrfToken)).body.state, "UNAVAILABLE");
+      assert.equal((await get("session", secondCookies)).body.userId, passwordSession.body.userId);
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM identity_audit WHERE event='PASSWORD_LINK'")).rows[0].n, 1);
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n, 3);
+      identity.options.stagePasswordLinkEnabled = false;
+      assert.equal((await get("password/link/status", freshCookies)).status, 404);
     } finally { await app?.close(); await db.end(); }
   }));
 });
