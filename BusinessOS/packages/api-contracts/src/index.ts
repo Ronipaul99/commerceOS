@@ -172,3 +172,61 @@ export type OwnerSessionView = {
   "state": "REFRESH_REQUIRED";
   "csrfToken": string;
 };
+
+export type WorkspaceCreationInput = {
+  "displayName": string;
+};
+
+export type WorkspaceSelectionInput = {
+  "membershipId": string;
+};
+
+export type WorkspaceContext = {
+  "tenantId": string;
+  "membershipId": string;
+  "contextVersion": number;
+};
+
+export type WorkspaceCreationResult = {
+  "tenant": {
+  "id": string;
+  "displayName": string;
+  "status": "DRAFT";
+};
+  "membership": {
+  "id": string;
+  "tenantId": string;
+  "kind": "OWNER";
+  "status": "ACTIVE";
+};
+};
+
+export type WorkspaceSummary = {
+  "tenant": {
+  "id": string;
+  "displayName": string;
+  "status": "DRAFT" | "ACTIVE" | "SUSPENDED";
+};
+  "membership": {
+  "id": string;
+  "tenantId": string;
+  "kind": "OWNER" | "MEMBER";
+  "status": "ACTIVE" | "SUSPENDED";
+};
+  "contextVersion": number;
+};
+
+export type WorkspacePage = {
+  "items": Array<{
+  "membershipId": string;
+  "tenantId": string;
+  "displayName": string;
+  "tenantStatus": "DRAFT" | "ACTIVE" | "SUSPENDED";
+  "membershipStatus": "ACTIVE" | "SUSPENDED";
+  "kind": "OWNER" | "MEMBER";
+  "canSwitch": boolean;
+}>;
+  "nextCursor": string | null;
+  "activeContext": WorkspaceContext | null;
+  "contextVersion": number;
+};

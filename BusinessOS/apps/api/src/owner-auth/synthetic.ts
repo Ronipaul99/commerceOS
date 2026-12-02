@@ -1,8 +1,10 @@
 import { Module } from "@nestjs/common";
+import type { Type } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { AppModule } from "../app.module.js";
 import { createProtectedApi } from "../create-api.js";
+import type { ScopeOptions } from "../http/scoped.js";
 import { loadSecurityConfig } from "../security/config.js";
 import type { Environment } from "../security/config.js";
 import type { SecurityDependencies } from "../security/protected.js";
@@ -14,8 +16,12 @@ import type { SyntheticIdentityOptions } from "./types.js";
 export async function createSyntheticOwnerApi(
   options: SyntheticIdentityOptions,
   memberships: SecurityDependencies["memberships"] = async () => [],
+  extend?: (identity: OwnerIdentity) => {
+    module: Type; memberships: SecurityDependencies["memberships"]; scope: ScopeOptions;
+  },
 ) {
   const identity = new OwnerIdentity(options);
+  const feature = extend?.(identity);
   const ref = "test/m02-owner-session";
   const keyVersion = ownerKeyId;
   const configEnv: Environment = {
@@ -33,7 +39,7 @@ export async function createSyntheticOwnerApi(
   const config = loadSecurityConfig(configEnv);
   class SyntheticOwnerModule {}
   Module({
-    imports: [AppModule],
+    imports: feature ? [AppModule, feature.module] : [AppModule],
     controllers: [OwnerAuthController],
     providers: [{ provide: OwnerIdentity, useValue: identity }, { provide: ownerConfig, useValue: config }],
   })(SyntheticOwnerModule);
@@ -65,8 +71,8 @@ export async function createSyntheticOwnerApi(
         csrfDigest: createHash("sha256").update(identity.csrf(active.id, active.generation)).digest("hex"),
       };
     },
-    memberships,
-  }, SyntheticOwnerModule);
+    memberships: feature?.memberships ?? memberships,
+  }, SyntheticOwnerModule, feature?.scope);
   app.useBodyParser("urlencoded", {
     type: (request: IncomingMessage) => request.url === "/api/v1/auth/google/callback"
       && request.headers["content-type"]?.split(";", 1)[0]?.toLowerCase() === "application/x-www-form-urlencoded",

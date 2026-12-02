@@ -16,6 +16,7 @@ export interface RequestOptions {
   idempotencyKey?: string;
   ifMatch?: string;
   csrfToken?: string;
+  workspaceContextVersion?: number;
 }
 
 export class BusinessOSApiClient {
@@ -44,6 +45,9 @@ export class BusinessOSApiClient {
     const headers = new Headers({ Accept: binary ? "application/octet-stream" : "application/json" });
     if (!browser) headers.set("Authorization", "Bearer " + await this.accessToken());
     if (browser && options.csrfToken !== undefined) headers.set("X-CSRF-Token", options.csrfToken);
+    if (browser && options.workspaceContextVersion !== undefined) {
+      headers.set("X-Workspace-Context-Version", String(options.workspaceContextVersion));
+    }
     if (options.requestId !== undefined) headers.set("X-Request-Id", options.requestId);
     if (options.idempotencyKey !== undefined) headers.set("Idempotency-Key", options.idempotencyKey);
     if (options.ifMatch !== undefined) headers.set("If-Match", options.ifMatch);

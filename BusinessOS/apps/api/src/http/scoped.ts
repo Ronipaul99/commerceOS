@@ -31,12 +31,16 @@ function hasSelector(value: unknown): boolean {
   return false;
 }
 
-export async function requireScope(
-  request: ContractRequest, response: ServerResponse, access: Access, options?: ScopeOptions,
-): Promise<void> {
+export function rejectScopeSelectors(request: ContractRequest): void {
   if (Object.keys(request.headers).some(selector)) invalid("headers");
   if (hasSelector(request.query)) invalid("query");
   if (hasSelector(request.body)) invalid("body");
+}
+
+export async function requireScope(
+  request: ContractRequest, response: ServerResponse, access: Access, options?: ScopeOptions,
+): Promise<void> {
+  rejectScopeSelectors(request);
   const principal = request.principal;
   if (!principal?.sessionId) throw new UnauthorizedException();
   if (!options) throw new ServiceUnavailableException();

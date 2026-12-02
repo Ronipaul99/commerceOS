@@ -128,7 +128,7 @@ async function currentSession(signal?: AbortSignal, force = false) {
   return typeof navigator.locks?.request === "function" ? navigator.locks.request("businessos-owner-refresh", load) : load();
 }
 
-export function OwnerAccount() {
+export function OwnerAccount({ workspacesEnabled = false }: { workspacesEnabled?: boolean }) {
   const { pending, message, setMessage, run } = useAction();
   const [session, setSession] = useState<OwnerSessionView>();
   const [loading, setLoading] = useState(true);
@@ -190,6 +190,7 @@ export function OwnerAccount() {
     <Frame title="Your account">
       {loading ? <p role="status">Checking your session…</p> : session?.state !== "ACTIVE" ? <Link href="/sign-in">Sign in</Link> : <>
         <p>{elevated ? "Privileged verification is active." : "Verify with a passkey for privileged actions."}</p>
+        {workspacesEnabled ? <Link href="/workspaces">Your workspaces</Link> : null}
         {!challengeId ? <button className={styles.secondary} disabled={pending} onClick={() => void contact()}>Set up a passkey</button>
           : <form className={styles.form} onSubmit={enrollment}><CodeField /><button disabled={pending}>Verify code and add passkey</button></form>}
         <button disabled={pending} onClick={() => void verify(false)}>Verify with passkey</button>

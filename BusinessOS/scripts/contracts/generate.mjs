@@ -110,8 +110,10 @@ function renderClient(spec) {
       }
       const requestKey = parameters.some((parameter) => parameter.name === "Idempotency-Key");
       const version = parameters.some((parameter) => parameter.name === "If-Match");
+      const workspaceVersion = parameters.some((parameter) => parameter.name === "X-Workspace-Context-Version");
       const options = "options: RequestOptions" + (requestKey ? " & { idempotencyKey: string }"
-        : version ? " & { ifMatch: string }" : " = {}");
+        : version ? " & { ifMatch: string }"
+        : workspaceVersion ? " & { workspaceContextVersion: number }" : " = {}");
       operations.push("  " + operation.operationId + "(" + args + (input ? "body: " + input + ", " : "")
         + queryType + options + "): Promise<" + output + "> {\n    return this.request("
         + [JSON.stringify(method.toUpperCase()), target, query, "options", input ? "body" : "undefined", String(binary),

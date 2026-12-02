@@ -326,6 +326,11 @@ export class OwnerIdentity {
     return this.active(id, tx);
   }
 
+  async lockVerifiedSession(tx: Sql, userId: string, sessionId: string) {
+    const session = await this.lockSession(tx, sessionId);
+    if (session?.user_id === userId) return { elevated: this.elevated(session) };
+  }
+
   async logout(id: string, user: string, all: boolean, request: string) {
     await this.db.transaction(async (tx) => {
       const session = await this.lockSession(tx, id);
