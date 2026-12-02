@@ -102,8 +102,8 @@ function AuthFeedback({ id, text, error, dismissLabel, onDismiss }:
   );
 }
 
-export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = false, googleRetry = false, passwordAdded = false }:
-  { mode: Mode; stageGoogleOnly?: boolean; stagePassword?: boolean; googleRetry?: boolean; passwordAdded?: boolean }) {
+export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = false, passwordAdded = false }:
+  { mode: Mode; stageGoogleOnly?: boolean; stagePassword?: boolean; passwordAdded?: boolean }) {
   const { run, pending, message, setMessage, actionFailed } = useAction();
   const [email, setEmail] = useState("");
   const [challengeId, setChallenge] = useState("");
@@ -112,7 +112,6 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
   const [passwordReset, setPasswordReset] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [feedbackField, setFeedbackField] = useState<AuthField>();
-  const [googleRetryDismissed, setGoogleRetryDismissed] = useState(false);
   const emailId = stageGoogleOnly ? "stage-email" : "owner-email";
   const auth = () => client();
   function validateFields(form: HTMLFormElement) {
@@ -295,9 +294,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
       : showPasswordField ? "Sign in" : "Send verification code";
     const password = fieldFeedback("password");
     const confirmation = fieldFeedback("confirmPassword");
-    const googleFailed = googleRetry && !googleRetryDismissed && !pending && !message;
-    const googleMessage = feedbackField === undefined ? message : "";
-    const providerFeedback = googleMessage || (googleFailed ? "Google sign-in could not be completed. Use the invited account and try again." : "");
+    const providerFeedback = feedbackField === undefined ? message : "";
     return (
       <OwnerAuthPanel title={title} description={description} legal>
         {stagePassword && <form key={passwordReset ? "reset" : mode} className={cardStyles.form}
@@ -324,8 +321,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
             setFeedbackField(undefined);
             void run(google);
           }} />
-          <AuthFeedback text={providerFeedback} error={actionFailed || googleFailed} dismissLabel="Dismiss Google error" onDismiss={() => {
-            setGoogleRetryDismissed(true);
+          <AuthFeedback text={providerFeedback} error={actionFailed} dismissLabel="Dismiss Google error" onDismiss={() => {
             if (feedbackField === undefined) setMessage("");
             requestAnimationFrame(() => document.getElementById("stage-google")?.focus());
           }} />

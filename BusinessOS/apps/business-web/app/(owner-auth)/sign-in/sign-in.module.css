@@ -103,6 +103,20 @@
 }
 
 .form { display: grid; gap: var(--row-gap); margin-block-start: var(--section-gap); }
+.authRecoveryTip {
+  display: grid;
+  gap: .25rem;
+  padding: .625rem;
+  border: 1px solid #ccd1f1;
+  border-radius: .5rem;
+  background: #eef0ff;
+  color: var(--ink);
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+
+.authRecoveryTip p { margin: 0; }
+
 .field { display: grid; gap: .25rem; min-width: 0; }
 
 .field label {

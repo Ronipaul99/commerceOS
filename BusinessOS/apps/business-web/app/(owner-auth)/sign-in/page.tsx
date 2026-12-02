@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { OwnerSignIn } from "../owner-auth";
 import businessOsMark from "./businessos-mark.svg";
+import { OwnerAuthPanel } from "./panel";
+import styles from "./sign-in.module.css";
 
 export const metadata: Metadata = {
   title: "Sign in | BusinessOS",
@@ -9,7 +12,22 @@ export const metadata: Metadata = {
 
 export default async function SignIn({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
   const { result } = await searchParams;
-  return <OwnerSignIn mode="LOGIN" stageGoogleOnly={process.env.BUSINESSOS_STAGE_GOOGLE_AUTH === "1"}
-    stagePassword={process.env.BUSINESSOS_STAGE_PASSWORD_AUTH === "1"} googleRetry={result === "retry"}
+  const stageGoogleOnly = process.env.BUSINESSOS_STAGE_GOOGLE_AUTH === "1";
+  const stagePassword = process.env.BUSINESSOS_STAGE_PASSWORD_AUTH === "1";
+  if (stageGoogleOnly && result === "retry") return (
+    <OwnerAuthPanel title="Google sign-in couldn’t be completed"
+      description="Choose the Google account invited to BusinessOS staging when you try again." legal>
+      <div className={styles.form}>
+        {stagePassword && <div className={styles.authRecoveryTip}>
+          <p><strong>Already have an account?</strong> Sign in using the method you used to create it.</p>
+          <p>If you signed up with email and password, use those details on the sign-in page.</p>
+        </div>}
+        <Link className={styles.submit} href="/sign-in">Back to sign-in</Link>
+        <Link className={styles.secondary} href="/register">Go to signup</Link>
+      </div>
+    </OwnerAuthPanel>
+  );
+  return <OwnerSignIn mode="LOGIN" stageGoogleOnly={stageGoogleOnly}
+    stagePassword={stagePassword}
     passwordAdded={result === "password-added"} />;
 }
