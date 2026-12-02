@@ -6,6 +6,8 @@ import type { FormEvent, ReactNode } from "react";
 import { ApiError, BusinessOSApiClient } from "@businessos/api-client";
 import type { OwnerSessionView } from "@businessos/api-contracts";
 import styles from "./auth.module.css";
+import { SignInPanel, SignInPassword, SignInProviders } from "./sign-in/panel";
+import signInStyles from "./sign-in/sign-in.module.css";
 
 const headings = {
   REGISTER: "Create your account", LOGIN: "Sign in", RECOVER: "Recover access",
@@ -116,31 +118,71 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
       }
     });
   }
+  if (stageGoogleOnly && mode === "LOGIN") {
+    function togglePasswordReset() {
+      setChallenge("");
+      setMessage("");
+      setPasswordReset(!passwordReset);
+      requestAnimationFrame(() => document.getElementById("stage-email")?.focus());
+    }
+    const title = passwordReset ? "Reset your password" : "Sign in to your account";
+    const description = passwordReset
+      ? (challengeId ? "Enter the code from your email and choose a new password." : "We’ll send a verification code to your email.")
+      : "Access your BusinessOS workspace.";
+    return (
+      <SignInPanel title={title} description={description} legal>
+        {stagePassword && <form key={passwordReset ? "reset" : "login"} className={signInStyles.form} onSubmit={submitPassword}>
+          <div className={signInStyles.field}>
+            {challengeId ? <CodeField /> : <>
+              <label htmlFor="stage-email">Email address</label>
+              <input id="stage-email" name="email" type="email" placeholder="Enter your email address" autoComplete="email"
+                value={email} onChange={event => setEmail(event.target.value)} maxLength={254} required />
+            </>}
+          </div>
+          {(!passwordReset || challengeId) && <SignInPassword key={challengeId || "login"} fresh={Boolean(challengeId)} />}
+          {!passwordReset && <button type="button" className={signInStyles.forgot} disabled={pending} onClick={togglePasswordReset}>
+            Forgot password?
+          </button>}
+          <button className={signInStyles.submit} type="submit" disabled={pending}>
+            {pending ? "Please wait…" : passwordReset ? (challengeId ? "Reset password" : "Send verification code") : "Sign in"}
+          </button>
+        </form>}
+        <p className={signInStyles.message} role="status">
+          {message || (googleRetry && !passwordReset ? "Google sign-in could not be completed. Use the invited account and try again." : "")}
+        </p>
+        {!passwordReset && <SignInProviders pending={pending} signIn={() => void run(google)} showDivider={stagePassword} />}
+        <nav aria-label="Account options" className={signInStyles.account}>
+          {passwordReset
+            ? <button type="button" disabled={pending} onClick={togglePasswordReset}>Back to sign-in</button>
+            : <p>Don’t have an account? <Link href="/register">Sign up</Link></p>}
+        </nav>
+      </SignInPanel>
+    );
+  }
   if (stageGoogleOnly) return (
     <Frame title={headings[mode]}>
       <p>{stagePassword ? "Use an email address you control to test BusinessOS staging." : "BusinessOS staging is open to invited testers."}</p>
-      {!passwordReset && <button type="button" disabled={pending} onClick={() => void run(google)}>Continue with Google</button>}
-      {stagePassword && <form key={passwordReset ? "reset" : mode} className={styles.form} onSubmit={submitPassword}>
+      <button type="button" disabled={pending} onClick={() => void run(google)}>Continue with Google</button>
+      {stagePassword && <form className={styles.form} onSubmit={submitPassword}>
         {!challengeId ? <>
           <label htmlFor="stage-email">Email address</label>
           <input id="stage-email" type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" maxLength={254} required />
         </> : <CodeField />}
-        {(challengeId || (mode === "LOGIN" && !passwordReset)) && <>
-          <label htmlFor="stage-password">{challengeId ? "New password" : "Password"}</label>
-          <input id="stage-password" name="password" type="password" required autoComplete={challengeId ? "new-password" : "current-password"}
-            key={challengeId || "login"} minLength={challengeId ? 15 : undefined} maxLength={128} />
+        {challengeId && <>
+          <label htmlFor="stage-password">New password</label>
+          <input id="stage-password" name="password" type="password" required autoComplete="new-password"
+            key={challengeId} minLength={15} maxLength={128} />
         </>}
-        <button type="submit" disabled={pending}>{challengeId ? (passwordReset ? "Reset password" : "Verify and create account")
-          : mode === "LOGIN" && !passwordReset ? "Sign in with password" : "Send verification code"}</button>
+        <button type="submit" disabled={pending}>{challengeId ? "Verify and create account" : "Send verification code"}</button>
       </form>}
       <p className={styles.message} aria-live="polite" hidden={!message && !googleRetry}>
         {message || "Google sign-in could not be completed. Use the invited account and try again."}
       </p>
       <nav className={styles.links} aria-label="Account options">
-        {mode === "LOGIN" ? <Link href="/register">Create an account</Link> : <Link href="/sign-in">Sign in</Link>}
-        {stagePassword && (mode === "LOGIN" || challengeId) && <button type="button" className={styles.secondary} disabled={pending}
-          onClick={() => { setChallenge(""); setMessage(""); setPasswordReset(mode === "LOGIN" && !passwordReset); }}>
-          {passwordReset ? "Back to sign-in" : challengeId ? "Use a new code" : "Forgot password?"}
+        <Link href="/sign-in">Sign in</Link>
+        {stagePassword && challengeId && <button type="button" className={styles.secondary} disabled={pending}
+          onClick={() => { setChallenge(""); setMessage(""); }}>
+          Use a new code
         </button>}
         <a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a>
       </nav>

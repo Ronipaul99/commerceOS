@@ -21,3 +21,7 @@ Email delivery, live passkey enrollment, recovery, production activation, and M0
 Roni paul approved the email-and-password staging flow in the Founder, Engineer and Principal Auditor roles. Approval covers G-01 and G-18, OCI HTTPS delivery from the approved Phoenix sender, the documented code and delivery limits, isolated staging migration, deployment and rollback. The requester supplied a distinct staging inbox for password testing. [Password staging design](STAGING_PASSWORD.md)
 
 On 2 December 2026 IST, Roni paul directed that the single-inbox restriction be removed from staging password email delivery. Eligible addresses can request signup verification or credential reset through the existing password flow and delivery limits. [Password staging scope](STAGING_PASSWORD.md)
+
+## Staging signoff
+
+On 2 December 2026 IST, Roni paul confirmed manual testing of both live email-and-password scenarios on `dev.amibey.com` and approved M02.01 staging signoff. The reported scenarios cover signup verification email and password sign-in, and password reset email and subsequent sign-in. The approval covers the deployed password flow in revision `4164da969cab` and the previously verified Google staging flow. Independent engineering and security review, required PR checks, and human merge authorization remain pending. [Live test evidence](STAGING_PASSWORD.md#manual-staging-verification)

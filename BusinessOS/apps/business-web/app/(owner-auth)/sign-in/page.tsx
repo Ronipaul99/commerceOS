@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { OwnerSignIn } from "../owner-auth";
+import businessOsMark from "./businessos-mark.svg";
+
+export const metadata: Metadata = {
+  title: "Sign in | BusinessOS",
+  icons: { icon: { url: businessOsMark.src, type: "image/svg+xml" } },
+};
 
 export default async function SignIn({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
   const { result } = await searchParams;

@@ -1,6 +1,6 @@
 # M02.01 email-and-password staging
 
-**Status** `DEPLOYED` on `dev.amibey.com` without a password recipient allowlist. The original release accepted a real signup verification message for the approved inbox. Live delivery under the broadened scope and manual signup, sign-in and reset are pending.
+**Status** `STAGING_SIGNOFF_APPROVED` on `dev.amibey.com` without a password recipient allowlist. Roni paul confirmed the live signup and password reset scenarios on 2 December 2026 IST. [Staging signoff](APPROVAL.md#staging-signoff)
 
 ## Approved scope
 
@@ -27,7 +27,7 @@ Add a migration to the isolated auth database. Preserve all Google account and s
 | OCI sender | The staging VM instance principal retrieved the approved active sender metadata in Phoenix. The existing API container could reach OCI instance metadata for the HTTPS adapter. |
 | Staging migration and images | On 2 December 2026 IST, the Oracle isolated password migration passed twice with SQL SHA-256 `7483e9ee0286cbcb13b39303c50ebaf82ffcd87cd529a2ac3ab0b099373c9f99`. ARM64 API and web images built from source bundle `d53d48039bae`. The private API initialized OCI instance principal, PostgreSQL and Redis before the gateway update. |
 | Staging routing | The gateway candidate passed `nginx -t`. Registration, sign-in, Google start, readiness and the WBS homepage passed. Password start returned 403 for an outside origin and a neutral 202 for an unapproved address. Chromium at 390 px confirmed the password signup, sign-in and reset controls and the Google action on the real staging site. |
-| Real delivery | One authorized signup request reached OCI Email Delivery and the app recorded the delivery as `SENT` with the encrypted payload cleared. This verifies provider acceptance. The approved tester still needs to confirm inbox receipt and complete signup and reset using codes requested in their browser. |
+| Real delivery | One authorized signup request reached OCI Email Delivery and the app recorded the delivery as `SENT` with the encrypted payload cleared. This verified provider acceptance for the original release. The follow-up records manual receipt and completed flows below. |
 
 ## Recipient restriction removal verification
 
@@ -38,6 +38,17 @@ Add a migration to the isolated auth database. Preserve all Google account and s
 | Contract and security | `node scripts/contracts/generate.mjs --check --base-ref (git rev-parse HEAD)` passed. The contract and security command above passed 10 of 10 on rerun. The first run timed out in the existing AUTH-06 child process while the PostgreSQL fixture was active. |
 | Staging rollout | On 2 December 2026 IST, the Oracle VM built ARM64 auth API and web images from source bundle `4164da969cab`. A disposable candidate API container passed startup. `docker compose -p businessos-m0201-google -f <candidate-compose> up -d --no-deps auth-api auth-web` activated both images. The PostgreSQL and Redis containers stayed healthy throughout the rollout. |
 | Staging smoke | Registration and sign-in showed the password actions. `/ready` returned 200, unauthenticated session lookup returned 401, password start rejected an outside origin with 403 and an empty staging request with 400, and Google start returned 201. The WBS homepage returned 200. A separate public HTTPS check confirmed the updated registration page and readiness. No additional real messages were sent during this rollout. |
+
+## Manual staging verification
+
+Roni paul reported passing both live scenarios on `dev.amibey.com` after revision `4164da969cab` was deployed. This records the tester's confirmation of the two scenarios. The earlier automated fixture separately verified old-session revocation.
+
+| Scenario | Tester-confirmed result |
+|---|---|
+| Email signup and sign-in | Received a signup verification code, created an account, and signed back in with the password. |
+| Password reset | Received a password reset code, reset the password, and signed in with the new password. |
+
+[Staging signoff](APPROVAL.md#staging-signoff)
 
 **Rollback** For the recipient change, restore auth API and web revision `d53d48039bae` in the existing Oracle staging Compose project with password auth enabled. The legacy private inbox file remains available for that revision. Verify readiness, the registration form, and Google start. To roll back the entire password feature, restore `gateway-before-password-d53d48039bae.conf`, reload Nginx, and restore revision `6cf48883da35` with password auth off. Keep the additive migration in place.
 
