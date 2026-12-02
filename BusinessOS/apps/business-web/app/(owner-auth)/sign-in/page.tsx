@@ -1,5 +1,7 @@
 import { OwnerSignIn } from "../owner-auth";
 
-export default function SignIn() {
-  return <OwnerSignIn mode="LOGIN" />;
+export default async function SignIn({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
+  const { result } = await searchParams;
+  return <OwnerSignIn mode="LOGIN" stageGoogleOnly={process.env.BUSINESSOS_STAGE_GOOGLE_AUTH === "1"}
+    googleRetry={result === "retry"} />;
 }

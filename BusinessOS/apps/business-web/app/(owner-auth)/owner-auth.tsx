@@ -54,7 +54,8 @@ function CodeField() {
     <input id="owner-code" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required /></>;
 }
 
-export function OwnerSignIn({ mode }: { mode: Mode }) {
+export function OwnerSignIn({ mode, stageGoogleOnly = false, googleRetry = false }:
+  { mode: Mode; stageGoogleOnly?: boolean; googleRetry?: boolean }) {
   const { run, pending, message, setMessage } = useAction();
   const [email, setEmail] = useState("");
   const [challengeId, setChallenge] = useState("");
@@ -88,6 +89,19 @@ export function OwnerSignIn({ mode }: { mode: Mode }) {
     await prove(auth());
     window.location.assign("/sign-in?result=recovered");
   }
+  if (stageGoogleOnly) return (
+    <Frame title={headings[mode]}>
+      <p>BusinessOS staging is open to invited testers.</p>
+      <button type="button" disabled={pending} onClick={() => void run(google)}>Continue with Google</button>
+      <p className={styles.message} aria-live="polite" hidden={!message && !googleRetry}>
+        {message || "Google sign-in could not be completed. Use the invited account and try again."}
+      </p>
+      <nav className={styles.links} aria-label="Account options">
+        {mode === "LOGIN" ? <Link href="/register">Create an account</Link> : <Link href="/sign-in">Sign in</Link>}
+        <a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a>
+      </nav>
+    </Frame>
+  );
   return (
     <Frame title={headings[mode]}>
       {recovery ? <>
@@ -128,7 +142,8 @@ async function currentSession(signal?: AbortSignal, force = false) {
   return typeof navigator.locks?.request === "function" ? navigator.locks.request("businessos-owner-refresh", load) : load();
 }
 
-export function OwnerAccount({ workspacesEnabled = false }: { workspacesEnabled?: boolean }) {
+export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = false }:
+  { workspacesEnabled?: boolean; stageGoogleOnly?: boolean }) {
   const { pending, message, setMessage, run } = useAction();
   const [session, setSession] = useState<OwnerSessionView>();
   const [loading, setLoading] = useState(true);
@@ -189,6 +204,7 @@ export function OwnerAccount({ workspacesEnabled = false }: { workspacesEnabled?
   return (
     <Frame title="Your account">
       {loading ? <p role="status">Checking your session…</p> : session?.state !== "ACTIVE" ? <Link href="/sign-in">Sign in</Link> : <>
+        {stageGoogleOnly ? <p>Signed in to BusinessOS staging.</p> : <>
         <p>{elevated ? "Privileged verification is active." : "Verify with a passkey for privileged actions."}</p>
         {workspacesEnabled ? <Link href="/workspaces">Your workspaces</Link> : null}
         {!challengeId ? <button className={styles.secondary} disabled={pending} onClick={() => void contact()}>Set up a passkey</button>
@@ -202,6 +218,7 @@ export function OwnerAccount({ workspacesEnabled = false }: { workspacesEnabled?
             <button className={styles.secondary} onClick={() => setConfirm(false)}>Cancel</button>
           </div> : <button className={styles.secondary} onClick={() => setConfirm(true)}>Sign out everywhere</button>}
         </> : null}
+        </>}
         <button className={styles.secondary} disabled={pending} onClick={() => void logout(false)}>Sign out</button>
       </>}
       <p className={styles.message} aria-live="polite" hidden={!message}>{message}</p>

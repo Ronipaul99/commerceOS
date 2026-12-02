@@ -2,5 +2,7 @@ import { OwnerSignIn } from "../owner-auth";
 
 export default async function Register({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
   const { step } = await searchParams;
-  return <OwnerSignIn mode={step === "verify-email" ? "CONFIRM_GOOGLE_EMAIL" : "REGISTER"} />;
+  const stageGoogleOnly = process.env.BUSINESSOS_STAGE_GOOGLE_AUTH === "1";
+  return <OwnerSignIn mode={!stageGoogleOnly && step === "verify-email" ? "CONFIRM_GOOGLE_EMAIL" : "REGISTER"}
+    stageGoogleOnly={stageGoogleOnly} />;
 }

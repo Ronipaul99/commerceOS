@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpException, Inject, Post, Req, Res,
+  BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpException, Inject, NotFoundException, Post, Req, Res,
   ServiceUnavailableException, UnauthorizedException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
@@ -18,6 +18,7 @@ const googleCookie = "__Host-businessos-google";
 const proofCookie = "__Host-businessos-proof";
 const opaque = /^[A-Za-z0-9_-]{43}$/;
 const cookieValue = /^[A-Za-z0-9._~-]{1,2048}$/;
+const googleCode = /^[A-Za-z0-9._~/-]{1,1024}$/;
 const unauthorized = () => new UnauthorizedException();
 
 function fields(value: unknown, ...names: string[]) {
@@ -91,6 +92,10 @@ export class OwnerAuthController {
   constructor(@Inject(OwnerIdentity) private readonly identity: OwnerIdentity,
     @Inject(ownerConfig) private readonly config: ProtectedConfig) {}
 
+  private requireSynthetic() {
+    if (this.identity.stageGoogleOnly) throw new NotFoundException();
+  }
+
   private boundary(req: ContractRequest, origin?: string) {
     if (!secured(req, this.config) || header(req, "authorization") !== undefined
         || (origin && header(req, "origin") !== origin)) throw new ForbiddenException();
@@ -136,12 +141,13 @@ export class OwnerAuthController {
     if (intent !== "REGISTER" && intent !== "LOGIN") throw new BadRequestException();
     const binding = randomProof();
     const authorizationUrl = await this.identity.startGoogle(intent, binding);
-    set(res, cookieHeader(googleCookie, binding, 300, "None"));
+    set(res, cookieHeader(googleCookie, binding, 300, this.identity.stageGoogleOnly ? "Lax" : "None"));
     return { authorizationUrl };
   }
 
   @Post("google/callback")
   async googleCallback(@Body() body: unknown, @Req() req: ContractRequest, @Res() res: ServerResponse) {
+    this.requireSynthetic();
     this.write(req, this.identity.options.google.origin, "application/x-www-form-urlencoded");
     await this.limit(req, "google-finish", 30);
     const binding = cookie(req, googleCookie);
@@ -149,7 +155,7 @@ export class OwnerAuthController {
     const hasCode = Boolean(body && typeof body === "object" && Object.hasOwn(body, "code"));
     const input = fields(body, "state", hasCode ? "code" : "error");
     const state = string(input.state, opaque);
-    const code = hasCode ? string(input.code, /^[A-Za-z0-9._~/-]{1,1024}$/) : undefined;
+    const code = hasCode ? string(input.code, googleCode) : undefined;
     const proof = randomProof();
     const result = await this.identity.finishGoogle(state, binding, code, proof, randomUUID());
     set(res, cookieHeader(googleCookie, "", 0, "None"));
@@ -162,9 +168,36 @@ export class OwnerAuthController {
     } else redirect(res, "/sign-in?result=retry");
   }
 
+  @Get("google/callback")
+  async stageGoogleCallback(@Req() req: ContractRequest, @Res() res: ServerResponse) {
+    if (!this.identity.stageGoogleOnly) throw new NotFoundException();
+    this.boundary(req);
+    await this.limit(req, "google-finish", 30);
+    const raw = req.url ?? "";
+    if (raw.length > 4096 || !raw.startsWith("/api/v1/auth/google/callback?")) throw new BadRequestException();
+    const parameters = new URL(raw, this.identity.options.origin).searchParams;
+    for (const field of ["state", "code", "error", "iss"]) {
+      if (parameters.getAll(field).length > 1) throw new BadRequestException();
+    }
+    const state = string(parameters.get("state"), opaque);
+    const issuer = parameters.get("iss");
+    if (issuer && issuer !== this.identity.options.google.origin) throw new BadRequestException();
+    if (parameters.has("code") === parameters.has("error")) throw new BadRequestException();
+    const code = parameters.has("code") ? string(parameters.get("code"), googleCode) : undefined;
+    const binding = cookie(req, googleCookie);
+    if (!binding || !opaque.test(binding)) throw unauthorized();
+    const result = await this.identity.finishGoogle(state, binding, code, randomProof(), randomUUID());
+    set(res, cookieHeader(googleCookie));
+    if (result && result !== "CONFIRM_EMAIL") {
+      finish(res, result);
+      redirect(res, "/account");
+    } else redirect(res, "/sign-in?result=retry");
+  }
+
   @Post("email/start")
   @HttpCode(202)
   async emailStart(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.requireSynthetic();
     this.write(req);
     await this.limit(req, "email-start", 15);
     const continuation = Boolean(body && typeof body === "object" && "intent" in body && body.intent === "CONFIRM_GOOGLE_EMAIL");
@@ -181,6 +214,7 @@ export class OwnerAuthController {
   @Post("email/verify")
   @HttpCode(200)
   async emailVerify(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.requireSynthetic();
     this.write(req);
     await this.limit(req, "email-verify", 30);
     const { challengeId, code } = fields(body, "challengeId", "code");
@@ -198,6 +232,7 @@ export class OwnerAuthController {
 
   @Post("mfa/enrollment/verify-contact")
   async verifyContact(@Body() body: unknown, @Req() req: ContractRequest, @Res() res: ServerResponse) {
+    this.requireSynthetic();
     this.write(req);
     await this.limit(req, "enroll-contact", 15);
     const { session } = await this.session(req);
@@ -220,6 +255,7 @@ export class OwnerAuthController {
   @Post("mfa/enrollment/options")
   @HttpCode(200)
   async enrollmentOptions(@Body() body: unknown, @Req() req: ContractRequest) {
+    this.requireSynthetic();
     this.write(req);
     await this.limit(req, "enroll-options", 15);
     const { session, token } = await this.session(req);
@@ -231,6 +267,7 @@ export class OwnerAuthController {
   @Post("mfa/enrollment/verify")
   @HttpCode(204)
   async enrollmentVerify(@Body() body: unknown, @Req() req: ContractRequest) {
+    this.requireSynthetic();
     this.write(req);
     await this.limit(req, "enroll-verify", 15);
     const { session, token } = await this.session(req);
@@ -244,6 +281,7 @@ export class OwnerAuthController {
   @Post("mfa/step-up/options")
   @HttpCode(200)
   async stepUpOptions(@Body() body: unknown, @Req() req: ContractRequest) {
+    this.requireSynthetic();
     this.write(req);
     fields(body);
     await this.limit(req, "step-up-options", 15);
@@ -254,6 +292,7 @@ export class OwnerAuthController {
   @Post("mfa/step-up/verify")
   @HttpCode(204)
   async stepUpVerify(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.requireSynthetic();
     this.write(req);
     await this.limit(req, "step-up-verify", 15);
     const { session, token } = await this.session(req);
@@ -267,6 +306,7 @@ export class OwnerAuthController {
   @Post("recovery/options")
   @HttpCode(200)
   async recoverOptions(@Body() body: unknown, @Req() req: ContractRequest) {
+    this.requireSynthetic();
     this.write(req);
     fields(body);
     await this.limit(req, "recover-options", 10);
@@ -276,6 +316,7 @@ export class OwnerAuthController {
   @Post("recovery/verify")
   @HttpCode(204)
   async recoverVerify(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.requireSynthetic();
     this.write(req);
     await this.limit(req, "recover-verify", 10);
     const { flowId, credential } = fields(body, "flowId", "credential");
@@ -337,6 +378,7 @@ export class OwnerAuthController {
   @Post("logout-all")
   @HttpCode(204)
   async logoutAll(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.requireSynthetic();
     this.write(req);
     fields(body);
     const { session } = await this.session(req);

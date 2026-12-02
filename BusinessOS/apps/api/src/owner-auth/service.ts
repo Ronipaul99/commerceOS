@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { BadRequestException, ForbiddenException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { withDeadline } from "../security/policy.js";
 import { accessToken, digest, equal, mac, randomProof, readAccess, seal, unseal } from "./crypto.js";
-import type { EmailPurpose, Flow, GoogleIdentity, Identity, Passkey, PasskeyPurpose, Session, Sql, SyntheticIdentityOptions, User } from "./types.js";
+import type { EmailPurpose, Flow, GoogleIdentity, Identity, OwnerIdentityOptions, Passkey, PasskeyPurpose, Session, Sql, User } from "./types.js";
 
 const seconds = 1_000;
 const lifetime = 300 * seconds;
@@ -27,16 +27,24 @@ export function emailAddress(input: string): string {
 
 export class OwnerIdentity {
   readonly issuer: string;
-  readonly audience = "businessos-owner-synthetic";
+  readonly audience: string;
   readonly rpId: string;
-  constructor(readonly options: SyntheticIdentityOptions) {
+  readonly stageGoogleOnly: boolean;
+  constructor(readonly options: OwnerIdentityOptions, profile: "synthetic" | "stage-google" = "synthetic") {
     const url = new URL(options.origin);
-    if (process.env.NODE_ENV !== "test" || url.protocol !== "https:" || url.origin !== options.origin
+    this.stageGoogleOnly = profile === "stage-google";
+    const allowed = this.stageGoogleOnly
+      ? process.env.NODE_ENV === "production" && process.env.BUSINESSOS_STAGE_GOOGLE_AUTH === "1"
+        && options.origin === "https://dev.amibey.com" && options.google.origin === "https://accounts.google.com"
+      : process.env.NODE_ENV === "test";
+    if (!allowed) throw new Error(this.stageGoogleOnly ? "Staging identity is disabled" : "Synthetic identity requires the isolated test composition");
+    if (url.protocol !== "https:" || url.origin !== options.origin
         || options.google.origin === options.origin || new URL(options.google.origin).protocol !== "https:"
         || Object.values(options.keys).some(key => key.length !== 32)
         || new Set(Object.values(options.keys).map(key => key.toString("hex"))).size !== 5) {
-      throw new Error("Synthetic identity requires the isolated test composition");
+      throw new Error("Invalid owner identity configuration");
     }
+    this.audience = this.stageGoogleOnly ? "businessos-owner-stage-google" : "businessos-owner-synthetic";
     this.issuer = options.origin + "/identity";
     this.rpId = url.hostname;
   }
@@ -78,7 +86,8 @@ export class OwnerIdentity {
     if (code) {
       const context = unseal<{ nonce: string; verifier: string }>(this.keys.sealing, "google-flow", flow.sealed_context!);
       try {
-        result = await withDeadline(2_000, signal => this.options.google.exchange({ code, ...context }, signal));
+        result = await withDeadline(this.stageGoogleOnly ? 3500 : 2000,
+          signal => this.options.google.exchange({ code, state, ...context }, signal));
       } catch { /* Provider failure cannot authorize a session. */ }
     }
     return this.db.transaction(async (tx) => {
@@ -86,7 +95,8 @@ export class OwnerIdentity {
         "UPDATE identity_flows SET status='COMPLETED',consumed_at=$2,sealed_context=NULL "
         + "WHERE id=$1 AND status='EXCHANGING' AND expires_at>$2 RETURNING *", [flow.id, this.now()],
       ));
-      if (!accepted || !result || !/^[\x21-\x7e]{1,255}$/.test(result.subject)) return;
+      if (!accepted || !result || !/^[\x21-\x7e]{1,255}$/.test(result.subject)
+          || (this.stageGoogleOnly && !result.authoritativeEmail)) return;
       if (flow.purpose === "LOGIN") {
         const identity = await this.lookupIdentity(tx, "GOOGLE", result.subject);
         return identity && this.signIn(tx, identity, flow, request);

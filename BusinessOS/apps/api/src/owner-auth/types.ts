@@ -6,10 +6,10 @@ export interface Database extends Sql {
 }
 
 export type GoogleIdentity = Readonly<{ subject: string; email: string; authoritativeEmail: boolean }>;
-export interface GoogleFixture {
+export interface GoogleProvider {
   origin: string;
   start(request: { state: string; nonce: string; challenge: string }): string;
-  exchange(request: { code: string; nonce: string; verifier: string }, signal: AbortSignal): Promise<GoogleIdentity | undefined>;
+  exchange(request: { code: string; state: string; nonce: string; verifier: string }, signal: AbortSignal): Promise<GoogleIdentity | undefined>;
 }
 export interface PasskeyVerifier {
   register(credential: unknown, context: Ceremony): Promise<{
@@ -24,15 +24,17 @@ export interface Ceremony {
   origin: string;
   rpId: string;
 }
-export interface SyntheticIdentityOptions {
+export interface OwnerIdentityOptions {
   database: Database;
-  google: GoogleFixture;
+  google: GoogleProvider;
   passkeys: PasskeyVerifier;
   throttle(key: string, limit: number, seconds: number): Promise<boolean>;
   origin: string;
   keys: Readonly<{ jwt: Buffer; csrf: Buffer; otp: Buffer; lookup: Buffer; sealing: Buffer }>;
   clock?: () => Date;
 }
+
+export type SyntheticIdentityOptions = OwnerIdentityOptions;
 
 export type EmailPurpose = "REGISTER" | "LOGIN" | "RECOVER_EMAIL" | "CONFIRM_GOOGLE_EMAIL" | "VERIFY_ENROLLMENT_CONTACT";
 export type PasskeyPurpose = "ENROLL_PRIMARY" | "ENROLL_BACKUP" | "STEP_UP" | "RECOVER_BACKUP";

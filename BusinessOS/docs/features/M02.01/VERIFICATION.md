@@ -1,5 +1,7 @@
 # M02.01 verification
 
+The Google-only staging work is tracked separately. Both Oracle Vault reads passed and the deployed registration page reached Google's account prompt. Approved-account registration, sign-out and repeat sign-in are pending. [Staging evidence](STAGING_GOOGLE.md)
+
 **Result** `PASS_REVIEW_REQUIRED` for the synthetic slice. Observed on 2 December 2026 IST on Windows, Node.js 22.22.2 and pnpm 9.4.0. PostgreSQL 17.9 and Redis 7.4.8 ran in isolated local Docker fixtures. The approval applies to the recorded design and synthetic identities only. [Approval](APPROVAL.md) · [Implementation evidence](IMPLEMENTATION_EVIDENCE.md)
 
 | Check | Command and result |

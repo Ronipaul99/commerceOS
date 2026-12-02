@@ -2,6 +2,8 @@
 
 **Scope** OWN-001 and SEC-002. G-01 and G-18 remain open for live enablement. The human approval covers synthetic testing. The slice is based on M01 merge `b1db40a003f49182199fc2133955ea4f34a5f8c5`. [Approved design](DESIGN.md) · [Approval record](APPROVAL.md) · [Verification](VERIFICATION.md)
 
+On 2 December 2026 IST, the requester approved a separate Google-only staging slice. The provider, account allowlist, isolated services and browser views are deployed on `dev.amibey.com`. The real Google account prompt is reachable. The approved-account callback test remains pending. [Staging approval and evidence](STAGING_GOOGLE.md)
+
 | Area | Implemented behavior |
 |---|---|
 | API and configuration | The explicit synthetic composition mounts the owner auth controller using the M01.07 protected API boundary. The normal API entrypoint stays in shell mode. Google code flow and email delivery are injected fixtures. New browser endpoints use closed inputs, trusted HTTPS and per-operation rate admission. |
