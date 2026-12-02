@@ -1,6 +1,6 @@
 # M02.01 Google-only staging
 
-**Activation status** `DEPLOYED` on `dev.amibey.com` for the approved account. On 2 December 2026 IST, both OCI Vault reads passed after the scoped IAM policy was saved. HTTPS routing and the real Google account prompt passed. Registration, sign-out and repeat sign-in with the approved account are pending. Independent review remains required before merge. [Staging approval](APPROVAL.md#google-only-staging-approval)
+**Activation status** `DEPLOYED` on `dev.amibey.com` for the approved account. On 2 December 2026 IST, both OCI Vault reads passed after the scoped IAM policy was saved. The approved tester confirmed registration and repeat sign-in. The staging audit corroborated registration, sign-out and sign-in. Independent review remains required before merge. [Staging approval](APPROVAL.md#google-only-staging-approval)
 
 ## Scope and controls
 
@@ -22,8 +22,8 @@
 | Oracle images | Both ARM64 images built. The initial API smoke exposed source files extracted with ownership-only read permissions. The staged source and images were corrected so the non-root account could read application files. The final API image `sha256:adb7d67eaa622762d95f47edb452951a0103019b9eb3d6ddee82b01d67581445` refused startup without Vault files. The final web image `sha256:5aec925e89ce7d270d3ec0de87d126f3faaa15cc5a14fac71008309c9a61caa4` served Google-only registration on the private container port. |
 | Vault and activation | The earlier `404 NotAuthorizedOrNotFound` changed to successful reads of both `CURRENT` versions through the VM instance principal. Both isolated services passed private startup checks. The HTTPS virtual host passed `nginx -t` before and after the update. The first `/register` probe during reload returned 404. The retry returned 200. |
 | Public HTTPS | BusinessOS homepage, privacy, terms, readiness, registration and sign-in returned HTTP 200. The WBS homepage also returned 200. Google start returned 201 for the staging origin and 403 for an unrelated origin. Anonymous session and callback without the browser-binding cookie returned 401. Email start, recovery and workspaces returned 404. |
-| Real Google | Fresh Chromium reached the real Google account prompt after clicking the hydrated staging button. The auth container reached Google's token and signing-key endpoints over HTTPS. Account credentials were not entered during the browser check. The isolated audit had no registration, sign-in or sign-out events when checked. |
-| Evidence retention | Redacted deployment evidence was written to the private auth Redis instance and read back for expiry validation with a 30-day TTL. |
+| Real Google | Fresh Chromium reached the Google account prompt. The auth container reached Google's token and signing-key endpoints over HTTPS. The approved tester completed registration and repeat sign-in in their own browser. Aggregate counts in the isolated staging audit corroborated the flow with one `REGISTER`, one `LOGOUT` and one `LOGIN` event. |
+| Evidence retention | Redacted deployment evidence is stored in the private auth Redis instance with a 30-day TTL. The approved-account result was added and the original expiry was verified. |
 
 ## Activation and rollback
 
