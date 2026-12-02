@@ -3,6 +3,7 @@ import { InstancePrincipalsAuthenticationDetailsProviderBuilder, NoRetryConfigur
 import { EmailDPClient } from "oci-emaildataplane";
 import { deliverOwnerEmail, scheduleOwnerEmail } from "./delivery.js";
 import { emailAddress, type OwnerIdentity } from "./service.js";
+import { stagingVerificationEmail } from "./verification-email.js";
 
 export async function runPasswordEmailWorker(identity: OwnerIdentity, compartmentId: string) {
   const passwordPurposes = identity.stagePasswordLinkEnabled
@@ -24,7 +25,7 @@ export async function runPasswordEmailWorker(identity: OwnerIdentity, compartmen
         sender: { compartmentId, senderAddress: { email: "no-reply@amibey.com", name: "BusinessOS staging" } },
         recipients: { to: [{ email: emailAddress(message.address) }] },
         subject: "Your BusinessOS staging verification code",
-        bodyText: `Your BusinessOS staging code is ${message.code}. It expires in five minutes.`,
+        ...stagingVerificationEmail(message.code),
       },
     });
   }, passwordPurposes), { connection, concurrency: 1 });

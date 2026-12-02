@@ -125,6 +125,45 @@
 
 .field input::placeholder { color: #626780; opacity: 1; }
 .field input[aria-invalid="true"] { border-color: #b42318; }
+
+.codeEntry { position: relative; }
+.codeEntry input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+
+.codeCells {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(.25rem, 1.8cqi, .5rem);
+}
+
+.codeCells span {
+  display: grid;
+  place-items: center;
+  min-height: var(--control-height);
+  border: 1px solid #ccd1f1;
+  border-radius: .5rem;
+  background: #eef0ff;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.codeEntry input:focus + .codeCells {
+  border-radius: .5rem;
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.codeEntry input[aria-invalid="true"] + .codeCells span {
+  border-color: #b42318;
+  background: #fff4f2;
+}
 .password { position: relative; }
 .password input { padding-inline-end: 2.75rem; }
 

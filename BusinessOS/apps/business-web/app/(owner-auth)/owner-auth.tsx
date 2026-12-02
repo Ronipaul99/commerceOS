@@ -47,9 +47,24 @@ function useAction() {
 }
 
 function CodeField({ describedBy, invalid }: { describedBy?: string; invalid?: boolean } = {}) {
-  return <><label htmlFor="owner-code">One-time code</label>
-    <input id="owner-code" name="code" autoComplete="one-time-code" inputMode="numeric" placeholder="Enter the six-digit code" pattern="[0-9]{6}" maxLength={6}
-      required aria-describedby={describedBy} aria-invalid={invalid || undefined} /></>;
+  const [code, setCode] = useState("");
+  return <>
+    <label htmlFor="owner-code">One-time code</label>
+    <div className={cardStyles.codeEntry}>
+      <input id="owner-code" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
+        required aria-describedby={describedBy} aria-invalid={invalid || undefined} value={code}
+        onChange={event => setCode(event.currentTarget.value.replace(/[^0-9]/g, ""))}
+        onPaste={event => {
+          const pasted = event.clipboardData.getData("text").trim().replace(/[\s-]/g, "");
+          if (!/^[0-9]{6}$/.test(pasted)) return;
+          event.preventDefault();
+          setCode(pasted);
+        }} />
+      <div className={cardStyles.codeCells} aria-hidden="true">
+        {Array.from({ length: 6 }, (_, index) => <span key={index}>{code[index] || ""}</span>)}
+      </div>
+    </div>
+  </>;
 }
 
 function validateAuthField(name: AuthField, input: HTMLInputElement) {
@@ -218,7 +233,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
   const entryField = (
     <div>
       {(!challengeId && mode === "CONFIRM_GOOGLE_EMAIL") ? null : <div className={cardStyles.field}>
-        {challengeId ? <CodeField describedBy={entry.describedBy} invalid={entry.invalid} /> : <>
+        {challengeId ? <CodeField key={challengeId} describedBy={entry.describedBy} invalid={entry.invalid} /> : <>
           <label htmlFor={emailId}>Email address</label>
           <input id={emailId} name="email" type="email" placeholder="Enter your email address" autoComplete="email"
             value={email} onChange={event => setEmail(event.target.value)} maxLength={254} required
