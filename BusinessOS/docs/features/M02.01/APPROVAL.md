@@ -15,3 +15,9 @@ On 2 December 2026 IST, Roni paul confirmed manual verification, testing and rev
 On 2 December 2026 IST, Roni paul approved M02.01 Google sign-in via `openid-client` for one explicitly approved account on `dev.amibey.com`. Roni paul identified their roles as founder, engineer, and principal auditor. This covers the scoped G-01 identity choice, G-18 provider wiring, G-11 staging deployment with isolated migration and rollback, and G-12 private redacted test evidence accessible to the requester for 30 days. OCI Vault holds the staging Google client credentials. The allowlisted address and secret values belong in restricted staging configuration.
 
 Email delivery, live passkey enrollment, recovery, production activation, and M02.02 are outside this approval. Independent engineering and security review remains a separate merge requirement.
+
+## Email-and-password staging approval
+
+Roni paul approved the email-and-password staging flow in the Founder, Engineer and Principal Auditor roles. Approval covers G-01 and G-18, OCI HTTPS delivery from the approved Phoenix sender, the documented code and delivery limits, isolated staging migration, deployment and rollback. The requester supplied a distinct staging inbox for password testing. [Password staging design](STAGING_PASSWORD.md)
+
+On 2 December 2026 IST, Roni paul directed that the single-inbox restriction be removed from staging password email delivery. Eligible addresses can request signup verification or credential reset through the existing password flow and delivery limits. [Password staging scope](STAGING_PASSWORD.md)

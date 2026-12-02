@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { composeOwnerApi } from "./composition.js";
 import { stageOrigin, stagingGoogle } from "./google-stage-provider.js";
 import { OwnerIdentity } from "./service.js";
+import { runPasswordEmailWorker } from "./stage-email.js";
 import type { Database, OwnerIdentityOptions } from "./types.js";
 
 const keyNames = ["jwt", "csrf", "otp", "lookup", "sealing"] as const;
@@ -35,6 +36,7 @@ async function start() {
     mounted("google-client-id"), mounted("google-client-secret"), mounted("allowed-gmail"), mounted("database-password"), mounted("keys.json"),
   ]);
   const google = stagingGoogle(clientId, clientSecret, allowedGmail);
+  const stagePasswordEnabled = process.env.BUSINESSOS_STAGE_PASSWORD_AUTH === "1";
   const pool = new Pool({ host: "auth-postgres", port: 5432, database: "businessos_owner_stage", user: "m0201_runtime",
     password, max: 4, connectionTimeoutMillis: 1800, statement_timeout: 1800 });
   pool.on("error", () => console.error("Staging owner database connection unavailable"));
@@ -57,8 +59,9 @@ async function start() {
     },
   };
   let app: Awaited<ReturnType<typeof composeOwnerApi>>["app"] | undefined;
+  let stopEmail: (() => Promise<void>) | undefined;
   const close = async () => {
-    try { await app?.close(); }
+    try { await app?.close(); await stopEmail?.(); }
     finally { redis.disconnect(); await pool.end(); }
   };
   try {
@@ -66,7 +69,7 @@ async function start() {
     await redis.connect();
     await redis.ping();
     const identity = new OwnerIdentity({
-      origin: stageOrigin, keys: readKeys(keys), google, database,
+      origin: stageOrigin, keys: readKeys(keys), google, database, stagePasswordEnabled,
       passkeys: { register: async () => undefined, verify: async () => undefined },
       async throttle(id, limit, period) {
         const key = "owner-stage:" + id + ":" + Math.floor(Date.now() / (period * 1000));
@@ -75,6 +78,10 @@ async function start() {
         return typeof count === "number" && count <= limit;
       },
     }, "stage-google");
+    if (stagePasswordEnabled) {
+      await pool.query("SELECT identity_id FROM owner_password_credentials LIMIT 1");
+      stopEmail = await runPasswordEmailWorker(identity, await mounted("email-compartment"));
+    }
     ({ app } = await composeOwnerApi(identity, trustedProxy));
     await app.listen(3001, "0.0.0.0");
     process.once("SIGTERM", () => { void close(); });

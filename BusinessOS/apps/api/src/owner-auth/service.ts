@@ -1,8 +1,9 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { BadRequestException, ForbiddenException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, HttpException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { withDeadline } from "../security/policy.js";
 import { accessToken, digest, equal, mac, randomProof, readAccess, seal, unseal } from "./crypto.js";
-import type { EmailPurpose, Flow, GoogleIdentity, Identity, OwnerIdentityOptions, Passkey, PasskeyPurpose, Session, Sql, User } from "./types.js";
+import { createPasswordVerifier, matchesPassword } from "./password.js";
+import type { EmailPurpose, Flow, GoogleIdentity, Identity, OwnerIdentityOptions, Passkey, PasskeyPurpose, PasswordPurpose, Session, Sql, User } from "./types.js";
 
 const seconds = 1_000;
 const lifetime = 300 * seconds;
@@ -14,6 +15,8 @@ type KnownEmail = { id: string; user_id: string; sealed_address: Buffer };
 type Refresh = { session_id: string; generation: number; used_at: Date | null; expires_at: Date };
 type Provisioned = { session: Session; refresh: string; access: string };
 type AuditEvent = "REGISTER" | "LOGIN" | "REFRESH_REUSE" | "LOGOUT" | "LOGOUT_ALL" | "RECOVER" | "ENROLL_PASSKEY" | "STEP_UP";
+type EntryMethod = "GOOGLE" | "EMAIL_OTP" | "EMAIL_PASSWORD";
+const issuers: Record<EntryMethod, string> = { GOOGLE: "google", EMAIL_OTP: "email", EMAIL_PASSWORD: "email-password" };
 
 export function emailAddress(input: string): string {
   const match = /^([A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64})@([A-Za-z0-9.-]{3,253})$/.exec(input.trim());
@@ -52,6 +55,7 @@ export class OwnerIdentity {
   now() { return this.options.clock?.() ?? new Date(); }
   get db() { return this.options.database; }
   get keys() { return this.options.keys; }
+  get stagePasswordEnabled() { return this.stageGoogleOnly && this.options.stagePasswordEnabled === true; }
 
   private emailDigest(email: string) { return mac(this.keys.lookup, email); }
   async limit(key: string, limit: number, window: number) {
@@ -130,7 +134,10 @@ export class OwnerIdentity {
     if (!address) throw new BadRequestException();
     const canonical = emailAddress(address);
     const key = this.emailDigest(canonical);
-    const deliveryAllowed = await this.limit("email-send:" + key.toString("hex"), 1, 60);
+    const passwordFlow = purpose === "PASSWORD_REGISTER" || purpose === "PASSWORD_RESET";
+    const deliveryAllowed = (!passwordFlow || await this.passwordDeliveryAllowed(purpose, key))
+      && await this.limit("email-send:" + key.toString("hex"), 1, 60)
+      && (!passwordFlow || await this.limit("password-email-stage-daily", 20, 86400));
     await this.db.transaction(async (tx) => {
       const pending = deliveryAllowed ? "PENDING" : "ABANDONED";
       if (deliveryAllowed) {
@@ -162,7 +169,8 @@ export class OwnerIdentity {
         "SELECT * FROM identity_flows WHERE id=$1 AND method='EMAIL_OTP' AND binding_digest=$2 "
         + "AND status='PENDING' AND attempts_left>0 AND expires_at>$3 FOR UPDATE", [id, digest(binding), now],
       ));
-      if (!flow?.sealed_context || !flow.address_digest || flow.session_id !== (session?.id ?? null)
+      if (!flow?.sealed_context || !flow.address_digest || flow.purpose === "PASSWORD_REGISTER" || flow.purpose === "PASSWORD_RESET"
+          || flow.session_id !== (session?.id ?? null)
           || flow.security_version !== (session?.security_version ?? null)) return;
       const matched = equal(flow.proof_digest, mac(this.keys.otp, id, flow.purpose, code));
       if (!matched) {
@@ -206,10 +214,71 @@ export class OwnerIdentity {
     });
   }
 
-  private async lookupIdentity(tx: Sql, method: "GOOGLE" | "EMAIL_OTP", subject: string) {
+  private async passwordDeliveryAllowed(purpose: PasswordPurpose, key: Buffer) {
+    if (!this.stagePasswordEnabled) return false;
+    const contact = single(await this.db.query<KnownEmail>("SELECT id,user_id FROM user_verified_emails WHERE address_digest=$1", [key]));
+    if (purpose === "PASSWORD_REGISTER") return !contact;
+    return Boolean(contact && await this.lookupIdentity(this.db, "EMAIL_PASSWORD", contact.id));
+  }
+
+  async finishPassword(id: string, code: string, binding: string, password: string, request: string) {
+    if (!this.stagePasswordEnabled) return;
+    const verifier = await createPasswordVerifier(password);
+    return this.db.transaction(async tx => {
+      const now = this.now();
+      const flow = single(await tx.query<Flow>("SELECT * FROM identity_flows WHERE id=$1 AND binding_digest=$2 "
+        + "AND method='EMAIL_OTP' AND purpose IN ('PASSWORD_REGISTER','PASSWORD_RESET') "
+        + "AND status='PENDING' AND attempts_left>0 AND expires_at>$3 FOR UPDATE", [id, digest(binding), now]));
+      if (!flow?.sealed_context || !flow.address_digest) return;
+      if (!equal(flow.proof_digest, mac(this.keys.otp, id, flow.purpose, code))) {
+        await tx.query("UPDATE identity_flows SET attempts_left=attempts_left-1 WHERE id=$1", [id]);
+        return;
+      }
+      await tx.query("UPDATE identity_flows SET status='COMPLETED',consumed_at=$2,sealed_context=NULL WHERE id=$1", [id, now]);
+      if (flow.purpose === "PASSWORD_REGISTER") {
+        const email = unseal<string>(this.keys.sealing, "email-flow", flow.sealed_context);
+        const result = await this.register(tx, "EMAIL_PASSWORD", undefined, email, request);
+        if (!result) return;
+        await tx.query("INSERT INTO owner_password_credentials(identity_id,verifier) VALUES ($1,$2)",
+          [result.session.identity_id, verifier]);
+        return result;
+      }
+      const contact = single(await tx.query<KnownEmail>("SELECT id,user_id FROM user_verified_emails WHERE address_digest=$1", [flow.address_digest]));
+      if (!contact) return;
+      const identity = await this.lookupIdentity(tx, "EMAIL_PASSWORD", contact.id);
+      const user = identity?.user_id === contact.user_id ? await this.lockUser(tx, contact.user_id) : undefined;
+      if (!identity || !user || user.status !== "ACTIVE" || user.mfa_enrolled_at || user.security_changed_at > flow.created_at) return;
+      const updated = await tx.query("UPDATE owner_password_credentials SET verifier=$2 WHERE identity_id=$1 RETURNING identity_id",
+        [identity.id, verifier]);
+      if (!updated.rows.length) return;
+      await this.revokeUser(tx, user.id, "RECOVERY");
+      await this.audit(tx, "RECOVER", user.id, null, request);
+      return "SIGN_IN" as const;
+    });
+  }
+
+  async loginPassword(input: string, password: string, request: string) {
+    const email = emailAddress(input).toLowerCase();
+    if (!await this.limit("password-login:" + email, 5, 60)) throw new HttpException("Too many requests", 429);
+    const contact = this.stagePasswordEnabled && single(await this.db.query<KnownEmail>(
+      "SELECT id,user_id FROM user_verified_emails WHERE address_digest=$1", [this.emailDigest(email)]));
+    const identity = contact && await this.lookupIdentity(this.db, "EMAIL_PASSWORD", contact.id);
+    const read = async (tx: Sql, id: string) => single(await tx.query<{ verifier: Buffer }>(
+      "SELECT verifier FROM owner_password_credentials WHERE identity_id=$1", [id]))?.verifier;
+    const verifier = identity ? await read(this.db, identity.id) : undefined;
+    if (!await matchesPassword(password, verifier) || !identity || !contact || identity.user_id !== contact.user_id || !verifier) return;
+    return this.db.transaction(async tx => {
+      const user = await this.lockUser(tx, identity.user_id);
+      const current = await read(tx, identity.id);
+      if (!user || user.status !== "ACTIVE" || !current || !equal(current, verifier)) return;
+      return this.openSession(tx, identity, user.security_version, "LOGIN", request);
+    });
+  }
+
+  private async lookupIdentity(tx: Sql, method: EntryMethod, subject: string) {
     return single(await tx.query<Identity>(
       "SELECT id,user_id FROM user_identities WHERE issuer_key=$1 AND provider_subject=$2",
-      [method === "GOOGLE" ? "google" : "email", subject],
+      [issuers[method], subject],
     ));
   }
 
@@ -217,7 +286,7 @@ export class OwnerIdentity {
     return single(await tx.query<User>("SELECT * FROM users WHERE id=$1 FOR UPDATE", [userId]));
   }
 
-  private async register(tx: Sql, method: "GOOGLE" | "EMAIL_OTP", subject: string | undefined, address: string, request: string) {
+  private async register(tx: Sql, method: EntryMethod, subject: string | undefined, address: string, request: string) {
     const lookup = this.emailDigest(address);
     // Serialize account creation for either unique authority without trial inserts or partial users.
     for (const lock of [lookup.toString("hex"), ...(subject ? ["google:" + subject] : [])].sort()) {
@@ -231,7 +300,7 @@ export class OwnerIdentity {
     await tx.query("INSERT INTO user_verified_emails(id,user_id,address_digest,sealed_address) VALUES ($1,$2,$3,$4)",
       [contact, userId, lookup, seal(this.keys.sealing, "verified-email", address)]);
     await tx.query("INSERT INTO user_identities(id,user_id,method,issuer_key,provider_subject) VALUES ($1,$2,$3,$4,$5)",
-      [identityId, userId, method, method === "GOOGLE" ? "google" : "email", subject ?? contact]);
+      [identityId, userId, method, issuers[method], subject ?? contact]);
     return this.openSession(tx, { id: identityId, user_id: userId }, "1", "REGISTER", request);
   }
 

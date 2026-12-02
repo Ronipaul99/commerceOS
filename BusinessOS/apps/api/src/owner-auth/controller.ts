@@ -9,7 +9,8 @@ import type { ContractRequest } from "../http/contract.js";
 import type { ProtectedConfig } from "../security/config.js";
 import { secured, serializeSessionCookie, sessionCookieName } from "../security/http.js";
 import { randomProof, uuid } from "./crypto.js";
-import { OwnerIdentity } from "./service.js";
+import { passwordInput } from "./password.js";
+import { emailAddress, OwnerIdentity } from "./service.js";
 import type { EmailPurpose } from "./types.js";
 
 export const ownerConfig = Symbol("owner-auth-config");
@@ -94,6 +95,11 @@ export class OwnerAuthController {
 
   private requireSynthetic() {
     if (this.identity.stageGoogleOnly) throw new NotFoundException();
+  }
+
+  private passwordBoundary(req: ContractRequest) {
+    if (!this.identity.stagePasswordEnabled) throw new NotFoundException();
+    this.write(req);
   }
 
   private boundary(req: ContractRequest, origin?: string) {
@@ -209,6 +215,44 @@ export class OwnerAuthController {
     const purpose: EmailPurpose = intent === "RECOVER" ? "RECOVER_EMAIL" : intent;
     return this.identity.startEmail(purpose, continuation ? undefined : string(input.email, /^.{3,254}$/),
       this.binding(req, continuation ? undefined : res));
+  }
+
+  @Post("password/start")
+  @HttpCode(202)
+  async passwordStart(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.passwordBoundary(req);
+    await this.limit(req, "password-start", 12);
+    const { email, intent } = fields(body, "email", "intent");
+    if (intent !== "REGISTER" && intent !== "RESET") throw new BadRequestException();
+    return this.identity.startEmail(intent === "REGISTER" ? "PASSWORD_REGISTER" : "PASSWORD_RESET",
+      emailAddress(string(email, /^.{3,254}$/)).toLowerCase(), this.binding(req, res));
+  }
+
+  @Post("password/finish")
+  @HttpCode(200)
+  async passwordFinish(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.passwordBoundary(req);
+    await this.limit(req, "password-finish", 15);
+    const { challengeId, code, password } = fields(body, "challengeId", "code", "password");
+    const verified = await this.identity.finishPassword(string(challengeId, uuid), string(code, /^\d{6}$/),
+      this.binding(req), passwordInput(password, true), randomUUID());
+    if (!verified) throw unauthorized();
+    set(res, cookieHeader(proofCookie));
+    if (verified === "SIGN_IN") { clear(res); return { next: "SIGN_IN" }; }
+    finish(res, verified);
+    return { next: "ACCOUNT" };
+  }
+
+  @Post("password/login")
+  @HttpCode(200)
+  async passwordLogin(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.passwordBoundary(req);
+    await this.limit(req, "password-login", 25);
+    const { email, password } = fields(body, "email", "password");
+    const session = await this.identity.loginPassword(string(email, /^.{3,254}$/), passwordInput(password), randomUUID());
+    if (!session) throw unauthorized();
+    finish(res, session);
+    return { next: "ACCOUNT" };
   }
 
   @Post("email/verify")

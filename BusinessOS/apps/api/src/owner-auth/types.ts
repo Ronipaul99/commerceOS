@@ -31,12 +31,14 @@ export interface OwnerIdentityOptions {
   throttle(key: string, limit: number, seconds: number): Promise<boolean>;
   origin: string;
   keys: Readonly<{ jwt: Buffer; csrf: Buffer; otp: Buffer; lookup: Buffer; sealing: Buffer }>;
+  stagePasswordEnabled?: boolean;
   clock?: () => Date;
 }
 
 export type SyntheticIdentityOptions = OwnerIdentityOptions;
 
-export type EmailPurpose = "REGISTER" | "LOGIN" | "RECOVER_EMAIL" | "CONFIRM_GOOGLE_EMAIL" | "VERIFY_ENROLLMENT_CONTACT";
+export type PasswordPurpose = "PASSWORD_REGISTER" | "PASSWORD_RESET";
+export type EmailPurpose = "REGISTER" | "LOGIN" | "RECOVER_EMAIL" | "CONFIRM_GOOGLE_EMAIL" | "VERIFY_ENROLLMENT_CONTACT" | PasswordPurpose;
 export type PasskeyPurpose = "ENROLL_PRIMARY" | "ENROLL_BACKUP" | "STEP_UP" | "RECOVER_BACKUP";
 export type Flow = {
   id: string;

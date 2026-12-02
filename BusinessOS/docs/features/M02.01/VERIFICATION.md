@@ -2,6 +2,8 @@
 
 The approved tester confirmed Google registration and repeat sign-in on `dev.amibey.com`. The isolated staging audit corroborated registration, sign-out and sign-in. [Staging evidence](STAGING_GOOGLE.md)
 
+The email-and-password flow is deployed on the same staging site without a recipient allowlist. A disposable PostgreSQL fixture passed with two separate addresses. OCI accepted one real verification email in the original release. Live delivery under the broadened scope and manual signup, sign-in and reset are pending. [Password staging evidence](STAGING_PASSWORD.md)
+
 **Result** `PASS_REVIEW_REQUIRED` for the synthetic slice. Observed on 2 December 2026 IST on Windows, Node.js 22.22.2 and pnpm 9.4.0. PostgreSQL 17.9 and Redis 7.4.8 ran in isolated local Docker fixtures. The approval applies to the recorded design and synthetic identities only. [Approval](APPROVAL.md) · [Implementation evidence](IMPLEMENTATION_EVIDENCE.md)
 
 | Check | Command and result |

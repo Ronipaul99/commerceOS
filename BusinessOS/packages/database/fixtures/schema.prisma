@@ -228,10 +228,19 @@ model OwnerIdentity {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   user OwnerUser @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   sessions OwnerSession[]
+  password OwnerPasswordCredential?
 
   @@unique([issuerKey, providerSubject])
   @@unique([id, userId])
   @@map("user_identities")
+}
+
+model OwnerPasswordCredential {
+  identityId String @id @map("identity_id") @db.Uuid
+  verifier Bytes
+  identity OwnerIdentity @relation(fields: [identityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("owner_password_credentials")
 }
 
 model OwnerSession {

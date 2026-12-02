@@ -71,6 +71,26 @@ export type OwnerEmailProof = {
   "code": string;
 };
 
+export type OwnerPasswordStart = {
+  "email": string;
+  "intent": "REGISTER" | "RESET";
+};
+
+export type OwnerPasswordFinish = {
+  "challengeId": string;
+  "code": string;
+  "password": string;
+};
+
+export type OwnerPasswordLogin = {
+  "email": string;
+  "password": string;
+};
+
+export type OwnerPasswordResult = {
+  "next": "ACCOUNT" | "SIGN_IN";
+};
+
 export type OwnerEmailChallenge = {
   "challengeId": string;
   "next": "ENTER_CODE";

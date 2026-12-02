@@ -47,6 +47,7 @@ services:
     environment:
       NODE_ENV: production
       BUSINESSOS_STAGE_GOOGLE_AUTH: "1"
+      BUSINESSOS_STAGE_PASSWORD_AUTH: ${BUSINESSOS_STAGE_PASSWORD_AUTH:-0}
       OWNER_STAGE_PROXY_IP: ${OWNER_STAGE_PROXY_IP:?required}
     volumes:
       - ${OWNER_STAGE_PRIVATE:?required}/runtime:/run/businessos-owner-stage:ro
@@ -72,6 +73,7 @@ services:
       NODE_ENV: production
       NEXT_TELEMETRY_DISABLED: "1"
       BUSINESSOS_STAGE_GOOGLE_AUTH: "1"
+      BUSINESSOS_STAGE_PASSWORD_AUTH: ${BUSINESSOS_STAGE_PASSWORD_AUTH:-0}
     networks:
       gateway:
         aliases: [businessos-owner-stage-web]

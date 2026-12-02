@@ -4,6 +4,8 @@
 
 On 2 December 2026 IST, the requester approved a separate Google-only staging slice. The provider, account allowlist, isolated services and browser views are deployed on `dev.amibey.com`. The approved tester confirmed real Google registration and repeat sign-in, and staging audit counts corroborated the flow. [Staging approval and evidence](STAGING_GOOGLE.md)
 
+The subsequent approved email-and-password slice adds a separate credential type, email proof for signup and reset, standard BusinessOS sessions and OCI HTTPS delivery. The staging migration and original provider acceptance passed. The follow-up removes the single-inbox restriction and was verified with two fixture recipients and a hosted staging smoke. [Password staging scope and evidence](STAGING_PASSWORD.md)
+
 | Area | Implemented behavior |
 |---|---|
 | API and configuration | The explicit synthetic composition mounts the owner auth controller using the M01.07 protected API boundary. The normal API entrypoint stays in shell mode. Google code flow and email delivery are injected fixtures. New browser endpoints use closed inputs, trusted HTTPS and per-operation rate admission. |

@@ -54,12 +54,13 @@ function CodeField() {
     <input id="owner-code" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required /></>;
 }
 
-export function OwnerSignIn({ mode, stageGoogleOnly = false, googleRetry = false }:
-  { mode: Mode; stageGoogleOnly?: boolean; googleRetry?: boolean }) {
+export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = false, googleRetry = false }:
+  { mode: Mode; stageGoogleOnly?: boolean; stagePassword?: boolean; googleRetry?: boolean }) {
   const { run, pending, message, setMessage } = useAction();
   const [email, setEmail] = useState("");
   const [challengeId, setChallenge] = useState("");
   const [recovery, setRecovery] = useState(false);
+  const [passwordReset, setPasswordReset] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
   const auth = () => client();
   async function start() {
@@ -89,15 +90,58 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, googleRetry = false
     await prove(auth());
     window.location.assign("/sign-in?result=recovered");
   }
+  function submitPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void run(async () => {
+      const password = String(form.get("password") ?? "");
+      if (mode === "LOGIN" && !passwordReset) {
+        await auth().loginOwnerPassword({ email, password });
+        window.location.assign("/account");
+        return;
+      }
+      if (!challengeId) {
+        const challenge = await auth().startOwnerPassword({ email, intent: passwordReset ? "RESET" : "REGISTER" });
+        setChallenge(challenge.challengeId);
+        setMessage("If this address is eligible, a code will arrive shortly.");
+        requestAnimationFrame(() => document.getElementById("owner-code")?.focus());
+        return;
+      }
+      const result = await auth().finishOwnerPassword({ challengeId, code: String(form.get("code")), password });
+      if (result.next === "ACCOUNT") window.location.assign("/account");
+      else {
+        setChallenge("");
+        setPasswordReset(false);
+        setMessage("Password changed. Sign in with your new password.");
+      }
+    });
+  }
   if (stageGoogleOnly) return (
     <Frame title={headings[mode]}>
-      <p>BusinessOS staging is open to invited testers.</p>
-      <button type="button" disabled={pending} onClick={() => void run(google)}>Continue with Google</button>
+      <p>{stagePassword ? "Use an email address you control to test BusinessOS staging." : "BusinessOS staging is open to invited testers."}</p>
+      {!passwordReset && <button type="button" disabled={pending} onClick={() => void run(google)}>Continue with Google</button>}
+      {stagePassword && <form key={passwordReset ? "reset" : mode} className={styles.form} onSubmit={submitPassword}>
+        {!challengeId ? <>
+          <label htmlFor="stage-email">Email address</label>
+          <input id="stage-email" type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" maxLength={254} required />
+        </> : <CodeField />}
+        {(challengeId || (mode === "LOGIN" && !passwordReset)) && <>
+          <label htmlFor="stage-password">{challengeId ? "New password" : "Password"}</label>
+          <input id="stage-password" name="password" type="password" required autoComplete={challengeId ? "new-password" : "current-password"}
+            key={challengeId || "login"} minLength={challengeId ? 15 : undefined} maxLength={128} />
+        </>}
+        <button type="submit" disabled={pending}>{challengeId ? (passwordReset ? "Reset password" : "Verify and create account")
+          : mode === "LOGIN" && !passwordReset ? "Sign in with password" : "Send verification code"}</button>
+      </form>}
       <p className={styles.message} aria-live="polite" hidden={!message && !googleRetry}>
         {message || "Google sign-in could not be completed. Use the invited account and try again."}
       </p>
       <nav className={styles.links} aria-label="Account options">
         {mode === "LOGIN" ? <Link href="/register">Create an account</Link> : <Link href="/sign-in">Sign in</Link>}
+        {stagePassword && (mode === "LOGIN" || challengeId) && <button type="button" className={styles.secondary} disabled={pending}
+          onClick={() => { setChallenge(""); setMessage(""); setPasswordReset(mode === "LOGIN" && !passwordReset); }}>
+          {passwordReset ? "Back to sign-in" : challengeId ? "Use a new code" : "Forgot password?"}
+        </button>}
         <a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a>
       </nav>
     </Frame>
