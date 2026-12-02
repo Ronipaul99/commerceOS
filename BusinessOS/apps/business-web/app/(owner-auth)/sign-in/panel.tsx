@@ -6,8 +6,8 @@ import Image from "next/image";
 import businessOsMark from "./businessos-mark.svg";
 import styles from "./sign-in.module.css";
 
-export function SignInPanel({ title, description, legal = false, children }:
-  { title: string; description: string; legal?: boolean; children: ReactNode }) {
+export function OwnerAuthPanel({ title, description, legal = false, children }:
+  { title: string; description?: string; legal?: boolean; children: ReactNode }) {
   return (
     <main className={styles.surface}>
       <div className={styles.layout}>
@@ -21,7 +21,7 @@ export function SignInPanel({ title, description, legal = false, children }:
               <span>BusinessOS</span>
             </div>
             <h1 id="auth-title">{title}</h1>
-            <p>{description}</p>
+            {description && <p>{description}</p>}
           </header>
           {children}
         </section>
@@ -34,7 +34,8 @@ export function SignInPanel({ title, description, legal = false, children }:
   );
 }
 
-export function SignInPassword({ fresh = false }: { fresh?: boolean }) {
+export function OwnerPasswordField({ fresh = false, describedBy, invalid }:
+  { fresh?: boolean; describedBy?: string; invalid?: boolean }) {
   const [visible, setVisible] = useState(false);
   return (
     <div className={styles.field}>
@@ -42,7 +43,8 @@ export function SignInPassword({ fresh = false }: { fresh?: boolean }) {
       <div className={styles.password}>
         <input id="stage-password" name="password" type={visible ? "text" : "password"} required
           autoComplete={fresh ? "new-password" : "current-password"} minLength={fresh ? 15 : undefined} maxLength={128}
-          placeholder={fresh ? "Enter your new password" : "Enter your password"} />
+          placeholder={fresh ? "Enter your new password" : "Enter your password"}
+          aria-describedby={describedBy} aria-invalid={invalid || undefined} />
         <button type="button" className={styles.reveal} aria-label={visible ? "Hide password" : "Show password"}
           aria-controls="stage-password" onClick={() => setVisible(!visible)}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -57,12 +59,12 @@ export function SignInPassword({ fresh = false }: { fresh?: boolean }) {
   );
 }
 
-export function SignInProviders({ pending, signIn, showDivider }: { pending: boolean; signIn: () => void; showDivider: boolean }) {
+export function OwnerAuthProviders({ pending, onGoogle, showDivider }: { pending: boolean; onGoogle: () => void; showDivider: boolean }) {
   return (
     <div className={styles.social}>
       {showDivider && <p className={styles.divider}>or continue with</p>}
       <div className={styles.providers}>
-        <button type="button" className={styles.provider} aria-label="Continue with Google" disabled={pending} onClick={signIn}>
+        <button id="stage-google" type="button" className={styles.provider} aria-label="Continue with Google" disabled={pending} onClick={onGoogle}>
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
             <path fill="#4285f4" d="M23.5 12.3c0-.8-.1-1.5-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.1 3.5-8.8Z" />
             <path fill="#34a853" d="M12 24c3.2 0 5.9-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.1-4.1 1.1-3.1 0-5.8-2.1-6.7-4.9h-4v3.1A12 12 0 0 0 12 24Z" />
