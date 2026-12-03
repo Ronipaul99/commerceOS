@@ -1,0 +1,19 @@
+.fields { display: grid; gap: .75rem; min-width: 0; padding: 0; border: 0; }
+.fields label { display: grid; gap: .3rem; font-weight: 600; }
+.field { display: grid; gap: .3rem; }
+.fields select, .fields textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem .7rem;
+  border-radius: .5rem;
+  border: 1px solid #758b80;
+  background: #fff;
+  color: #17352d;
+  font: inherit;
+}
+.fields legend { padding: 0 0 .5rem; font-weight: 700; }
+.actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .4rem; }
+.hours { padding-inline-start: 1.25rem; margin: 0; }
+@media (max-width: 42rem) {
+  .actions { justify-content: start; }
+}

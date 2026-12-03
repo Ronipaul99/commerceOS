@@ -6,9 +6,10 @@ import { emailAddress, type OwnerIdentity } from "./service.js";
 import { stagingVerificationEmail } from "./verification-email.js";
 
 export async function runPasswordEmailWorker(identity: OwnerIdentity, compartmentId: string) {
-  const passwordPurposes = identity.stagePasswordLinkEnabled
-    ? ["PASSWORD_REGISTER", "PASSWORD_RESET", "PASSWORD_LINK"] as const
-    : ["PASSWORD_REGISTER", "PASSWORD_RESET"] as const;
+  const purposes = ["PASSWORD_REGISTER", "PASSWORD_RESET",
+    ...(identity.stagePasswordLinkEnabled ? ["PASSWORD_LINK" as const] : []),
+    ...(identity.stageRolePilot ? ["VERIFY_ENROLLMENT_CONTACT" as const] : []),
+  ] as const;
   if (!/^ocid1\.(?:tenancy|compartment)\.oc1\.\.[a-z0-9]+$/.test(compartmentId)) throw new Error("Invalid OCI sender compartment");
   const authenticationDetailsProvider = await new InstancePrincipalsAuthenticationDetailsProviderBuilder().build();
   const email = new EmailDPClient({ authenticationDetailsProvider });
@@ -28,12 +29,12 @@ export async function runPasswordEmailWorker(identity: OwnerIdentity, compartmen
         ...stagingVerificationEmail(message.code),
       },
     });
-  }, passwordPurposes), { connection, concurrency: 1 });
+  }, purposes), { connection, concurrency: 1 });
   worker.on("error", () => {});
   let scheduling: Promise<void> | undefined;
   const timer = setInterval(() => {
     scheduling ??= scheduleOwnerEmail(identity, deliveryId => queue.add("deliver", { deliveryId },
-      { jobId: "email-" + deliveryId, removeOnComplete: true, removeOnFail: true }), passwordPurposes)
+      { jobId: "email-" + deliveryId, removeOnComplete: true, removeOnFail: true }), purposes)
       .catch(() => {}).finally(() => { scheduling = undefined; });
   }, 1500);
   return async () => {

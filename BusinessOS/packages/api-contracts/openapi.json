@@ -641,6 +641,28 @@
         }
       }
     },
+    "/api/v1/auth/google/outcome": {
+      "get": {
+        "operationId": "getOwnerGoogleOutcome",
+        "x-businessos-browser": true,
+        "description": "Reads the short-lived staging account hint issued to this browser after successful Google verification.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Verified address for email-and-password sign-in",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OwnerGoogleOutcome" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/OwnerAuthRejected" },
+          "401": { "$ref": "#/components/responses/OwnerAuthRejected" },
+          "403": { "$ref": "#/components/responses/OwnerAuthRejected" },
+          "404": { "$ref": "#/components/responses/OwnerAuthRejected" }
+        }
+      }
+    },
     "/api/v1/auth/password/start": {
       "post": {
         "operationId": "startOwnerPassword",
@@ -1961,6 +1983,1786 @@
           }
         }
       }
+    },
+    "/api/v1/settings/branches": {
+      "get": {
+        "operationId": "listBranchSettings",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createBranchSettings",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BranchCreateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/branches/{branchId}": {
+      "get": {
+        "operationId": "getBranchSettings",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateBranchSettings",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BranchUpdateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/branches/{branchId}/actions/{action}": {
+      "post": {
+        "operationId": "applyBranchAction",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "remove",
+                "set-default"
+              ]
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/branches/{branchId}/{resource}": {
+      "get": {
+        "operationId": "listBranchChildren",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "resource",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "locations",
+                "registers"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchChildPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createBranchChild",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "resource",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "locations",
+                "registers"
+              ]
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BranchChildCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchChildView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/branches/{branchId}/{resource}/{id}": {
+      "put": {
+        "operationId": "updateBranchChild",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "resource",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "locations",
+                "registers"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BranchChildUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchChildView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/branches/{branchId}/{resource}/{id}/remove": {
+      "post": {
+        "operationId": "removeBranchChild",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "resource",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "locations",
+                "registers"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchRemoval"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/me/permissions": {
+      "get": {
+        "operationId": "listEffectiveRolePermissions",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectiveRolePermissionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/roles": {
+      "get": {
+        "operationId": "listRoleTemplates",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleAdministrationTemplatePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/role-assignments/members": {
+      "get": {
+        "operationId": "listAssignableRoleMembers",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignableRoleMemberPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/role-assignments": {
+      "get": {
+        "operationId": "listRoleAssignments",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            }
+          },
+          {
+            "name": "membershipId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleAssignmentPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      },
+      "post": {
+        "operationId": "grantWorkspaceRole",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleGrantInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleAssignmentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/role-assignments/{assignmentId}/revoke": {
+      "post": {
+        "operationId": "revokeWorkspaceRole",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assignmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleRevokeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleAssignmentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/business-profile": {
+      "get": {
+        "operationId": "getBusinessProfile",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessProfileCurrent"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "proposeBusinessProfile",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessProfileProposalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessProfileProposalView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/business-profile/history": {
+      "get": {
+        "operationId": "listBusinessProfileHistory",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessProfileHistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/business-profile/proposals": {
+      "get": {
+        "operationId": "listBusinessProfileProposals",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            }
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessProfileProposalPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/business-profile/proposals/{proposalId}/decision": {
+      "post": {
+        "operationId": "decideBusinessProfileProposal",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proposalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessProfileDecisionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessProfileDecisionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2324,6 +4126,12 @@
           "challengeId",
           "code"
         ]
+      },
+      "OwnerGoogleOutcome": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "email": { "type": "string", "format": "email" } },
+        "required": ["email"]
       },
       "OwnerPasswordStart": {
         "type": "object",
@@ -3208,6 +5016,1813 @@
         "required": [
           "next"
         ]
+      },
+      "BranchHoursInterval": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "weekday",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+          }
+        }
+      },
+      "BranchInitialLocation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WAREHOUSE",
+              "IN_STORE"
+            ]
+          }
+        }
+      },
+      "BranchCreateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "initialLocation"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "initialLocation": {
+            "$ref": "#/components/schemas/BranchInitialLocation"
+          }
+        }
+      },
+      "BranchUpdateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "status",
+          "primaryLocationId",
+          "fulfillmentOriginId",
+          "operatingHours",
+          "hoursTimezone"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ARCHIVED"
+            ]
+          },
+          "primaryLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fulfillmentOriginId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operatingHours": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BranchHoursInterval"
+                },
+                "minItems": 1,
+                "maxItems": 28
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hoursTimezone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          }
+        }
+      },
+      "BranchView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name",
+          "status",
+          "primaryLocationId",
+          "fulfillmentOriginId",
+          "operatingHours",
+          "hoursTimezone",
+          "isDefault",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ARCHIVED"
+            ]
+          },
+          "primaryLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fulfillmentOriginId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operatingHours": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BranchHoursInterval"
+                },
+                "minItems": 1,
+                "maxItems": 28
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hoursTimezone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BranchPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "canManage",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchView"
+            }
+          },
+          "canManage": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BranchChildView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WAREHOUSE",
+              "IN_STORE"
+            ]
+          },
+          "stockLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BranchChildPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "canManage",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchChildView"
+            }
+          },
+          "canManage": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BranchLocationCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WAREHOUSE",
+              "IN_STORE"
+            ]
+          }
+        }
+      },
+      "BranchRegisterCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "stockLocationId"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "stockLocationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "BranchLocationUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WAREHOUSE",
+              "IN_STORE"
+            ]
+          }
+        }
+      },
+      "BranchRegisterUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "stockLocationId"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "stockLocationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "BranchChildCreate": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BranchLocationCreate"
+          },
+          {
+            "$ref": "#/components/schemas/BranchRegisterCreate"
+          }
+        ]
+      },
+      "BranchChildUpdate": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BranchLocationUpdate"
+          },
+          {
+            "$ref": "#/components/schemas/BranchRegisterUpdate"
+          }
+        ]
+      },
+      "BranchRemoval": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "BranchActionResult": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BranchView"
+          },
+          {
+            "$ref": "#/components/schemas/BranchRemoval"
+          }
+        ]
+      },
+      "RoleTemplatePermission": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "resource",
+          "action",
+          "scope",
+          "fieldProfile",
+          "conditions",
+          "limitKind"
+        ],
+        "properties": {
+          "resource": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SELF",
+              "BRANCH",
+              "TENANT"
+            ]
+          },
+          "fieldProfile": {
+            "type": "string"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ACTIVE_REGISTER",
+                "ASSIGNED_SHIFT",
+                "DISTINCT_MAKER",
+                "APPROVAL_LIMIT"
+              ]
+            }
+          },
+          "limitKind": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "STOCK_QUANTITY"
+            ]
+          }
+        }
+      },
+      "RoleAdministrationTemplate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "revision",
+          "displayName",
+          "scope",
+          "permissions",
+          "limitKind",
+          "approvalUnitCodes"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "CASHIER_SALES",
+              "BRANCH_MANAGER_STOCK"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SELF",
+              "BRANCH",
+              "TENANT"
+            ]
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleTemplatePermission"
+            }
+          },
+          "limitKind": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "STOCK_QUANTITY"
+            ]
+          },
+          "approvalUnitCodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+            }
+          }
+        }
+      },
+      "RoleAdministrationTemplatePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleAdministrationTemplate"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "EffectiveRolePermission": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "roleCode",
+          "roleRevision",
+          "maxApprovalQuantity",
+          "approvalUnitCode",
+          "resource",
+          "action",
+          "scope",
+          "fieldProfile",
+          "conditions",
+          "branchId"
+        ],
+        "properties": {
+          "roleCode": {
+            "type": "string",
+            "enum": [
+              "CASHIER_SALES",
+              "BRANCH_MANAGER_STOCK"
+            ]
+          },
+          "roleRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxApprovalQuantity": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,13})([.][0-9]{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvalUnitCode": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resource": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SELF",
+              "BRANCH",
+              "TENANT"
+            ]
+          },
+          "fieldProfile": {
+            "type": "string"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ACTIVE_REGISTER",
+                "ASSIGNED_SHIFT",
+                "DISTINCT_MAKER",
+                "APPROVAL_LIMIT"
+              ]
+            }
+          },
+          "branchId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "EffectiveRolePermissionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspaceContextVersion",
+          "membershipVersion",
+          "canManageRoles",
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "workspaceContextVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "membershipVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "canManageRoles": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EffectiveRolePermission"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AssignableRoleMember": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "membershipId",
+          "label",
+          "status",
+          "version"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AssignableRoleMemberPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssignableRoleMember"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RoleGrantInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "membershipId",
+          "branchId",
+          "roleCode",
+          "roleRevision",
+          "maxApprovalQuantity",
+          "approvalUnitCode"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleCode": {
+            "type": "string",
+            "enum": [
+              "CASHIER_SALES",
+              "BRANCH_MANAGER_STOCK"
+            ]
+          },
+          "roleRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxApprovalQuantity": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,13})([.][0-9]{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvalUnitCode": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RoleRevokeInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reasonCode"
+        ],
+        "properties": {
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "RESPONSIBILITY_CHANGED",
+              "INCORRECT_ASSIGNMENT",
+              "ACCESS_REMOVED"
+            ]
+          }
+        }
+      },
+      "RoleAssignmentView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "membershipId",
+          "branchId",
+          "roleCode",
+          "roleRevision",
+          "maxApprovalQuantity",
+          "approvalUnitCode",
+          "status",
+          "version",
+          "createdAt",
+          "revokedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleCode": {
+            "type": "string",
+            "enum": [
+              "CASHIER_SALES",
+              "BRANCH_MANAGER_STOCK"
+            ]
+          },
+          "roleRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxApprovalQuantity": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,13})([.][0-9]{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvalUnitCode": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RoleAssignmentPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleAssignmentView"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BusinessProfileAddress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "countryCode",
+          "region",
+          "city",
+          "line1",
+          "line2",
+          "postalCode"
+        ],
+        "properties": {
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}$"
+          },
+          "region": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "line1": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "line2": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "postalCode": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BusinessProfileValues": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tradeName",
+          "legalName",
+          "locale",
+          "timeZone",
+          "legalAddress",
+          "billingAddress",
+          "taxPosture",
+          "paymentPreference",
+          "invoicePrefixPreference"
+        ],
+        "properties": {
+          "tradeName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "legalName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "locale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "timeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "legalAddress": {
+            "$ref": "#/components/schemas/BusinessProfileAddress"
+          },
+          "billingAddress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessProfileAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taxPosture": {
+            "type": "string",
+            "enum": [
+              "UNDECLARED",
+              "REVIEW_REQUESTED"
+            ]
+          },
+          "paymentPreference": {
+            "type": "string",
+            "enum": [
+              "UNSET",
+              "CASH_RECORDED",
+              "BANK_TRANSFER_RECORDED"
+            ]
+          },
+          "invoicePrefixPreference": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,12}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BusinessProfileProposalValues": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tradeName",
+          "legalName",
+          "locale",
+          "timeZone",
+          "legalAddress",
+          "taxPosture",
+          "paymentPreference",
+          "invoicePrefixPreference"
+        ],
+        "properties": {
+          "tradeName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "legalName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "locale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "timeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "legalAddress": {
+            "$ref": "#/components/schemas/BusinessProfileAddress"
+          },
+          "billingAddress": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessProfileAddress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taxPosture": {
+            "type": "string",
+            "enum": [
+              "UNDECLARED",
+              "REVIEW_REQUESTED"
+            ]
+          },
+          "paymentPreference": {
+            "type": "string",
+            "enum": [
+              "UNSET",
+              "CASH_RECORDED",
+              "BANK_TRANSFER_RECORDED"
+            ]
+          },
+          "invoicePrefixPreference": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,12}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BusinessProfileTaxUpdate": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "const": "KEEP"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "const": "CLEAR"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode",
+              "value"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "const": "REPLACE"
+              },
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "registrationReference"
+                ],
+                "properties": {
+                  "registrationReference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "BusinessProfileBankUpdate": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "const": "KEEP"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "const": "CLEAR"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode",
+              "value"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "const": "REPLACE"
+              },
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "payeeName",
+                  "accountReference",
+                  "routingReference"
+                ],
+                "properties": {
+                  "payeeName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "accountReference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "routingReference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "BusinessProfileProposalInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "baselineVersion",
+          "requestedEffectiveAt",
+          "profile",
+          "taxRegistration",
+          "bankInstructions"
+        ],
+        "properties": {
+          "baselineVersion": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestedEffectiveAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "$ref": "#/components/schemas/BusinessProfileProposalValues"
+          },
+          "taxRegistration": {
+            "$ref": "#/components/schemas/BusinessProfileTaxUpdate"
+          },
+          "bankInstructions": {
+            "$ref": "#/components/schemas/BusinessProfileBankUpdate"
+          }
+        }
+      },
+      "BusinessProfileDecisionInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "reason"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "const": "PUBLISH"
+              },
+              "reason": {
+                "type": "string",
+                "const": "APPROVED"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "reason"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "const": "REJECT"
+              },
+              "reason": {
+                "type": "string",
+                "const": "NEEDS_CORRECTION"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "reason"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "const": "WITHDRAW"
+              },
+              "reason": {
+                "type": "string",
+                "const": "WITHDRAWN_BY_MAKER"
+              }
+            }
+          }
+        ]
+      },
+      "BusinessProfileCapabilities": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "canPropose",
+          "canSubmitProtected",
+          "canReview",
+          "canReviewProtected",
+          "canViewProtectedIndicators"
+        ],
+        "properties": {
+          "canPropose": {
+            "type": "boolean"
+          },
+          "canSubmitProtected": {
+            "type": "boolean"
+          },
+          "canReview": {
+            "type": "boolean"
+          },
+          "canReviewProtected": {
+            "type": "boolean"
+          },
+          "canViewProtectedIndicators": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BusinessProfileVersionView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "effectiveAt",
+          "publishedAt",
+          "profile",
+          "taxFeaturesEnabled",
+          "protectedIndicators"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "effectiveAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/BusinessProfileValues"
+          },
+          "taxFeaturesEnabled": {
+            "type": "boolean",
+            "const": false
+          },
+          "protectedIndicators": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "taxRegistration",
+                  "bankInstructions"
+                ],
+                "properties": {
+                  "taxRegistration": {
+                    "type": "string",
+                    "enum": [
+                      "ABSENT",
+                      "PRESENT"
+                    ]
+                  },
+                  "bankInstructions": {
+                    "type": "string",
+                    "enum": [
+                      "ABSENT",
+                      "PRESENT"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BusinessProfileCurrent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "current",
+          "latest",
+          "capabilities"
+        ],
+        "properties": {
+          "current": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessProfileVersionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessProfileVersionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/BusinessProfileCapabilities"
+          }
+        }
+      },
+      "BusinessProfileChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "before": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BusinessProfileProtectedChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "outcome"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "taxRegistration",
+              "bankInstructions"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "CHANGED",
+              "CLEARED"
+            ]
+          }
+        }
+      },
+      "BusinessProfileHistoryEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "makerMembershipId",
+          "reviewerMembershipId",
+          "decidedAt",
+          "changes",
+          "protectedChanges"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/BusinessProfileVersionView"
+          },
+          "makerMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewerMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessProfileChange"
+            }
+          },
+          "protectedChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessProfileProtectedChange"
+            }
+          }
+        }
+      },
+      "BusinessProfileProposalView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "revision",
+          "baselineVersion",
+          "requestedEffectiveAt",
+          "createdAt",
+          "decidedAt",
+          "status",
+          "decisionReason",
+          "requiresDistinctReviewer",
+          "canDecide",
+          "canWithdraw",
+          "changes",
+          "protectedChanges"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "baselineVersion": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestedEffectiveAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "PUBLISHED",
+              "REJECTED",
+              "WITHDRAWN"
+            ]
+          },
+          "decisionReason": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "APPROVED",
+                  "NEEDS_CORRECTION",
+                  "WITHDRAWN_BY_MAKER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requiresDistinctReviewer": {
+            "type": "boolean"
+          },
+          "canDecide": {
+            "type": "boolean"
+          },
+          "canWithdraw": {
+            "type": "boolean"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessProfileChange"
+            }
+          },
+          "protectedChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessProfileProtectedChange"
+            }
+          }
+        }
+      },
+      "BusinessProfileHistoryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessProfileHistoryEntry"
+            }
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BusinessProfileProposalPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessProfileProposalView"
+            }
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BusinessProfileDecisionResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "proposal",
+          "published"
+        ],
+        "properties": {
+          "proposal": {
+            "$ref": "#/components/schemas/BusinessProfileProposalView"
+          },
+          "published": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessProfileVersionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       }
     },
     "parameters": {

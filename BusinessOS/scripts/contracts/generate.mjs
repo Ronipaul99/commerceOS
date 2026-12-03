@@ -74,7 +74,7 @@ function renderClient(spec) {
   const responseTypes = new Set();
   for (const [path, item] of Object.entries(spec.paths)) {
     for (const [method, operation] of Object.entries(item)) {
-      if (!["get", "post", "put"].includes(method) || !/^\/api\/v1\/[a-zA-Z/{}-]+$/.test(path)) {
+      if (!["get", "post", "put", "patch"].includes(method) || !/^\/api\/v1\/[a-zA-Z/{}-]+$/.test(path)) {
         throw new Error("Unsupported client route: " + method + " " + path);
       }
       if (!/^[a-z][a-zA-Z0-9]+$/.test(operation.operationId)) throw new Error("Invalid operation ID");
@@ -111,9 +111,13 @@ function renderClient(spec) {
       const requestKey = parameters.some((parameter) => parameter.name === "Idempotency-Key");
       const version = parameters.some((parameter) => parameter.name === "If-Match");
       const workspaceVersion = parameters.some((parameter) => parameter.name === "X-Workspace-Context-Version");
-      const options = "options: RequestOptions" + (requestKey ? " & { idempotencyKey: string }"
-        : version ? " & { ifMatch: string }"
-        : workspaceVersion ? " & { workspaceContextVersion: number }" : " = {}");
+      const requiredOptions = [
+        ...(requestKey ? ["idempotencyKey: string"] : []),
+        ...(version ? ["ifMatch: string"] : []),
+        ...(workspaceVersion ? ["workspaceContextVersion: number"] : []),
+      ];
+      const options = "options: RequestOptions" + (requiredOptions.length
+        ? " & { " + requiredOptions.join("; ") + " }" : " = {}");
       operations.push("  " + operation.operationId + "(" + args + (input ? "body: " + input + ", " : "")
         + queryType + options + "): Promise<" + output + "> {\n    return this.request("
         + [JSON.stringify(method.toUpperCase()), target, query, "options", input ? "body" : "undefined", String(binary),

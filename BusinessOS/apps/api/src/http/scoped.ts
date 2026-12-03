@@ -10,6 +10,9 @@ import type { ContractRequest } from "./contract.js";
 
 export const SCOPED_ACCESS = Symbol("scoped access");
 export const RequireScope = (access: Access) => SetMetadata(SCOPED_ACCESS, configureAccess(access));
+export const BRANCH_BODY_TARGET = Symbol("validated branch body target");
+/** A top-level branchId is an object identifier validated by this handler, rather than an authority selector. */
+export const AllowBranchBodyTarget = () => SetMetadata(BRANCH_BODY_TARGET, true);
 export type ScopeOptions = Readonly<{ resolve: HttpAuthority; audit?: AuditSink }>;
 
 const selectors = new Set(["tenant", "tenantid", "branch", "branchid", "xtenant", "xtenantid", "xbranch", "xbranchid"]);
@@ -18,12 +21,13 @@ function selector(name: string): boolean {
   return name.toLowerCase().split(/[.[\]]/).some((part) => selectors.has(part.replace(/[-_]/g, "")));
 }
 
-function hasSelector(value: unknown): boolean {
+function hasSelector(value: unknown, branchBodyTarget = false): boolean {
   const pending = [value];
   while (pending.length) {
     const current = pending.pop();
     if (current === null || typeof current !== "object") continue;
     for (const [key, entry] of Object.entries(current)) {
+      if (branchBodyTarget && current === value && key === "branchId" && typeof entry === "string") continue;
       if (selector(key)) return true;
       pending.push(entry);
     }
@@ -31,16 +35,16 @@ function hasSelector(value: unknown): boolean {
   return false;
 }
 
-export function rejectScopeSelectors(request: ContractRequest): void {
+export function rejectScopeSelectors(request: ContractRequest, branchBodyTarget = false): void {
   if (Object.keys(request.headers).some(selector)) invalid("headers");
   if (hasSelector(request.query)) invalid("query");
-  if (hasSelector(request.body)) invalid("body");
+  if (hasSelector(request.body, branchBodyTarget)) invalid("body");
 }
 
 export async function requireScope(
-  request: ContractRequest, response: ServerResponse, access: Access, options?: ScopeOptions,
+  request: ContractRequest, response: ServerResponse, access: Access, options?: ScopeOptions, branchBodyTarget = false,
 ): Promise<void> {
-  rejectScopeSelectors(request);
+  rejectScopeSelectors(request, branchBodyTarget);
   const principal = request.principal;
   if (!principal?.sessionId) throw new UnauthorizedException();
   if (!options) throw new ServiceUnavailableException();

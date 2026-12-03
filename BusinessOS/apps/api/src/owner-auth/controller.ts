@@ -8,7 +8,7 @@ import { PublicRoute } from "../http/contract.js";
 import type { ContractRequest } from "../http/contract.js";
 import type { ProtectedConfig } from "../security/config.js";
 import { secured, serializeSessionCookie, sessionCookieName } from "../security/http.js";
-import { randomProof, uuid } from "./crypto.js";
+import { randomProof, seal, unseal, uuid } from "./crypto.js";
 import { passwordInput } from "./password.js";
 import { emailAddress, OwnerIdentity } from "./service.js";
 import type { EmailPurpose } from "./types.js";
@@ -16,6 +16,9 @@ import type { EmailPurpose } from "./types.js";
 export const ownerConfig = Symbol("owner-auth-config");
 const refreshCookie = "__Host-businessos-refresh";
 const googleCookie = "__Host-businessos-google";
+const googleOutcomeCookie = "__Host-businessos-google-outcome";
+const googleOutcomePurpose = "google-existing-account";
+const googleOutcomeLifetime = 120;
 const proofCookie = "__Host-businessos-proof";
 const linkGoogleCookie = "__Host-businessos-link-google";
 const linkProofCookie = "__Host-businessos-link-proof";
@@ -82,7 +85,7 @@ function finish(res: ServerResponse, session: { access: string; refresh: string 
 }
 function clear(res: ServerResponse) {
   set(res, cookieHeader(sessionCookieName), cookieHeader(refreshCookie), cookieHeader(proofCookie),
-    cookieHeader(linkGoogleCookie), cookieHeader(linkProofCookie));
+    cookieHeader(linkGoogleCookie), cookieHeader(linkProofCookie), cookieHeader(googleOutcomeCookie));
 }
 function redirect(res: ServerResponse, location: string) {
   res.statusCode = 303;
@@ -137,11 +140,22 @@ export class OwnerAuthController {
     return { ...found, token };
   }
 
+  private async passkeySession(req: ContractRequest) {
+    if (this.identity.stageGoogleOnly && !this.identity.stageRolePilot) throw new NotFoundException();
+    this.write(req);
+    const result = await this.session(req);
+    if (this.identity.stageGoogleOnly && !await this.identity.stageRoleOwner(result.session.user_id)) throw new ForbiddenException();
+    return result;
+  }
+
   private binding(req: ContractRequest, res?: ServerResponse) {
     const previous = cookie(req, proofCookie);
-    if (previous && opaque.test(previous)) return previous;
-    if (!res) throw unauthorized();
-    const proof = randomProof();
+    const existing = previous && opaque.test(previous) ? previous : undefined;
+    if (!res) {
+      if (!existing) throw unauthorized();
+      return existing;
+    }
+    const proof = existing ?? randomProof();
     set(res, cookieHeader(proofCookie, proof, 300));
     return proof;
   }
@@ -155,6 +169,7 @@ export class OwnerAuthController {
     const binding = randomProof();
     const authorizationUrl = await this.identity.startGoogle(intent, binding);
     set(res, cookieHeader(googleCookie, binding, 300, this.identity.stageGoogleOnly ? "Lax" : "None"));
+    if (this.identity.stageGoogleOnly) set(res, cookieHeader(googleOutcomeCookie));
     return { authorizationUrl };
   }
 
@@ -175,7 +190,7 @@ export class OwnerAuthController {
     if (result === "CONFIRM_EMAIL") {
       set(res, cookieHeader(proofCookie, proof, 300));
       redirect(res, "/register?step=verify-email");
-    } else if (result) {
+    } else if (result && typeof result === "object" && "session" in result) {
       finish(res, result);
       redirect(res, "/account");
     } else redirect(res, "/sign-in?result=retry");
@@ -214,10 +229,36 @@ export class OwnerAuthController {
     if (!binding || !opaque.test(binding)) throw unauthorized();
     const result = await this.identity.finishGoogle(state, binding, code, randomProof(), randomUUID());
     set(res, cookieHeader(googleCookie));
-    if (result && result !== "CONFIRM_EMAIL") {
+    if (result === "SIGN_UP") {
+      redirect(res, "/register?step=google");
+    } else if (result && typeof result === "object" && "existingEmail" in result) {
+      const proof = seal(this.identity.keys.sealing, googleOutcomePurpose, {
+        email: result.existingEmail, expiresAt: +this.identity.now() + googleOutcomeLifetime * 1_000,
+      });
+      set(res, cookieHeader(googleOutcomeCookie, proof.toString("base64url"), googleOutcomeLifetime, "Strict"));
+      redirect(res, "/sign-in?result=existing-account");
+    } else if (result && typeof result === "object" && "session" in result) {
       finish(res, result);
       redirect(res, "/account");
     } else redirect(res, "/sign-in?result=retry");
+  }
+
+  @Get("google/outcome")
+  @Header("Cache-Control", "no-store")
+  async stageGoogleOutcome(@Req() req: ContractRequest) {
+    if (!this.identity.stagePasswordEnabled) throw new NotFoundException();
+    this.boundary(req);
+    const origin = header(req, "origin");
+    if (origin && origin !== this.identity.options.origin) throw new ForbiddenException();
+    const proof = cookie(req, googleOutcomeCookie);
+    if (!proof) throw unauthorized();
+    try {
+      const outcome = unseal<{ email: string; expiresAt: number }>(
+        this.identity.keys.sealing, googleOutcomePurpose, Buffer.from(proof, "base64url"),
+      );
+      if (outcome.expiresAt > +this.identity.now()) return { email: outcome.email };
+    } catch { /* An invalid outcome never discloses an address. */ }
+    throw unauthorized();
   }
 
   @Post("email/start")
@@ -338,10 +379,8 @@ export class OwnerAuthController {
 
   @Post("mfa/enrollment/verify-contact")
   async verifyContact(@Body() body: unknown, @Req() req: ContractRequest, @Res() res: ServerResponse) {
-    this.requireSynthetic();
-    this.write(req);
+    const { session } = await this.passkeySession(req);
     await this.limit(req, "enroll-contact", 15);
-    const { session } = await this.session(req);
     if (body && typeof body === "object" && "action" in body && body.action === "START") {
       fields(body, "action");
       const result = await this.identity.startEmail("VERIFY_ENROLLMENT_CONTACT", undefined, this.binding(req, res), session);
@@ -361,10 +400,8 @@ export class OwnerAuthController {
   @Post("mfa/enrollment/options")
   @HttpCode(200)
   async enrollmentOptions(@Body() body: unknown, @Req() req: ContractRequest) {
-    this.requireSynthetic();
-    this.write(req);
+    const { session, token } = await this.passkeySession(req);
     await this.limit(req, "enroll-options", 15);
-    const { session, token } = await this.session(req);
     const { kind } = fields(body, "kind");
     if (kind !== "PRIMARY" && kind !== "BACKUP") throw new BadRequestException();
     return this.identity.passkeyOptions(kind === "PRIMARY" ? "ENROLL_PRIMARY" : "ENROLL_BACKUP", token, session);
@@ -373,10 +410,8 @@ export class OwnerAuthController {
   @Post("mfa/enrollment/verify")
   @HttpCode(204)
   async enrollmentVerify(@Body() body: unknown, @Req() req: ContractRequest) {
-    this.requireSynthetic();
-    this.write(req);
+    const { session, token } = await this.passkeySession(req);
     await this.limit(req, "enroll-verify", 15);
-    const { session, token } = await this.session(req);
     const { flowId, credential } = fields(body, "flowId", "credential");
     if (await this.identity.passkeyFinish(string(flowId, uuid), "enrollment", credentialInput(credential, true),
       token, randomUUID(), session) !== "COMPLETE") {
@@ -387,21 +422,17 @@ export class OwnerAuthController {
   @Post("mfa/step-up/options")
   @HttpCode(200)
   async stepUpOptions(@Body() body: unknown, @Req() req: ContractRequest) {
-    this.requireSynthetic();
-    this.write(req);
+    const { session, token } = await this.passkeySession(req);
     fields(body);
     await this.limit(req, "step-up-options", 15);
-    const { session, token } = await this.session(req);
     return this.identity.passkeyOptions("STEP_UP", token, session);
   }
 
   @Post("mfa/step-up/verify")
   @HttpCode(204)
   async stepUpVerify(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
-    this.requireSynthetic();
-    this.write(req);
+    const { session, token } = await this.passkeySession(req);
     await this.limit(req, "step-up-verify", 15);
-    const { session, token } = await this.session(req);
     const { flowId, credential } = fields(body, "flowId", "credential");
     const result = await this.identity.passkeyFinish(string(flowId, uuid), "step-up", credentialInput(credential, false),
       token, randomUUID(), session);

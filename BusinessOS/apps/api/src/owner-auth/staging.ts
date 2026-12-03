@@ -2,10 +2,12 @@ import { readFile } from "node:fs/promises";
 import { isIPv4 } from "node:net";
 import { Redis } from "ioredis";
 import { Pool } from "pg";
+import { stagingRoleFeature } from "../workspaces/staging.js";
 import { composeOwnerApi } from "./composition.js";
 import { stageOrigin, stagingGoogle } from "./google-stage-provider.js";
 import { OwnerIdentity } from "./service.js";
 import { runPasswordEmailWorker } from "./stage-email.js";
+import { stageRolePilot } from "./stage-role-pilot.js";
 import type { Database, OwnerIdentityOptions } from "./types.js";
 
 const keyNames = ["jwt", "csrf", "otp", "lookup", "sealing"] as const;
@@ -32,12 +34,18 @@ async function start() {
   if (process.env.NODE_ENV !== "production" || process.env.BUSINESSOS_STAGE_GOOGLE_AUTH !== "1" || !isIPv4(trustedProxy)) {
     throw new Error("Staging profile is disabled");
   }
-  const [clientId, clientSecret, allowedGmail, password, keys] = await Promise.all([
+  const [clientId, clientSecret, allowedGmail, password, keysSource] = await Promise.all([
     mounted("google-client-id"), mounted("google-client-secret"), mounted("allowed-gmail"), mounted("database-password"), mounted("keys.json"),
   ]);
   const google = stagingGoogle(clientId, clientSecret, allowedGmail);
   const stagePasswordEnabled = process.env.BUSINESSOS_STAGE_PASSWORD_AUTH === "1";
   const stagePasswordLinkEnabled = process.env.BUSINESSOS_STAGE_PASSWORD_LINK === "1";
+  const rolePilotEnabled = process.env.BUSINESSOS_STAGE_ROLE_PILOT === "1";
+  if (rolePilotEnabled && !stagePasswordEnabled) throw new Error("Staging passkey contact delivery is unavailable");
+  const keys = readKeys(keysSource);
+  const rolePilot = rolePilotEnabled ? stageRolePilot(await mounted("role-pilot.json"), keys.lookup) : undefined;
+  const passkeys = rolePilot ? (await import("./stage-passkeys.js")).stagePasskeys
+    : { register: async () => undefined, verify: async () => undefined };
   const pool = new Pool({ host: "auth-postgres", port: 5432, database: "businessos_owner_stage", user: "m0201_runtime",
     password, max: 4, connectionTimeoutMillis: 1800, statement_timeout: 1800 });
   pool.on("error", () => console.error("Staging owner database connection unavailable"));
@@ -67,11 +75,15 @@ async function start() {
   };
   try {
     await pool.query("SELECT 1 FROM sessions LIMIT 1");
+    if (rolePilot) {
+      const { rowCount } = await pool.query("SELECT id FROM tenants WHERE id=ANY($1::uuid[]) AND status <> 'SUSPENDED'", [rolePilot.tenantIds]);
+      if (rowCount !== rolePilot.tenantIds.length) throw new Error("Staging role pilot tenants are unavailable");
+      await pool.query("SELECT 1 FROM role_templates LIMIT 1");
+    }
     await redis.connect();
     await redis.ping();
     const identity = new OwnerIdentity({
-      origin: stageOrigin, keys: readKeys(keys), google, database, stagePasswordEnabled, stagePasswordLinkEnabled,
-      passkeys: { register: async () => undefined, verify: async () => undefined },
+      origin: stageOrigin, keys, google, database, stagePasswordEnabled, stagePasswordLinkEnabled, stageRolePilot: rolePilot, passkeys,
       async throttle(id, limit, period) {
         const key = "owner-stage:" + id + ":" + Math.floor(Date.now() / (period * 1000));
         const count = await redis.eval("local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n",
@@ -83,7 +95,7 @@ async function start() {
       await pool.query("SELECT identity_id FROM owner_password_credentials LIMIT 1");
       stopEmail = await runPasswordEmailWorker(identity, await mounted("email-compartment"));
     }
-    ({ app } = await composeOwnerApi(identity, trustedProxy));
+    ({ app } = await composeOwnerApi(identity, trustedProxy, undefined, rolePilot ? stagingRoleFeature : undefined));
     await app.listen(3001, "0.0.0.0");
     process.once("SIGTERM", () => { void close(); });
     process.once("SIGINT", () => { void close(); });

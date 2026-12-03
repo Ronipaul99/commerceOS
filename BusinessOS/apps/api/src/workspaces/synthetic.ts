@@ -1,22 +1,12 @@
-import { Module } from "@nestjs/common";
 import type { Type } from "@nestjs/common";
+import type { BranchPolicy } from "../branch-settings/service.js";
+import type { BusinessProfilePolicy } from "../business-profile/service.js";
 import { createSyntheticOwnerApi } from "../owner-auth/synthetic.js";
 import type { SyntheticIdentityOptions } from "../owner-auth/types.js";
-import { WorkspaceController } from "./controller.js";
-import { WorkspaceService } from "./service.js";
+import type { RoleAdministrationPolicy } from "../role-administration/service.js";
+import { workspaceFeature } from "./feature.js";
 
-export function createSyntheticWorkspaceApi(options: SyntheticIdentityOptions, probes: Type[] = []) {
-  return createSyntheticOwnerApi(options, undefined, (identity) => {
-    const service = new WorkspaceService(identity);
-    class SyntheticWorkspaces {}
-    Module({
-      controllers: [WorkspaceController, ...probes],
-      providers: [{ provide: WorkspaceService, useValue: service }],
-    })(SyntheticWorkspaces);
-    return {
-      module: SyntheticWorkspaces,
-      memberships: (userId) => service.activeMemberships(userId),
-      scope: { resolve: service.resolve },
-    };
-  });
+export function createSyntheticWorkspaceApi(options: SyntheticIdentityOptions, probes: Type[] = [], branchPolicy?: BranchPolicy,
+  rolePolicy?: RoleAdministrationPolicy, profilePolicy?: BusinessProfilePolicy) {
+  return createSyntheticOwnerApi(options, undefined, identity => workspaceFeature(identity, { probes, branchPolicy, rolePolicy, profilePolicy }));
 }

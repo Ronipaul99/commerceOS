@@ -23,6 +23,11 @@ export interface Ceremony {
   challenge: string;
   origin: string;
   rpId: string;
+  userHandle: string;
+}
+export interface StageRolePilot {
+  tenantIds: readonly string[];
+  access(tx: Sql, userId: string): Promise<{ kind: "OWNER" | "MEMBER"; tenants: readonly string[] } | undefined>;
 }
 export interface OwnerIdentityOptions {
   database: Database;
@@ -33,6 +38,7 @@ export interface OwnerIdentityOptions {
   keys: Readonly<{ jwt: Buffer; csrf: Buffer; otp: Buffer; lookup: Buffer; sealing: Buffer }>;
   stagePasswordEnabled?: boolean;
   stagePasswordLinkEnabled?: boolean;
+  stageRolePilot?: StageRolePilot;
   clock?: () => Date;
 }
 

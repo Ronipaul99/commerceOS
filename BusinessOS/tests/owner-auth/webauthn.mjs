@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { createHash, createPublicKey, verify } from "node:crypto";
+import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign, verify } from "node:crypto";
 
 const hash = bytes => createHash("sha256").update(bytes).digest();
 const bytes = value => {
@@ -89,3 +89,44 @@ export const fixturePasskeys = {
     } catch { return; }
   },
 };
+
+const encoding = value => Buffer.from(value).toString("base64url");
+const text = s => Buffer.concat([Buffer.from([0x60 + s.length]), Buffer.from(s)]);
+const binary = value => Buffer.concat([Buffer.from([0x58, value.length]), value]);
+export function fixturePasskey(origin) {
+  const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const id = randomBytes(32);
+  const jwk = key.publicKey.export({ format: "jwk" });
+  // COSE EC2/P-256/ES256 key followed by a browser-shaped none attestation.
+  const cose = Buffer.concat([Buffer.from([0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21]),
+    binary(Buffer.from(jwk.x, "base64url")), Buffer.from([0x22]), binary(Buffer.from(jwk.y, "base64url"))]);
+  let counter = 0;
+  function authData(rpId, registration) {
+    const prefix = Buffer.alloc(37);
+    hash(rpId).copy(prefix);
+    prefix[32] = registration ? 0x45 : 0x05;
+    prefix.writeUInt32BE(registration ? counter : ++counter, 33);
+    return prefix;
+  }
+  return {
+    register(options) {
+      const { challenge, rp } = options.publicKey;
+      const data = Buffer.concat([authData(rp.id, true), Buffer.alloc(16), Buffer.from([0, id.length]), id, cose]);
+      const fmt = Buffer.concat([Buffer.from([0xa3]), text("fmt"), text("none"), text("attStmt"), Buffer.from([0xa0]), text("authData"), binary(data)]);
+      return { flowId: options.flowId, credential: {
+        id: encoding(id), rawId: encoding(id), type: "public-key",
+        response: { clientDataJSON: encoding(JSON.stringify({ type: "webauthn.create", challenge, origin })), attestationObject: encoding(fmt) },
+      } };
+    },
+    prove(options, proofOrigin = origin) {
+      const { challenge, rpId } = options.publicKey;
+      const client = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin: proofOrigin }));
+      const data = authData(rpId, false);
+      return { flowId: options.flowId, credential: {
+        id: encoding(id), rawId: encoding(id), type: "public-key",
+        response: { clientDataJSON: encoding(client), authenticatorData: encoding(data),
+          signature: encoding(sign("sha256", Buffer.concat([data, hash(client)]), key.privateKey)), userHandle: null },
+      } };
+    },
+  };
+}

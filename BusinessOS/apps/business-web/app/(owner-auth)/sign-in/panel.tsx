@@ -6,10 +6,10 @@ import Image from "next/image";
 import businessOsMark from "./businessos-mark.svg";
 import styles from "./sign-in.module.css";
 
-export function OwnerAuthPanel({ title, description, legal = false, children }:
-  { title: string; description?: string; legal?: boolean; children: ReactNode }) {
+export function OwnerAuthPanel({ title, description, legal = false, verification = false, children }:
+  { title: string; description?: string; legal?: boolean; verification?: boolean; children: ReactNode }) {
   return (
-    <main className={styles.surface}>
+    <main className={verification ? `${styles.surface} ${styles.verification}` : styles.surface}>
       <div className={styles.layout}>
         <section className={styles.card} aria-labelledby="auth-title">
           <header className={styles.header}>

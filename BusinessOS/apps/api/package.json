@@ -21,6 +21,7 @@
     "@nestjs/common": "12.6.0",
     "@nestjs/core": "12.6.0",
     "@nestjs/platform-express": "12.6.0",
+    "@simplewebauthn/server": "14.1.0",
     "bullmq": "5.81.6",
     "ioredis": "5.11.1",
     "oci-common": "2.148.0",

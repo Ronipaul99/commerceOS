@@ -49,6 +49,7 @@ export class WorkspaceService {
   private get db() { return this.identity.db; }
 
   async create(actor: WorkspaceActor, displayName: string, key: string) {
+    if (this.identity.stageGoogleOnly) throw new ForbiddenException();
     if (!await this.identity.limit("workspace-create:" + actor.userId, 30, 60)) {
       throw new HttpException("Too many requests", 429);
     }
@@ -90,12 +91,15 @@ export class WorkspaceService {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
       await tx.query("SET LOCAL statement_timeout = '2000ms'");
       await this.requireActor(tx, actor);
-      if (cursor && !first(await tx.query("SELECT 1 FROM tenant_memberships WHERE id=$1 AND user_id=$2", [cursor, actor.userId]))) {
+      const access = await this.stageBounds(tx, actor.userId);
+      if (cursor && !first(await tx.query("SELECT 1 FROM tenant_memberships WHERE id=$1 AND user_id=$2"
+        + " AND ($3::uuid[] IS NULL OR (tenant_id=ANY($3) AND kind=$4))", [cursor, actor.userId, access?.tenants ?? null, access?.kind ?? null]))) {
         throw new BadRequestException({ code: "INVALID_CURSOR", message: "The membership cursor is invalid." });
       }
       const { rows } = await tx.query<WorkspaceRow>(
-        "SELECT " + fields + " FROM " + joins + " WHERE m.user_id=$1 AND ($2::uuid IS NULL OR m.id>$2) ORDER BY m.id LIMIT $3",
-        [actor.userId, cursor ?? null, limit + 1],
+        "SELECT " + fields + " FROM " + joins + " WHERE m.user_id=$1 AND ($2::uuid IS NULL OR m.id>$2)"
+        + " AND ($4::uuid[] IS NULL OR (m.tenant_id=ANY($4) AND m.kind=$5)) ORDER BY m.id LIMIT $3",
+        [actor.userId, cursor ?? null, limit + 1, access?.tenants ?? null, access?.kind ?? null],
       );
       const context = await this.context(tx, actor);
       const active = context && await this.membership(tx, actor, context.tenant_id, context.membership_id);
@@ -171,9 +175,12 @@ export class WorkspaceService {
   }
 
   async activeMemberships(userId: string) {
+    const access = await this.identity.stageRolePilot?.access(this.db, userId);
+    if (this.identity.stageGoogleOnly && !access) return [];
     const { rows } = await this.db.query<{ id: string; tenantId: string }>(
       'SELECT m.id,m.tenant_id AS "tenantId" FROM ' + joins
-      + " WHERE m.user_id=$1 AND m.status='ACTIVE' AND t.status<>'SUSPENDED' ORDER BY m.id", [userId],
+      + " WHERE m.user_id=$1 AND m.status='ACTIVE' AND t.status<>'SUSPENDED'"
+      + " AND ($2::uuid[] IS NULL OR (m.tenant_id=ANY($2) AND m.kind=$3)) ORDER BY m.id", [userId, access?.tenants ?? null, access?.kind ?? null],
     );
     return rows;
   }
@@ -209,11 +216,20 @@ export class WorkspaceService {
   }
 
   private async membership(tx: Sql, actor: WorkspaceActor, tenantId: string, membershipId: string, lock = false) {
+    const access = await this.stageBounds(tx, actor.userId);
+    if (access && !access.tenants.includes(tenantId)) return;
     if (lock) await tx.query("SELECT id FROM tenants WHERE id=$1 FOR UPDATE", [tenantId]);
     return first(await tx.query<WorkspaceRow>(
       "SELECT " + fields + " FROM " + joins + " WHERE m.id=$1 AND m.user_id=$2 AND t.id=$3"
-      + (lock ? " FOR UPDATE OF m" : ""), [membershipId, actor.userId, tenantId],
+      + " AND ($4::text IS NULL OR m.kind=$4)" + (lock ? " FOR UPDATE OF m" : ""), [membershipId, actor.userId, tenantId, access?.kind ?? null],
     ));
+  }
+
+  private async stageBounds(tx: Sql, userId: string) {
+    if (!this.identity.stageGoogleOnly) return;
+    const access = await this.identity.stageRolePilot?.access(tx, userId);
+    if (!access) throw new ForbiddenException();
+    return access;
   }
 
   private async requireActor(tx: Sql, actor: WorkspaceActor) {

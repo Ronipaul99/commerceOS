@@ -5,6 +5,7 @@ import process from "node:process";
 import { test } from "node:test";
 import { URL } from "node:url";
 import { composeOwnerApi } from "../../apps/api/dist/owner-auth/composition.js";
+import { mac } from "../../apps/api/dist/owner-auth/crypto.js";
 import { deliverOwnerEmail, scheduleOwnerEmail } from "../../apps/api/dist/owner-auth/delivery.js";
 import { OwnerIdentity } from "../../apps/api/dist/owner-auth/service.js";
 import { migrate, pool, withCluster, withDisposableServer } from "../../packages/database/fixtures/cluster.mjs";
@@ -37,7 +38,9 @@ test("Staging owner auth verifies password accounts and links a password to the 
           exchange: async ({ code }) => code === "invited-fixture"
             ? { subject: "local-fixture", email: "invited.fixture@gmail.com", authoritativeEmail: true }
             : code === "wrong-subject-fixture"
-              ? { subject: "different-fixture", email: "invited.fixture@gmail.com", authoritativeEmail: true } : undefined,
+              ? { subject: "different-fixture", email: "invited.fixture@gmail.com", authoritativeEmail: true }
+              : code === "password-fixture" ? { subject: "password-method-fixture", email: "password.fixture@gmail.com", authoritativeEmail: true }
+              : undefined,
         },
       }, "stage-google");
       ({ app } = await composeOwnerApi(identity, "127.0.0.1"));
@@ -63,6 +66,10 @@ test("Staging owner auth verifies password accounts and links a password to the 
       assert.equal(bad.status, 303);
       assert.equal(bad.headers.location, "/sign-in?result=retry");
       assert.equal((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n, 0);
+      const newLogin = await begin("LOGIN");
+      const signupRequired = await get("google/callback?state=" + newLogin[0] + "&code=invited-fixture", newLogin[1]);
+      assert.equal(signupRequired.headers.location, "/register?step=google");
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n, 0);
       const [state, binding] = await begin("REGISTER");
       const callback = "google/callback?state=" + state + "&code=invited-fixture";
       assert.equal((await get(callback)).status, 401);
@@ -85,6 +92,14 @@ test("Staging owner auth verifies password accounts and links a password to the 
       const googleLogin = await get("google/callback?state=" + login[0] + "&code=invited-fixture", login[1]);
       assert.equal(googleLogin.headers.location, "/account");
       assert.equal((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n, 1);
+      const signupAgain = await begin("REGISTER");
+      const signedInAgain = await get("google/callback?state=" + signupAgain[0] + "&code=invited-fixture", signupAgain[1]);
+      assert.equal(signedInAgain.headers.location, "/account");
+      assert.equal((await get("session", browserCookies(signedInAgain))).status, 200);
+      const mismatchedSignup = await begin("REGISTER");
+      assert.equal((await get("google/callback?state=" + mismatchedSignup[0] + "&code=wrong-subject-fixture", mismatchedSignup[1])).headers.location,
+        "/sign-in?result=retry");
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n, 1);
 
       const email = "password.fixture@gmail.com";
       const secondEmail = "second.fixture@example.test";
@@ -95,10 +110,12 @@ test("Staging owner auth verifies password accounts and links a password to the 
       const unrelated = await identity.startEmail("REGISTER", "other.fixture@example.test", "local-fixture");
       const unrelatedDelivery = (await db.query("SELECT id FROM identity_email_deliveries WHERE flow_id=$1", [unrelated.challengeId])).rows[0];
       assert.equal(await deliverOwnerEmail(identity, unrelatedDelivery.id, async () => {}, passwordPurposes), false);
-      async function challenge(intent, address = email) {
-        const start = await post("password/start", { email: address, intent });
+      async function challenge(intent, address = email, priorBinding = "") {
+        const start = await post("password/start", { email: address, intent }, priorBinding);
         assert.equal(start.status, 202);
+        assert.match(start.headers["set-cookie"][0], /Max-Age=300/);
         const binding = start.headers["set-cookie"][0].split(";", 1)[0];
+        if (priorBinding) assert.equal(binding, priorBinding);
         const challengeId = start.body.challengeId;
         const delivery = (await db.query("SELECT id FROM identity_email_deliveries WHERE flow_id=$1", [challengeId])).rows[0];
         const scheduled = [];
@@ -113,6 +130,12 @@ test("Staging owner auth verifies password accounts and links a password to the 
       const blocked = await post("password/start", { email: "invited.fixture@gmail.com", intent: "REGISTER" });
       assert.equal(blocked.status, 202);
       assert.equal((await db.query("SELECT id FROM identity_email_deliveries WHERE flow_id=$1", [blocked.body.challengeId])).rows.length, 0);
+      for (const address of ["invited.fixture@gmail.com", "missing.fixture@example.test"]) {
+        const rejectedReset = await post("password/start", { email: address, intent: "RESET" });
+        assert.equal(rejectedReset.status, 202);
+        assert.deepEqual(Object.keys(rejectedReset.body).sort(), ["challengeId", "next"]);
+        assert.equal((await db.query("SELECT id FROM identity_email_deliveries WHERE flow_id=$1", [rejectedReset.body.challengeId])).rows.length, 0);
+      }
       const signup = await challenge("REGISTER");
       const create = { challengeId: signup.challengeId, code: signup.code, password: originalPassword };
       assert.equal((await post("password/finish", create)).status, 401);
@@ -130,7 +153,7 @@ test("Staging owner auth verifies password accounts and links a password to the 
       assert.equal(signedIn.status, 200);
       const oldCookies = signedIn.headers["set-cookie"].map(line => line.split(";", 1)[0]).join("; ");
       assert.equal((await get("session", oldCookies)).body.assurance, "STANDARD");
-      const reset = await challenge("RESET");
+      const reset = await challenge("RESET", email, signup.binding);
       assert.equal((await post("password/finish", { challengeId: reset.challengeId, code: reset.code, password: resetPassword }, reset.binding)).body.next, "SIGN_IN");
       assert.equal((await get("session", oldCookies)).status, 401);
       assert.equal((await post("password/login", { email, password: originalPassword })).status, 401);
@@ -139,6 +162,32 @@ test("Staging owner auth verifies password accounts and links a password to the 
       assert.equal((await post("password/login", { email: secondEmail, password: resetPassword })).status, 401);
       assert.equal((await post("password/login", { email: secondEmail, password: secondPassword })).status, 200);
       assert.equal((await db.query("SELECT count(*)::int AS n FROM owner_password_credentials")).rows[0].n, 2);
+      const { rows: [passkeyFixture] } = await db.query(
+        "SELECT user_id FROM user_verified_emails WHERE address_digest=$1", [mac(keys.lookup, secondEmail)],
+      );
+      await db.query("UPDATE users SET mfa_enrolled_at=now() WHERE id=$1", [passkeyFixture.user_id]);
+      const passkeyReset = await post("password/start", { email: secondEmail, intent: "RESET" });
+      assert.equal(passkeyReset.status, 202);
+      assert.equal((await db.query("SELECT id FROM identity_email_deliveries WHERE flow_id=$1", [passkeyReset.body.challengeId])).rows.length, 0);
+      await db.query("UPDATE users SET mfa_enrolled_at=NULL WHERE id=$1", [passkeyFixture.user_id]);
+
+      for (const intent of ["LOGIN", "REGISTER"]) {
+        const conflict = await begin(intent);
+        const response = await get("google/callback?state=" + conflict[0] + "&code=password-fixture", conflict[1]);
+        assert.equal(response.status, 303);
+        assert.equal(response.headers.location, "/sign-in?result=existing-account");
+        const hintCookie = browserCookies(response);
+        assert.match(response.headers["set-cookie"].find(value => value.includes("google-outcome=")), /Secure; HttpOnly; SameSite=Strict; Max-Age=120/);
+        assert.equal(hintCookie.includes(email), false);
+        assert.equal((await get("session", hintCookie)).status, 401);
+        assert.equal((await get("google/outcome")).status, 401);
+        assert.equal((await get("google/outcome", hintCookie).set("Origin", "https://other.example.test")).status, 403);
+        const hint = await get("google/outcome", hintCookie);
+        assert.equal(hint.status, 200);
+        assert.deepEqual(hint.body, { email });
+        assert.equal(hint.headers["cache-control"], "no-store");
+      }
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM user_identities WHERE method='GOOGLE'")).rows[0].n, 1);
 
       function browserCookies(result) {
         return result.headers["set-cookie"].filter(value => !value.includes("Max-Age=0"))

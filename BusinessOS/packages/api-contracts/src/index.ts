@@ -71,6 +71,10 @@ export type OwnerEmailProof = {
   "code": string;
 };
 
+export type OwnerGoogleOutcome = {
+  "email": string;
+};
+
 export type OwnerPasswordStart = {
   "email": string;
   "intent": "REGISTER" | "RESET";
@@ -262,4 +266,342 @@ export type OwnerPasswordLinkStatus = {
 
 export type OwnerPasswordLinkResult = {
   "next": "SIGN_IN";
+};
+
+export type BranchHoursInterval = {
+  "weekday": number;
+  "start": string;
+  "end": string;
+};
+
+export type BranchInitialLocation = {
+  "code": string;
+  "name": string;
+  "kind": "WAREHOUSE" | "IN_STORE";
+};
+
+export type BranchCreateInput = {
+  "code": string;
+  "name": string;
+  "initialLocation": BranchInitialLocation;
+};
+
+export type BranchUpdateInput = {
+  "name": string;
+  "status": "ACTIVE" | "ARCHIVED";
+  "primaryLocationId": string;
+  "fulfillmentOriginId": string;
+  "operatingHours": Array<BranchHoursInterval> | null;
+  "hoursTimezone": string | null;
+};
+
+export type BranchView = {
+  "id": string;
+  "code": string;
+  "name": string;
+  "status": "ACTIVE" | "ARCHIVED";
+  "primaryLocationId": string;
+  "fulfillmentOriginId": string;
+  "operatingHours": Array<BranchHoursInterval> | null;
+  "hoursTimezone": string | null;
+  "isDefault": boolean;
+  "version": number;
+  "updatedAt": string;
+};
+
+export type BranchPage = {
+  "items": Array<BranchView>;
+  "canManage": boolean;
+  "nextCursor": string | null;
+};
+
+export type BranchChildView = {
+  "id": string;
+  "code": string;
+  "name": string;
+  "kind"?: "WAREHOUSE" | "IN_STORE";
+  "stockLocationId"?: string;
+  "version": number;
+  "updatedAt": string;
+};
+
+export type BranchChildPage = {
+  "items": Array<BranchChildView>;
+  "canManage": boolean;
+  "nextCursor": string | null;
+};
+
+export type BranchLocationCreate = {
+  "code": string;
+  "name": string;
+  "kind": "WAREHOUSE" | "IN_STORE";
+};
+
+export type BranchRegisterCreate = {
+  "code": string;
+  "name": string;
+  "stockLocationId": string;
+};
+
+export type BranchLocationUpdate = {
+  "name": string;
+  "kind": "WAREHOUSE" | "IN_STORE";
+};
+
+export type BranchRegisterUpdate = {
+  "name": string;
+  "stockLocationId": string;
+};
+
+export type BranchChildCreate = BranchLocationCreate | BranchRegisterCreate;
+
+export type BranchChildUpdate = BranchLocationUpdate | BranchRegisterUpdate;
+
+export type BranchRemoval = {
+  "id": string;
+  "version": number;
+};
+
+export type BranchActionResult = BranchView | BranchRemoval;
+
+export type RoleTemplatePermission = {
+  "resource": string;
+  "action": string;
+  "scope": "SELF" | "BRANCH" | "TENANT";
+  "fieldProfile": string;
+  "conditions": Array<"ACTIVE_REGISTER" | "ASSIGNED_SHIFT" | "DISTINCT_MAKER" | "APPROVAL_LIMIT">;
+  "limitKind": "NONE" | "STOCK_QUANTITY";
+};
+
+export type RoleAdministrationTemplate = {
+  "code": "CASHIER_SALES" | "BRANCH_MANAGER_STOCK";
+  "revision": number;
+  "displayName": string;
+  "scope": "SELF" | "BRANCH" | "TENANT";
+  "permissions": Array<RoleTemplatePermission>;
+  "limitKind": "NONE" | "STOCK_QUANTITY";
+  "approvalUnitCodes": Array<string>;
+};
+
+export type RoleAdministrationTemplatePage = {
+  "items": Array<RoleAdministrationTemplate>;
+  "nextCursor": string | null;
+};
+
+export type EffectiveRolePermission = {
+  "roleCode": "CASHIER_SALES" | "BRANCH_MANAGER_STOCK";
+  "roleRevision": number;
+  "maxApprovalQuantity": string | null;
+  "approvalUnitCode": string | null;
+  "resource": string;
+  "action": string;
+  "scope": "SELF" | "BRANCH" | "TENANT";
+  "fieldProfile": string;
+  "conditions": Array<"ACTIVE_REGISTER" | "ASSIGNED_SHIFT" | "DISTINCT_MAKER" | "APPROVAL_LIMIT">;
+  "branchId": string | null;
+};
+
+export type EffectiveRolePermissionPage = {
+  "workspaceContextVersion": number;
+  "membershipVersion": number;
+  "canManageRoles": boolean;
+  "items": Array<EffectiveRolePermission>;
+  "nextCursor": string | null;
+};
+
+export type AssignableRoleMember = {
+  "membershipId": string;
+  "label": string;
+  "status": "ACTIVE";
+  "version": number;
+};
+
+export type AssignableRoleMemberPage = {
+  "items": Array<AssignableRoleMember>;
+  "nextCursor": string | null;
+};
+
+export type RoleGrantInput = {
+  "membershipId": string;
+  "branchId": string;
+  "roleCode": "CASHIER_SALES" | "BRANCH_MANAGER_STOCK";
+  "roleRevision": number;
+  "maxApprovalQuantity": string | null;
+  "approvalUnitCode": string | null;
+};
+
+export type RoleRevokeInput = {
+  "reasonCode": "RESPONSIBILITY_CHANGED" | "INCORRECT_ASSIGNMENT" | "ACCESS_REMOVED";
+};
+
+export type RoleAssignmentView = {
+  "id": string;
+  "membershipId": string;
+  "branchId": string;
+  "roleCode": "CASHIER_SALES" | "BRANCH_MANAGER_STOCK";
+  "roleRevision": number;
+  "maxApprovalQuantity": string | null;
+  "approvalUnitCode": string | null;
+  "status": "ACTIVE" | "REVOKED";
+  "version": number;
+  "createdAt": string;
+  "revokedAt": string | null;
+};
+
+export type RoleAssignmentPage = {
+  "items": Array<RoleAssignmentView>;
+  "nextCursor": string | null;
+};
+
+export type BusinessProfileAddress = {
+  "countryCode": string;
+  "region": string;
+  "city": string;
+  "line1": string;
+  "line2": string | null;
+  "postalCode": string | null;
+};
+
+export type BusinessProfileValues = {
+  "tradeName": string;
+  "legalName": string;
+  "locale": string;
+  "timeZone": string;
+  "legalAddress": BusinessProfileAddress;
+  "billingAddress": BusinessProfileAddress | null;
+  "taxPosture": "UNDECLARED" | "REVIEW_REQUESTED";
+  "paymentPreference": "UNSET" | "CASH_RECORDED" | "BANK_TRANSFER_RECORDED";
+  "invoicePrefixPreference": string | null;
+};
+
+export type BusinessProfileProposalValues = {
+  "tradeName": string;
+  "legalName": string;
+  "locale": string;
+  "timeZone": string;
+  "legalAddress": BusinessProfileAddress;
+  "billingAddress"?: BusinessProfileAddress | null;
+  "taxPosture": "UNDECLARED" | "REVIEW_REQUESTED";
+  "paymentPreference": "UNSET" | "CASH_RECORDED" | "BANK_TRANSFER_RECORDED";
+  "invoicePrefixPreference": string | null;
+};
+
+export type BusinessProfileTaxUpdate = {
+  "mode": "KEEP";
+} | {
+  "mode": "CLEAR";
+} | {
+  "mode": "REPLACE";
+  "value": {
+  "registrationReference": string;
+};
+};
+
+export type BusinessProfileBankUpdate = {
+  "mode": "KEEP";
+} | {
+  "mode": "CLEAR";
+} | {
+  "mode": "REPLACE";
+  "value": {
+  "payeeName": string;
+  "accountReference": string;
+  "routingReference": string;
+};
+};
+
+export type BusinessProfileProposalInput = {
+  "baselineVersion": number | null;
+  "requestedEffectiveAt": string | null;
+  "profile": BusinessProfileProposalValues;
+  "taxRegistration": BusinessProfileTaxUpdate;
+  "bankInstructions": BusinessProfileBankUpdate;
+};
+
+export type BusinessProfileDecisionInput = {
+  "action": "PUBLISH";
+  "reason": "APPROVED";
+} | {
+  "action": "REJECT";
+  "reason": "NEEDS_CORRECTION";
+} | {
+  "action": "WITHDRAW";
+  "reason": "WITHDRAWN_BY_MAKER";
+};
+
+export type BusinessProfileCapabilities = {
+  "canPropose": boolean;
+  "canSubmitProtected": boolean;
+  "canReview": boolean;
+  "canReviewProtected": boolean;
+  "canViewProtectedIndicators": boolean;
+};
+
+export type BusinessProfileVersionView = {
+  "version": number;
+  "effectiveAt": string;
+  "publishedAt": string;
+  "profile": BusinessProfileValues;
+  "taxFeaturesEnabled": false;
+  "protectedIndicators": {
+  "taxRegistration": "ABSENT" | "PRESENT";
+  "bankInstructions": "ABSENT" | "PRESENT";
+} | null;
+};
+
+export type BusinessProfileCurrent = {
+  "current": BusinessProfileVersionView | null;
+  "latest": BusinessProfileVersionView | null;
+  "capabilities": BusinessProfileCapabilities;
+};
+
+export type BusinessProfileChange = {
+  "field": string;
+  "before": string | null;
+  "after": string | null;
+};
+
+export type BusinessProfileProtectedChange = {
+  "field": "taxRegistration" | "bankInstructions";
+  "outcome": "CHANGED" | "CLEARED";
+};
+
+export type BusinessProfileHistoryEntry = {
+  "version": BusinessProfileVersionView;
+  "makerMembershipId": string;
+  "reviewerMembershipId": string;
+  "decidedAt": string;
+  "changes": Array<BusinessProfileChange>;
+  "protectedChanges": Array<BusinessProfileProtectedChange>;
+};
+
+export type BusinessProfileProposalView = {
+  "id": string;
+  "revision": number;
+  "baselineVersion": number | null;
+  "requestedEffectiveAt": string | null;
+  "createdAt": string;
+  "decidedAt": string | null;
+  "status": "PENDING" | "PUBLISHED" | "REJECTED" | "WITHDRAWN";
+  "decisionReason": "APPROVED" | "NEEDS_CORRECTION" | "WITHDRAWN_BY_MAKER" | null;
+  "requiresDistinctReviewer": boolean;
+  "canDecide": boolean;
+  "canWithdraw": boolean;
+  "changes": Array<BusinessProfileChange>;
+  "protectedChanges": Array<BusinessProfileProtectedChange>;
+};
+
+export type BusinessProfileHistoryPage = {
+  "items": Array<BusinessProfileHistoryEntry>;
+  "nextCursor": string | null;
+};
+
+export type BusinessProfileProposalPage = {
+  "items": Array<BusinessProfileProposalView>;
+  "nextCursor": string | null;
+};
+
+export type BusinessProfileDecisionResult = {
+  "proposal": BusinessProfileProposalView;
+  "published": BusinessProfileVersionView | null;
 };

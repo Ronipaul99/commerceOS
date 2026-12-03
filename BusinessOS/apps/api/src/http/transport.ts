@@ -13,7 +13,7 @@ import {
   IDEMPOTENT_WRITE, PUBLIC_ROUTE, isVersioned,
 } from "./contract.js";
 import type { ContractRequest, VerifiedPrincipal } from "./contract.js";
-import { requireScope, SCOPED_ACCESS } from "./scoped.js";
+import { BRANCH_BODY_TARGET, requireScope, SCOPED_ACCESS } from "./scoped.js";
 import type { ScopeOptions } from "./scoped.js";
 import { bearerCredential, COOKIE_AUTH } from "../security/http.js";
 import type { ProtectedAdmission } from "../security/http.js";
@@ -70,7 +70,8 @@ export class ContractGuard implements CanActivate {
       }
       request.idempotencyKey = key;
     }
-    if (access) await requireScope(request, context.switchToHttp().getResponse<ServerResponse>(), access, this.scope);
+    if (access) await requireScope(request, context.switchToHttp().getResponse<ServerResponse>(), access, this.scope,
+      this.reflector.get<boolean>(BRANCH_BODY_TARGET, context.getHandler()) === true);
     return true;
   }
 
@@ -115,7 +116,7 @@ const fallback: Record<number, readonly [string, string]> = {
   503: ["UNAVAILABLE", "The service is temporarily unavailable."],
 };
 const explicitErrors = new Set(["VALIDATION_FAILED", "INVALID_CURSOR", "VERSION_CONFLICT",
-  "IDEMPOTENCY_KEY_REQUIRED", "IDEMPOTENCY_KEY_REUSE"]);
+  "IDEMPOTENCY_KEY_REQUIRED", "IDEMPOTENCY_KEY_REUSE", "INVALID_PROFILE_SETTINGS", "EFFECTIVE_DATE_CONFLICT", "PROPOSAL_ALREADY_DECIDED"]);
 const contextStatuses: Record<ContextError["code"], number> = {
   UNAUTHENTICATED: 401, FORBIDDEN: 403, UNAVAILABLE: 503, INVALID_PROOF: 403,
 };

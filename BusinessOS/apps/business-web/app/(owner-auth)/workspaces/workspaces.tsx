@@ -13,7 +13,8 @@ type View = { session: ActiveSession; page: WorkspacePage };
 const client = () => new BusinessOSApiClient(window.location.origin, () => "");
 const channelName = "businessos-workspace-context";
 
-export function Workspaces() {
+export function Workspaces({ branchSettings = false, roleAdministration = false, businessProfile = false, stagePilot = false }:
+  { branchSettings?: boolean; roleAdministration?: boolean; businessProfile?: boolean; stagePilot?: boolean }) {
   const [view, setView] = useState<View>();
   const [summary, setSummary] = useState<WorkspaceSummary>();
   const [loading, setLoading] = useState(true);
@@ -208,12 +209,12 @@ export function Workspaces() {
                   </button>
                 </li>;
               })}
-            </ul> : <p>Create a draft to start your first workspace.</p>}
+            </ul> : <p>{stagePilot ? "No test workspace is assigned to this account." : "Create a draft to start your first workspace."}</p>}
             {view.page.nextCursor ? <button type="button" disabled={busy || loading} onClick={more}>Show more</button> : null}
             <button type="button" disabled={busy || loading} onClick={() => void reload()}>Refresh workspaces</button>
           </section>
           <div className={styles.details}>
-            <section className={styles.panel} aria-labelledby="new-workspace">
+            {!stagePilot && <section className={styles.panel} aria-labelledby="new-workspace">
               <h2 id="new-workspace">Create a draft</h2>
               {view.session.assurance === "ELEVATED" ? (
                 <form onSubmit={create} className={styles.form}>
@@ -229,12 +230,17 @@ export function Workspaces() {
                   await reload();
                 })}>Verify with passkey</button>
               </>}
-            </section>
+            </section>}
+            {stagePilot && summary?.membership.kind === "OWNER" && view.session.assurance !== "ELEVATED" &&
+              <section className={styles.panel} aria-label="Passkey verification"><Link href="/account">Verify with a passkey to change roles</Link></section>}
             <section className={styles.panel} aria-label="Current workspace">
               <h2 tabIndex={-1} ref={heading}>{summary?.tenant.displayName ?? "Current workspace"}</h2>
               {summary ? <p>{summary.tenant.status === "DRAFT" ? "Draft workspace" : "Active workspace"}
                 {" · "}{summary.membership.kind === "OWNER" ? "Owner" : "Member"}</p>
                 : <p>{view.page.activeContext ? "Workspace details are updating." : "Select a workspace from the list."}</p>}
+              {branchSettings && summary && <Link href="/workspaces/branches">Branches and locations</Link>}
+              {roleAdministration && summary && <Link href="/workspaces/roles">Roles and permissions</Link>}
+              {businessProfile && summary && <Link href="/workspaces/profile">Business profile</Link>}
             </section>
           </div>
         </div>

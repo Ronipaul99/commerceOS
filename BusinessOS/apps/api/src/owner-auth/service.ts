@@ -18,6 +18,7 @@ type AuditEvent = "REGISTER" | "LOGIN" | "REFRESH_REUSE" | "LOGOUT" | "LOGOUT_AL
 type PasswordLinkContact = KnownEmail & { address_digest: Buffer; google_subject: string };
 type EntryMethod = "GOOGLE" | "EMAIL_OTP" | "EMAIL_PASSWORD";
 const issuers: Record<EntryMethod, string> = { GOOGLE: "google", EMAIL_OTP: "email", EMAIL_PASSWORD: "email-password" };
+const passkeyHandle = (userId: string) => Buffer.from(userId.replaceAll("-", ""), "hex").toString("base64url");
 
 export function emailAddress(input: string): string {
   const match = /^([A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64})@([A-Za-z0-9.-]{3,253})$/.exec(input.trim());
@@ -58,6 +59,11 @@ export class OwnerIdentity {
   get keys() { return this.options.keys; }
   get stagePasswordEnabled() { return this.stageGoogleOnly && this.options.stagePasswordEnabled === true; }
   get stagePasswordLinkEnabled() { return this.stagePasswordEnabled && this.options.stagePasswordLinkEnabled === true; }
+  get stageRolePilot() { return this.stageGoogleOnly && this.stagePasswordEnabled ? this.options.stageRolePilot : undefined; }
+
+  async stageRoleOwner(userId: string, tx: Sql = this.db) {
+    return (await this.stageRolePilot?.access(tx, userId))?.kind === "OWNER";
+  }
 
   private emailDigest(email: string) { return mac(this.keys.lookup, email); }
   async limit(key: string, limit: number, window: number) {
@@ -120,11 +126,30 @@ export class OwnerIdentity {
       const accepted = await this.consumeGoogleFlow(tx, flow.id);
       if (!accepted || !result || !/^[\x21-\x7e]{1,255}$/.test(result.subject)
           || (this.stageGoogleOnly && !result.authoritativeEmail)) return;
-      if (flow.purpose === "LOGIN") {
+      if (!this.stageGoogleOnly && flow.purpose === "LOGIN") {
         const identity = await this.lookupIdentity(tx, "GOOGLE", result.subject);
         return identity && this.signIn(tx, identity, flow, request);
       }
       const address = emailAddress(result.email);
+      if (this.stageGoogleOnly) {
+        const linked = await this.lookupIdentity(tx, "GOOGLE", result.subject);
+        if (linked) return this.signIn(tx, linked, flow, request);
+        if (flow.purpose === "REGISTER") {
+          const registered = await this.register(tx, "GOOGLE", result.subject, address, request);
+          if (registered) return registered;
+          const concurrentlyLinked = await this.lookupIdentity(tx, "GOOGLE", result.subject);
+          if (concurrentlyLinked) return this.signIn(tx, concurrentlyLinked, flow, request);
+        }
+        const contact = single(await tx.query<KnownEmail>(
+          "SELECT id,user_id FROM user_verified_emails WHERE address_digest=$1", [this.emailDigest(address)],
+        ));
+        if (!contact) return flow.purpose === "LOGIN" ? "SIGN_UP" as const : undefined;
+        if (this.stagePasswordEnabled) {
+          const passwordIdentity = await this.lookupIdentity(tx, "EMAIL_PASSWORD", contact.id);
+          if (passwordIdentity?.user_id === contact.user_id) return { existingEmail: address };
+        }
+        return;
+      }
       if (result.authoritativeEmail) return this.register(tx, "GOOGLE", result.subject, address, request);
       await tx.query("UPDATE identity_flows SET binding_digest=$2,sealed_context=$3 WHERE id=$1",
         [flow.id, digest(continuation), seal(this.keys.sealing, "google-contact", { subject: result.subject, address })]);
@@ -234,6 +259,7 @@ export class OwnerIdentity {
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
     let parent: Flow | undefined;
     if (purpose === "VERIFY_ENROLLMENT_CONTACT" && session) {
+      if (this.stageGoogleOnly && !await this.stageRoleOwner(session.user_id)) throw denied();
       const verified = single(await this.db.query<KnownEmail>("SELECT * FROM user_verified_emails WHERE user_id=$1", [session.user_id]));
       if (!verified) throw denied();
       address = unseal<string>(this.keys.sealing, "verified-email", verified.sealed_address);
@@ -251,7 +277,7 @@ export class OwnerIdentity {
     const key = this.emailDigest(canonical);
     const passwordFlow = purpose === "PASSWORD_REGISTER" || purpose === "PASSWORD_RESET";
     const deliveryAllowed = (!passwordFlow || await this.passwordDeliveryAllowed(purpose, key))
-      && await this.allowEmailSend(key, passwordFlow);
+      && await this.allowEmailSend(key, passwordFlow || this.stageGoogleOnly && purpose === "VERIFY_ENROLLMENT_CONTACT");
     await this.db.transaction(async (tx) => {
       const pending = deliveryAllowed ? "PENDING" : "ABANDONED";
       if (deliveryAllowed) {
@@ -294,6 +320,7 @@ export class OwnerIdentity {
       if (flow.purpose === "VERIFY_ENROLLMENT_CONTACT") {
         const current = session && await this.lockSession(tx, session.id);
         if (!current || current.generation !== session?.generation) return;
+        if (this.stageGoogleOnly && !await this.stageRoleOwner(current.user_id, tx)) return;
       }
       await tx.query("UPDATE identity_flows SET status='COMPLETED',consumed_at=$2,sealed_context=NULL WHERE id=$1", [id, now]);
       if (flow.purpose === "VERIFY_ENROLLMENT_CONTACT") return "CONTACT_VERIFIED" as const;
@@ -330,9 +357,15 @@ export class OwnerIdentity {
 
   private async passwordDeliveryAllowed(purpose: PasswordPurpose, key: Buffer) {
     if (!this.stagePasswordEnabled) return false;
-    const contact = single(await this.db.query<KnownEmail>("SELECT id,user_id FROM user_verified_emails WHERE address_digest=$1", [key]));
-    if (purpose === "PASSWORD_REGISTER") return !contact;
-    return Boolean(contact && await this.lookupIdentity(this.db, "EMAIL_PASSWORD", contact.id));
+    if (purpose === "PASSWORD_REGISTER") {
+      return !single(await this.db.query("SELECT id FROM user_verified_emails WHERE address_digest=$1", [key]));
+    }
+    return Boolean(single(await this.db.query(
+      "SELECT e.id FROM user_verified_emails e JOIN users u ON u.id=e.user_id "
+      + "JOIN user_identities i ON i.user_id=u.id AND i.issuer_key='email-password' AND i.provider_subject=e.id::text "
+      + "JOIN owner_password_credentials c ON c.identity_id=i.id "
+      + "WHERE e.address_digest=$1 AND u.status='ACTIVE' AND u.mfa_enrolled_at IS NULL", [key],
+    )));
   }
 
   async finishPassword(id: string, code: string, binding: string, password: string, request: string) {
@@ -573,6 +606,8 @@ export class OwnerIdentity {
           + "AND binding_digest=$1 AND status='COMPLETED' AND user_id IS NOT NULL AND expires_at>$2 ORDER BY created_at DESC LIMIT 1",
         [digest(binding), now])) : undefined;
       const userId = current?.user_id ?? recovery?.user_id;
+      if (this.stageGoogleOnly && (purpose === "ENROLL_BACKUP" || purpose === "RECOVER_BACKUP" ||
+          !userId || !await this.stageRoleOwner(userId, tx))) throw denied();
       const user = userId ? await this.lockUser(tx, userId) : undefined;
       if (!user || user.status === "SUSPENDED" || (recovery && recovery.security_version !== user.security_version)) throw denied();
       const passkeys = await this.passkeys(tx, user.id);
@@ -598,7 +633,7 @@ export class OwnerIdentity {
       } };
       return { flowId, publicKey: {
         challenge, rp: { id: this.rpId, name: "BusinessOS" },
-        user: { id: Buffer.from(user.id.replaceAll("-", ""), "hex").toString("base64url"), name: user.id, displayName: "BusinessOS owner" },
+        user: { id: passkeyHandle(user.id), name: user.id, displayName: "BusinessOS owner" },
         pubKeyCredParams: [{ type: "public-key" as const, alg: -7 }], timeout: lifetime,
         excludeCredentials: options, authenticatorSelection: { userVerification: "required" as const },
       } };
@@ -622,12 +657,14 @@ export class OwnerIdentity {
       if (!flow?.sealed_context || !flow.user_id || flow.session_id !== (session?.id ?? null)) return;
       const enrollment = flow.purpose === "ENROLL_PRIMARY" || flow.purpose === "ENROLL_BACKUP";
       if (kind === "enrollment" ? !enrollment : flow.purpose !== (kind === "step-up" ? "STEP_UP" : "RECOVER_BACKUP")) return;
+      if (this.stageGoogleOnly && (flow.purpose === "ENROLL_BACKUP" || kind === "recovery" ||
+          !await this.stageRoleOwner(flow.user_id, tx))) return;
       const user = await this.lockUser(tx, flow.user_id);
       const active = session && await this.active(session.id, tx);
       if (!user || user.status === "SUSPENDED" || user.security_version !== flow.security_version
           || (session && (!active || active.generation !== session.generation))) return;
       const challenge = unseal<string>(this.keys.sealing, "webauthn-flow", flow.sealed_context);
-      const context = { challenge, origin: this.options.origin, rpId: this.rpId };
+      const context = { challenge, origin: this.options.origin, rpId: this.rpId, userHandle: passkeyHandle(user.id) };
       await tx.query("UPDATE identity_flows SET status='COMPLETED',consumed_at=$2,sealed_context=NULL WHERE id=$1",
         [id, this.now()]);
       if (enrollment) {

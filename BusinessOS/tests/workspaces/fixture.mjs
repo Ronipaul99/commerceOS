@@ -58,7 +58,7 @@ async function seed(db, identity, key, userId, elevated) {
   };
 }
 
-export async function withWorkspaceFixture({ origin, probes = [], testUpgrade = false }, run) {
+export async function withWorkspaceFixture({ origin, probes = [], testUpgrade = false, branchPolicy, rolePolicy, profilePolicy }, run) {
   const nodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "test";
   try {
@@ -106,7 +106,7 @@ export async function withWorkspaceFixture({ origin, probes = [], testUpgrade = 
             exchange: async () => undefined,
           },
           passkeys: { register: async () => undefined, verify: async () => undefined },
-        }, probes);
+        }, probes, branchPolicy, rolePolicy, profilePolicy);
         app = result.app;
         await app.listen(0, "127.0.0.1");
         await run({
