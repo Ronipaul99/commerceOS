@@ -36,3 +36,27 @@ node --test --test-concurrency=2 tests/workspaces/browser.test.mjs tests/branch-
 ```
 
 Manual screen-reader testing, native device rendering and real staging flows remain open. Expo packaging confirms the native targets build. Device appearance and interaction still need device evidence.
+
+## Account entry refinement
+
+Sign-in, signup, password reset, recovery and the Google account conflict screen use the original compact Amibey card and lavender treatment. Code entry uses the neutral canvas. Signup and reset show the current Email, Code or Password step, with field-specific feedback and guidance drawn from the existing password rule. Account management keeps the neutral workspace styling. The frontend uses the existing authentication endpoints and provider gates.
+
+The Business Web production build, scoped ESLint, typecheck and whitespace check passed. Both scenarios in the Chromium command above passed on the final run, including the connected workspace regression. The run checked the restored backdrop and card width, separate code and password screens, formatted code paste, password confirmation feedback, and reset success at the UI boundary. It also retained the seven-width and 200% zoom checks. An initial run exposed a test helper that assumed every product shell wrapped its main content. The final run corrected that assumption for POS and Platform Admin.
+
+The browser used local response fixtures for stage-only auth flows. Live email and authentication delivery remain pending staging verification. The updated screenshots use `BUSINESSOS_ADS_EVIDENCE_DIR=.turbo/auth-flow-refresh`. [Desktop sign-in](../../.turbo/auth-flow-refresh/sign-in-1440.png) · [Mobile verification](../../.turbo/auth-flow-refresh/register-code-390.png) · [Mobile password setup](../../.turbo/auth-flow-refresh/register-password-390.png)
+
+## Email verification screen
+
+The reference layout applies to email signup, password reset, and the shared email verification and recovery entry flow. It uses a masked address, an action to change the address when the flow permits it, six visual cells backed by one accessible code input, and a resend countdown. Focus starts in the first cell when the screen opens and returns there after resending. The client starts the 60-second resend clock after the challenge response. The existing five-minute challenge lifetime remains separate. The password flow checks the code when the new password is submitted.
+
+The combined ADS suite passed both Chromium scenarios with synthetic auth responses and disposable PostgreSQL for workspace coverage. It checked focus, digit movement, masked email, paste, countdown start after a delayed response, resend gating and restart, code expiry and separate password setup. Responsive checks ran at seven widths and 200% CSS zoom. Live email delivery remains pending staging verification.
+
+The final Business Web build and scoped ESLint passed. The focused rerun `node --test --test-name-pattern='access screens' tests/ui/ads.test.mjs` passed after the mobile resend layout adjustment with `BUSINESSOS_ADS_EVIDENCE_DIR=.turbo/otp-verification`. [Desktop OTP](../../.turbo/otp-verification/register-code-1440.png) · [Mobile OTP](../../.turbo/otp-verification/register-code-390.png)
+
+The signup and forgot-password email forms now omit the step labels. Build, scoped ESLint and the focused Chromium scenario passed. The browser checked both email forms, progression to OTP, and the separate password form. [Signup](../../.turbo/auth-email-entry/register-390.png) · [Forgot password](../../.turbo/auth-email-entry/reset-email-390.png)
+
+## Authentication canvas and branding
+
+The auth screens pair the ADS light-gray canvas (`#F2F4F7`) with shadow-free white cards and 4 px of additional inner padding on each side. Legal text has 6.98:1 contrast on the canvas. The Amibey icon is 10% larger in the compact, verification, and account layouts.
+
+The Business Web production build, scoped ESLint, and `node --test --test-name-pattern='access screens' tests/ui/ads.test.mjs` passed. Chromium checked the card styles and reflow at seven widths from 320 to 1920 px and at 200% CSS zoom. Local preview measurements confirmed the icon height increased from 17.6 to 19.4 px on compact screens, 24 to 26.4 px on account, and 48 to 52.8 px on verification. Auth interactions used local response fixtures. [Desktop sign-in](../../.turbo/auth-soft-gray/sign-in-1440.png) · [Mobile verification](../../.turbo/auth-soft-gray/register-code-390.png)

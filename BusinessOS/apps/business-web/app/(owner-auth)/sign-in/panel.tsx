@@ -6,20 +6,25 @@ import Image from "next/image";
 import businessOsMark from "./businessos-mark.svg";
 import styles from "./sign-in.module.css";
 
-export function OwnerAuthPanel({ title, description, legal = false, verification = false, children }:
-  { title: string; description?: string; legal?: boolean; verification?: boolean; children: ReactNode }) {
+export function OwnerAuthPanel({ title, description, legal = false, verification = false, variant = "entry", children }:
+  { title: string; description?: string; legal?: boolean; verification?: boolean; variant?: "entry" | "account"; children: ReactNode }) {
+  const appearance = variant === "entry" ? styles.entry : undefined;
+  const className = [styles.surface, appearance, verification && styles.verification].filter(Boolean).join(" ");
   return (
-    <main className={verification ? `${styles.surface} ${styles.verification}` : styles.surface}>
+    <main className={className}>
       <div className={styles.layout}>
         <section className={styles.card} aria-labelledby="auth-title">
           <header className={styles.header}>
-            <div className={styles.brand}>
+            {verification ? <div className={styles.verificationBrand}>
+              <Image src={businessOsMark} className={styles.mark} alt="" unoptimized />
+              <div><strong>Amibey</strong><span>BusinessOS</span></div>
+            </div> : <div className={styles.brand}>
               <div className={styles.brandRow}>
                 <Image src={businessOsMark} className={styles.mark} alt="" unoptimized />
                 <strong>Amibey</strong>
               </div>
               <span>BusinessOS</span>
-            </div>
+            </div>}
             <h1 id="auth-title">{title}</h1>
             {description && <p>{description}</p>}
           </header>
@@ -39,14 +44,17 @@ export function OwnerPasswordField({ fresh = false, confirm = false, describedBy
   const [visible, setVisible] = useState(false);
   const fieldId = confirm ? "stage-confirm-password" : "stage-password";
   const label = confirm ? "Confirm password" : fresh ? "New password" : "Password";
+  const minimumLength = fresh ? 15 : undefined;
+  const helpId = minimumLength && !confirm && !invalid ? fieldId + "-help" : undefined;
+  const description = [helpId, describedBy].filter(Boolean).join(" ") || undefined;
   return (
     <div className={styles.field}>
       <label htmlFor={fieldId}>{label}</label>
       <div className={styles.password}>
         <input id={fieldId} name={confirm ? "confirmPassword" : "password"} type={visible ? "text" : "password"} required
-          autoComplete={fresh || confirm ? "new-password" : "current-password"} minLength={fresh ? 15 : undefined} maxLength={128}
+          autoComplete={fresh || confirm ? "new-password" : "current-password"} minLength={minimumLength} maxLength={128}
           placeholder={confirm ? "Re-enter your new password" : fresh ? "Enter your new password" : "Enter your password"}
-          aria-describedby={describedBy} aria-invalid={invalid || undefined} />
+          aria-describedby={description} aria-invalid={invalid || undefined} />
         <button type="button" className={styles.reveal}
           aria-label={`${visible ? "Hide" : "Show"} ${confirm ? "password confirmation" : "password"}`}
           aria-controls={fieldId} onClick={() => setVisible(!visible)}>
@@ -58,6 +66,7 @@ export function OwnerPasswordField({ fresh = false, confirm = false, describedBy
           </svg>
         </button>
       </div>
+      {helpId && <small id={helpId} className={styles.fieldHelp}>Use at least {minimumLength} characters.</small>}
     </div>
   );
 }
