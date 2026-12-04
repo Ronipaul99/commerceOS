@@ -3763,6 +3763,372 @@
           }
         }
       }
+    },
+    "/api/v1/onboarding": {
+      "get": {
+        "operationId": "getOnboarding",
+        "description": "Read progress for the selected entitled Owner.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/steps/{step}": {
+      "patch": {
+        "operationId": "saveOnboardingStep",
+        "description": "Save the selected step draft or skip a permitted optional task. Draft fields and tasks are restricted to the selected step.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,15})\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OnboardingStepKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingStepWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/validate": {
+      "post": {
+        "operationId": "validateOnboarding",
+        "description": "Recheck authoritative readiness and issue a review version when all required checks pass.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,15})\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingValidationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingValidation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/activate": {
+      "post": {
+        "operationId": "activateOnboarding",
+        "description": "Activate the selected draft workspace with fresh Owner elevation and the current evidence version.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,15})\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingActivationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingActivation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6823,6 +7189,680 @@
             ]
           }
         }
+      },
+      "OnboardingStepKey": {
+        "type": "string",
+        "enum": [
+          "OWNER_BUSINESS",
+          "LEGAL_ADDRESS",
+          "BRANCH_LOCATIONS",
+          "CATALOG_POLICIES",
+          "DATA_IMPORT",
+          "PRICE_TAX_INVOICE",
+          "PAYMENT_COLLECTIONS",
+          "FULFILMENT_RETURNS",
+          "TEAM_CHANNELS",
+          "GO_LIVE_CHECK"
+        ]
+      },
+      "OnboardingOptionalTaskKey": {
+        "type": "string",
+        "enum": [
+          "LEGAL_REGISTRATION",
+          "ACCOUNTANT_CONTACT",
+          "ADDITIONAL_BRANCHES",
+          "BUSINESS_HOURS",
+          "MERCHANT_PRESET",
+          "CATALOG_IMPORT",
+          "CUSTOMER_IMPORT",
+          "SUPPLIER_IMPORT",
+          "MEDIA_IMPORT",
+          "EXTERNAL_GATEWAY",
+          "SETTLEMENT_ACCOUNT",
+          "COURIER_ADAPTER",
+          "COURIER_SLA",
+          "STAFF_INVITES",
+          "SOCIAL_CHANNEL",
+          "EXTERNAL_CHANNEL",
+          "PAYMENT_SANDBOX",
+          "NOTIFICATION_TEST"
+        ]
+      },
+      "OnboardingStatus": {
+        "type": "string",
+        "enum": [
+          "NOT_STARTED",
+          "IN_PROGRESS",
+          "READY_FOR_REVIEW",
+          "ACTIVE"
+        ]
+      },
+      "OnboardingDraft": {
+        "type": "object",
+        "properties": {
+          "tradeName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "businessType": {
+            "type": "string",
+            "const": "STOCK_TRACKED_TRADE"
+          },
+          "profileVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "branchReference": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "primaryStockLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fulfilmentOriginId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalogPolicyVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "firstSkuId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "committedImportId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pricingPolicyVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "invoicePolicyVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "collectionPolicyVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "fulfilmentMode": {
+            "type": "string",
+            "enum": [
+              "DELIVERY",
+              "PICKUP"
+            ]
+          },
+          "dispatchLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "returnsPolicyVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "manualSales": {
+            "type": "boolean"
+          },
+          "pos": {
+            "type": "boolean"
+          },
+          "reviewNote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "description": "Only fields belonging to the selected path step are accepted. This schema lists all fields the client can send. Omitted values represent an incomplete draft.",
+        "x-businessos-fields-by-step": {
+          "OWNER_BUSINESS": [
+            "tradeName",
+            "businessType"
+          ],
+          "LEGAL_ADDRESS": [
+            "profileVersion"
+          ],
+          "BRANCH_LOCATIONS": [
+            "branchReference",
+            "primaryStockLocationId",
+            "fulfilmentOriginId"
+          ],
+          "CATALOG_POLICIES": [
+            "catalogPolicyVersion"
+          ],
+          "DATA_IMPORT": [
+            "firstSkuId",
+            "committedImportId"
+          ],
+          "PRICE_TAX_INVOICE": [
+            "pricingPolicyVersion",
+            "profileVersion",
+            "invoicePolicyVersion"
+          ],
+          "PAYMENT_COLLECTIONS": [
+            "collectionPolicyVersion"
+          ],
+          "FULFILMENT_RETURNS": [
+            "fulfilmentMode",
+            "dispatchLocationId",
+            "returnsPolicyVersion"
+          ],
+          "TEAM_CHANNELS": [
+            "manualSales",
+            "pos"
+          ],
+          "GO_LIVE_CHECK": [
+            "reviewNote"
+          ]
+        },
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tradeName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "businessType": {
+                "type": "string",
+                "const": "STOCK_TRACKED_TRADE"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "profileVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "branchReference": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "primaryStockLocationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "fulfilmentOriginId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "catalogPolicyVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "firstSkuId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "committedImportId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "pricingPolicyVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "profileVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "invoicePolicyVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "collectionPolicyVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fulfilmentMode": {
+                "type": "string",
+                "enum": [
+                  "DELIVERY",
+                  "PICKUP"
+                ]
+              },
+              "dispatchLocationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "returnsPolicyVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "manualSales": {
+                "type": "boolean"
+              },
+              "pos": {
+                "type": "boolean"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "reviewNote": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        ],
+        "not": {
+          "required": [
+            "firstSkuId",
+            "committedImportId"
+          ]
+        }
+      },
+      "OnboardingStepWrite": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OnboardingSaveStep"
+          },
+          {
+            "$ref": "#/components/schemas/OnboardingSkipTask"
+          }
+        ]
+      },
+      "OnboardingSaveStep": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "SAVE"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/OnboardingDraft"
+          }
+        },
+        "required": [
+          "action",
+          "draft"
+        ],
+        "additionalProperties": false
+      },
+      "OnboardingSkipTask": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "SKIP_OPTIONAL"
+          },
+          "task": {
+            "$ref": "#/components/schemas/OnboardingOptionalTaskKey"
+          }
+        },
+        "required": [
+          "action",
+          "task"
+        ],
+        "additionalProperties": false
+      },
+      "OnboardingCheck": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/OnboardingStepKey"
+          },
+          "code": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "MISSING",
+              "REJECTED",
+              "UNAVAILABLE",
+              "SKIPPED"
+            ]
+          },
+          "settingsPath": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "step",
+          "code",
+          "required",
+          "state",
+          "settingsPath"
+        ],
+        "additionalProperties": false
+      },
+      "OnboardingStep": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/OnboardingStepKey"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "IN_PROGRESS",
+              "COMPLETE",
+              "BLOCKED"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "draft": {
+            "$ref": "#/components/schemas/OnboardingDraft"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "optionalTasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "$ref": "#/components/schemas/OnboardingOptionalTaskKey"
+                },
+                "skipped": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "key",
+                "skipped"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "key",
+          "status",
+          "revision",
+          "draft",
+          "updatedAt",
+          "updatedBy",
+          "optionalTasks"
+        ],
+        "additionalProperties": false
+      },
+      "OnboardingProgress": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/OnboardingStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingCheck"
+            }
+          },
+          "reviewedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "evidenceVersion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "tenantStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE"
+            ]
+          },
+          "ownerContact": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "activatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingStep"
+            },
+            "minItems": 10,
+            "maxItems": 10
+          }
+        },
+        "required": [
+          "status",
+          "revision",
+          "checks",
+          "reviewedAt",
+          "evidenceVersion",
+          "tenantStatus",
+          "ownerContact",
+          "updatedAt",
+          "updatedBy",
+          "activatedAt",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "OnboardingValidationInput": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "OnboardingValidation": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/OnboardingStatus"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingCheck"
+            }
+          },
+          "reviewedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "evidenceVersion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "status",
+          "revision",
+          "checks",
+          "reviewedAt",
+          "evidenceVersion"
+        ],
+        "additionalProperties": false
+      },
+      "OnboardingActivationInput": {
+        "type": "object",
+        "properties": {
+          "evidenceVersion": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "acknowledgment": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "evidenceVersion",
+          "acknowledgment"
+        ],
+        "additionalProperties": false
+      },
+      "OnboardingActivation": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ACTIVE"
+          },
+          "tenantStatus": {
+            "type": "string",
+            "const": "ACTIVE"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "activatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status",
+          "tenantStatus",
+          "revision",
+          "activatedAt"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {

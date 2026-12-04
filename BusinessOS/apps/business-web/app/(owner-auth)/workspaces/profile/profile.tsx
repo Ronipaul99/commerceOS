@@ -320,13 +320,14 @@ export function BusinessProfile() {
       {preview.taxRegistration.mode !== "KEEP" && <p>Tax registration reference will {preview.taxRegistration.mode === "CLEAR" ? "be cleared" : "be replaced"}.</p>}
       {preview.bankInstructions.mode !== "KEEP" && <p>Bank instructions will {preview.bankInstructions.mode === "CLEAR" ? "be cleared" : "be replaced"}.</p>}
       <div className={local.actions}><button type="button" disabled={busy} onClick={() => previewDialog.current?.close()}>Back to editing</button>
-        <button type="button" disabled={busy} onClick={() => void submit()}>Submit for review</button></div>
+        <button type="button" data-variant="primary" disabled={busy} onClick={() => void submit()}>Submit for review</button></div>
     </dialog>}
     {decision && <dialog ref={dialog} className={local.dialog} aria-labelledby="profile-decision-title" onCancel={event => { if (busy) event.preventDefault(); }} onClose={() => setDecision(undefined)}>
       <h2 id="profile-decision-title">Confirm {decision.input.action === "PUBLISH" ? "approval" : decision.input.action === "REJECT" ? "rejection" : "withdrawal"}</h2>
       <Changes item={decision.proposal} /><div className={local.actions}>
         <button type="button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
-        <button type="button" disabled={busy} onClick={() => void decide()}>Confirm decision</button>
+        <button type="button" data-variant={decision.input.action === "PUBLISH" ? "primary" : "danger"}
+          disabled={busy} onClick={() => void decide()}>Confirm decision</button>
       </div>
     </dialog>}
   </main>;

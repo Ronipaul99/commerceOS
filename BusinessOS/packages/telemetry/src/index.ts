@@ -16,6 +16,7 @@ const operations = [
   "branch-settings.read", "branch-settings.write",
   "permissions.read", "permissions.write",
   "profile.read", "profile.write",
+  "onboarding.read", "onboarding.save", "onboarding.validate", "onboarding.activate",
 ] as const;
 export type Operation = typeof operations[number];
 type Outcome = "ok" | "denied" | "error";

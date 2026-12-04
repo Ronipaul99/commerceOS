@@ -2,7 +2,7 @@ import {
   BadRequestException, ConflictException, ForbiddenException, HttpException, ServiceUnavailableException, UnauthorizedException,
 } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
-import type { Authority, HttpAuthority, Principal } from "@businessos/execution-context";
+import type { Authority, HttpAuthority, Principal, RequestContext } from "@businessos/execution-context";
 import { activeTraceParent } from "@businessos/telemetry";
 import { apiTelemetry } from "../observability.js";
 import { requireCurrentVersion } from "../http/contract.js";
@@ -172,6 +172,31 @@ export class WorkspaceService {
     if (row && available(row)) {
       return this.authority(principal, { ...row, context_version: context.context_version, elevated: session.elevated });
     }
+  }
+
+  async lockOnboarding(tx: Sql, issued: RequestContext["auth"]) {
+    const { principal, tenantId, membershipId } = issued;
+    if (principal.kind !== "human" || !membershipId) throw new ForbiddenException();
+    const authority = await this.lockAuthority(tx, principal);
+    if (!authority || authority.revision !== issued.revision || authority.tenantId !== tenantId
+        || authority.membershipId !== membershipId) throw selectionConflict();
+    const workspace = first(await tx.query<{ status: "DRAFT" | "ACTIVE" }>(
+      "SELECT t.status FROM tenants t JOIN tenant_memberships m ON m.tenant_id=t.id"
+      + " WHERE t.id=$1 AND m.id=$2 AND m.kind='OWNER' AND m.verified_at IS NOT NULL", [tenantId, membershipId]));
+    if (!workspace) throw new ForbiddenException();
+    return {
+      tenantId, membershipId, userId: principal.id, tenantStatus: workspace.status,
+      workspaceRevision: authority.revision.split(".").slice(1).join("."),
+      elevated: authority.grants.some(grant => grant.action === "setup" && grant.resource === "workspace"),
+    };
+  }
+
+  async activateOnboarding(tx: Sql, scope: Awaited<ReturnType<WorkspaceService["lockOnboarding"]>>, at: Date) {
+    if (!scope.elevated || scope.tenantStatus !== "DRAFT") throw new ForbiddenException();
+    const result = await tx.query(
+      "UPDATE tenants SET status='ACTIVE',version=version+1,updated_at=$2 WHERE id=$1 AND status='DRAFT' RETURNING id",
+      [scope.tenantId, at]);
+    if (!result.rows.length) throw selectionConflict();
   }
 
   async activeMemberships(userId: string) {

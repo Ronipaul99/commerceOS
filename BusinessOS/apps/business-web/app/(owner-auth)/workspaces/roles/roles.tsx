@@ -311,7 +311,9 @@ export function RoleAdministration() {
             </select>
           </>}
           {notice && <p role="alert">{notice}</p>}
-          <button type="submit">{confirmation.kind === "grant" ? "Assign role" : "Revoke role"}</button>
+          <button type="submit" data-variant={confirmation.kind === "revoke" ? "danger" : "primary"}>
+            {confirmation.kind === "grant" ? "Assign role" : "Revoke role"}
+          </button>
           <button type="button" onClick={close}>Cancel</button>
         </fieldset>
       </form>

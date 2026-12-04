@@ -66,6 +66,14 @@ export class OwnerIdentity {
   }
 
   private emailDigest(email: string) { return mac(this.keys.lookup, email); }
+  async onboardingContact(tx: Sql, userId: string) {
+    const row = single(await tx.query<Pick<KnownEmail, "id" | "sealed_address">>(
+      "SELECT id,sealed_address FROM user_verified_emails WHERE user_id=$1 FOR SHARE", [userId]));
+    if (!row) return null;
+    const address = unseal<string>(this.keys.sealing, "verified-email", row.sealed_address);
+    const [local, domain] = address.split("@");
+    return { version: row.id, masked: local![0] + "***@" + domain };
+  }
   async limit(key: string, limit: number, window: number) {
     return this.options.throttle(mac(this.keys.lookup, "limit", key).toString("hex"), limit, window);
   }

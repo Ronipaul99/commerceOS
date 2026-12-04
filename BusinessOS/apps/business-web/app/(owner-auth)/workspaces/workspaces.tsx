@@ -13,8 +13,8 @@ type View = { session: ActiveSession; page: WorkspacePage };
 const client = () => new BusinessOSApiClient(window.location.origin, () => "");
 const channelName = "businessos-workspace-context";
 
-export function Workspaces({ branchSettings = false, roleAdministration = false, businessProfile = false, stagePilot = false }:
-  { branchSettings?: boolean; roleAdministration?: boolean; businessProfile?: boolean; stagePilot?: boolean }) {
+export function Workspaces({ branchSettings = false, roleAdministration = false, businessProfile = false, onboarding = false, stagePilot = false }:
+  { branchSettings?: boolean; roleAdministration?: boolean; businessProfile?: boolean; onboarding?: boolean; stagePilot?: boolean }) {
   const [view, setView] = useState<View>();
   const [summary, setSummary] = useState<WorkspaceSummary>();
   const [loading, setLoading] = useState(true);
@@ -196,7 +196,7 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
             {view.page.items.length ? <ul className={styles.list}>
               {view.page.items.map(item => {
                 const selected = view.page.activeContext?.membershipId === item.membershipId;
-                return <li key={item.membershipId}>
+                return <li key={item.membershipId} aria-current={selected ? "true" : undefined}>
                   <div>
                     <strong>{item.displayName}</strong>
                     <p>{item.tenantStatus === "DRAFT" ? "Draft" : item.tenantStatus === "ACTIVE" ? "Active" : "Suspended"}
@@ -225,7 +225,7 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
                 </form>
               ) : <>
                 <p>Verify with your passkey to create a workspace.</p>
-                <button type="button" disabled={busy || loading} onClick={() => void run(async ({ session }) => {
+                <button type="button" data-variant="primary" disabled={busy || loading} onClick={() => void run(async ({ session }) => {
                   await prove(client(), session.csrfToken);
                   await reload();
                 })}>Verify with passkey</button>
@@ -241,6 +241,7 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
               {branchSettings && summary && <Link href="/workspaces/branches">Branches and locations</Link>}
               {roleAdministration && summary && <Link href="/workspaces/roles">Roles and permissions</Link>}
               {businessProfile && summary && <Link href="/workspaces/profile">Business profile</Link>}
+              {onboarding && summary?.membership.kind === "OWNER" && <Link href="/workspaces/onboarding">Workspace onboarding</Link>}
             </section>
           </div>
         </div>

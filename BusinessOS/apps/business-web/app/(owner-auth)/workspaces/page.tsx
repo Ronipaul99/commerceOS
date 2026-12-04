@@ -6,5 +6,6 @@ export default function WorkspacesPage() {
   if (!stagePilot && process.env.BUSINESSOS_WORKSPACES_FIXTURE_UI !== "1") notFound();
   return <Workspaces stagePilot={stagePilot} branchSettings={!stagePilot && process.env.BUSINESSOS_BRANCH_SETTINGS_FIXTURE_UI === "1"}
     roleAdministration={stagePilot || process.env.BUSINESSOS_ROLE_ADMIN_FIXTURE_UI === "1"}
+    onboarding={!stagePilot && process.env.BUSINESSOS_ONBOARDING_FIXTURE_UI === "1"}
     businessProfile={!stagePilot && process.env.BUSINESSOS_PROFILE_FIXTURE_UI === "1"} />;
 }

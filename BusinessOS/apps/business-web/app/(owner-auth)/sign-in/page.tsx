@@ -23,8 +23,8 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
           <p><strong>Already have an account?</strong> Sign in using the method you used to create it.</p>
           <p>If you signed up with email and password, use those details on the sign-in page.</p>
         </div>}
-        <Link className={styles.submit} href="/sign-in">Back to sign-in</Link>
-        <Link className={styles.secondary} href="/register">Go to signup</Link>
+        <Link className={styles.submit} data-ads-button="" data-variant="primary" href="/sign-in">Back to sign-in</Link>
+        <Link className={styles.secondary} data-ads-button="" href="/register">Go to signup</Link>
       </div>
     </OwnerAuthPanel>
   );

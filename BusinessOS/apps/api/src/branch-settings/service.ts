@@ -77,6 +77,18 @@ export class BranchSettingsService {
     return this.withAuthority(scope, false, context => this.branch(context, branchId));
   }
 
+  async onboardingReferences(tx: Sql, tenantId: string, branchId?: string, locationIds: string[] = []) {
+    const branch = branchId ? (await tx.query<{
+      id: string; status: string; version: number; primary_location_id: string; fulfillment_origin_id: string;
+    }>("SELECT id,status,version,primary_location_id,fulfillment_origin_id FROM branches WHERE tenant_id=$1 AND id=$2 FOR SHARE",
+      [tenantId, branchId])).rows[0] : undefined;
+    const { rows: locations } = await tx.query<{ id: string; branch_id: string; version: number; active: boolean }>(
+      "SELECT l.id,l.branch_id,l.version,b.status='ACTIVE' AS active FROM stock_locations l JOIN branches b"
+      + " ON b.tenant_id=l.tenant_id AND b.id=l.branch_id WHERE l.tenant_id=$1 AND l.id=ANY($2::uuid[])"
+      + " ORDER BY l.id FOR SHARE OF l,b", [tenantId, locationIds]);
+    return { branch, locations };
+  }
+
   createBranch(scope: Scope, key: string, input: BranchCreate, requestId: string) {
     return this.change(scope, key, ["create-branch", input], requestId, async context => {
       const { tx, tenantId } = context;

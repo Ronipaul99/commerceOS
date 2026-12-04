@@ -605,3 +605,99 @@ export type BusinessProfileDecisionResult = {
   "proposal": BusinessProfileProposalView;
   "published": BusinessProfileVersionView | null;
 };
+
+export type OnboardingStepKey = "OWNER_BUSINESS" | "LEGAL_ADDRESS" | "BRANCH_LOCATIONS" | "CATALOG_POLICIES" | "DATA_IMPORT" | "PRICE_TAX_INVOICE" | "PAYMENT_COLLECTIONS" | "FULFILMENT_RETURNS" | "TEAM_CHANNELS" | "GO_LIVE_CHECK";
+
+export type OnboardingOptionalTaskKey = "LEGAL_REGISTRATION" | "ACCOUNTANT_CONTACT" | "ADDITIONAL_BRANCHES" | "BUSINESS_HOURS" | "MERCHANT_PRESET" | "CATALOG_IMPORT" | "CUSTOMER_IMPORT" | "SUPPLIER_IMPORT" | "MEDIA_IMPORT" | "EXTERNAL_GATEWAY" | "SETTLEMENT_ACCOUNT" | "COURIER_ADAPTER" | "COURIER_SLA" | "STAFF_INVITES" | "SOCIAL_CHANNEL" | "EXTERNAL_CHANNEL" | "PAYMENT_SANDBOX" | "NOTIFICATION_TEST";
+
+export type OnboardingStatus = "NOT_STARTED" | "IN_PROGRESS" | "READY_FOR_REVIEW" | "ACTIVE";
+
+export type OnboardingDraft = {
+  "tradeName"?: string;
+  "businessType"?: "STOCK_TRACKED_TRADE";
+  "profileVersion"?: number;
+  "branchReference"?: string;
+  "primaryStockLocationId"?: string;
+  "fulfilmentOriginId"?: string;
+  "catalogPolicyVersion"?: number;
+  "firstSkuId"?: string;
+  "committedImportId"?: string;
+  "pricingPolicyVersion"?: number;
+  "invoicePolicyVersion"?: number;
+  "collectionPolicyVersion"?: number;
+  "fulfilmentMode"?: "DELIVERY" | "PICKUP";
+  "dispatchLocationId"?: string;
+  "returnsPolicyVersion"?: number;
+  "manualSales"?: boolean;
+  "pos"?: boolean;
+  "reviewNote"?: string;
+};
+
+export type OnboardingStepWrite = OnboardingSaveStep | OnboardingSkipTask;
+
+export type OnboardingSaveStep = {
+  "action": "SAVE";
+  "draft": OnboardingDraft;
+};
+
+export type OnboardingSkipTask = {
+  "action": "SKIP_OPTIONAL";
+  "task": OnboardingOptionalTaskKey;
+};
+
+export type OnboardingCheck = {
+  "step": OnboardingStepKey;
+  "code": string;
+  "required": boolean;
+  "state": "PASS" | "MISSING" | "REJECTED" | "UNAVAILABLE" | "SKIPPED";
+  "settingsPath": string | null;
+};
+
+export type OnboardingStep = {
+  "key": OnboardingStepKey;
+  "status": "NOT_STARTED" | "IN_PROGRESS" | "COMPLETE" | "BLOCKED";
+  "revision": number;
+  "draft": OnboardingDraft;
+  "updatedAt": string | null;
+  "updatedBy": string | null;
+  "optionalTasks": Array<{
+  "key": OnboardingOptionalTaskKey;
+  "skipped": boolean;
+}>;
+};
+
+export type OnboardingProgress = {
+  "status": OnboardingStatus;
+  "revision": number;
+  "checks": Array<OnboardingCheck>;
+  "reviewedAt": string | null;
+  "evidenceVersion": string | null;
+  "tenantStatus": "DRAFT" | "ACTIVE";
+  "ownerContact": string | null;
+  "updatedAt": string | null;
+  "updatedBy": string | null;
+  "activatedAt": string | null;
+  "steps": Array<OnboardingStep>;
+};
+
+export type OnboardingValidationInput = Record<string, never>;
+
+export type OnboardingValidation = {
+  "status": OnboardingStatus;
+  "revision": number;
+  "checks": Array<OnboardingCheck>;
+  "reviewedAt": string | null;
+  "evidenceVersion": string | null;
+};
+
+export type OnboardingActivationInput = {
+  "evidenceVersion": string;
+  "acknowledgment": true;
+};
+
+export type OnboardingActivation = {
+  "status": "ACTIVE";
+  "tenantStatus": "ACTIVE";
+  "revision": number;
+  "activatedAt": string;
+};

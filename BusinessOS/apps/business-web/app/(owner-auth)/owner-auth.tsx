@@ -150,7 +150,7 @@ export function OwnerGoogleConflict() {
         </button>
       </div>}
       {outcome === null && <p className={cardStyles.stepText}>This sign-in screen expired. Use your usual sign-in method.</p>}
-      <Link className={cardStyles.secondary} href="/sign-in">Back to sign-in</Link>
+      <Link className={cardStyles.secondary} data-ads-button="" href="/sign-in">Back to sign-in</Link>
     </div>
   </OwnerAuthPanel>;
 }
@@ -430,7 +430,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
   return (
     <OwnerAuthPanel title={title} description={description}>
       {recovery ? <div className={cardStyles.form}>
-        <button id="backup-passkey" className={cardStyles.submit} type="button" disabled={pending} onClick={() => void run(backup)}>
+        <button id="backup-passkey" className={cardStyles.submit} data-variant="primary" type="button" disabled={pending} onClick={() => void run(backup)}>
           Use backup passkey
         </button>
       </div> : <form className={cardStyles.form} onChange={onFieldChange} onSubmit={submit} noValidate>
@@ -528,7 +528,7 @@ function OwnerPasswordLink({ csrfToken, returning }: { csrfToken: string; return
   if (state === "UNAVAILABLE" && !statusError) return null;
   if (state !== "VERIFY_EMAIL") {
     return <>
-      {state === "AVAILABLE" && <button className={cardStyles.submit} type="button" disabled={pending} onClick={startLink}>
+      {state === "AVAILABLE" && <button className={cardStyles.submit} data-variant="primary" type="button" disabled={pending} onClick={startLink}>
         {pending ? "Connecting to Google…" : "Add password"}
       </button>}
       <AuthFeedback text={message || statusError || (showReturnNotice && state === "AVAILABLE" ? "Verification could not be completed. Start again." : "")}
@@ -658,9 +658,9 @@ export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = fals
     <OwnerAuthPanel title="Your account" description={description} legal={stageGoogleOnly}>
       <div className={cardStyles.form}>
         {loading ? <p className={cardStyles.stepText} role="status">Checking your session…</p>
-          : !active ? <Link id="account-sign-in" className={cardStyles.submit} href="/sign-in">Sign in</Link> : <>
+          : !active ? <Link id="account-sign-in" className={cardStyles.submit} data-ads-button="" data-variant="primary" href="/sign-in">Sign in</Link> : <>
             {stageGoogleOnly && passwordLinkEnabled && csrfToken && <OwnerPasswordLink csrfToken={csrfToken} returning={passwordLinkReturn} />}
-            {(!stageGoogleOnly && workspacesEnabled || stageAccess) && <Link className={cardStyles.secondary} href="/workspaces">Your workspaces</Link>}
+            {(!stageGoogleOnly && workspacesEnabled || stageAccess) && <Link className={cardStyles.secondary} data-ads-button="" href="/workspaces">Your workspaces</Link>}
             {(!stageGoogleOnly || stageAccess === "OWNER") && <>
               {!challengeId ? <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void contact()}>
                 Set up a passkey
@@ -674,12 +674,12 @@ export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = fals
                 </div>
                 <button className={cardStyles.submit} type="submit" disabled={pending}>Verify code and add passkey</button>
               </form>}
-              <button className={cardStyles.submit} type="button" disabled={pending} onClick={() => void verify(false)}>Verify with passkey</button>
+              <button className={cardStyles.submit} data-variant="primary" type="button" disabled={pending} onClick={() => void verify(false)}>Verify with passkey</button>
               {elevated && !stageGoogleOnly && <>
                 <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void verify(true)}>Add a backup passkey</button>
                 {confirm ? <div className={cardStyles.form} role="group" aria-label="Confirm sign out everywhere">
                   <p className={cardStyles.stepText}>All devices will need to sign in again.</p>
-                  <button className={cardStyles.submit} type="button" disabled={pending} onClick={() => void logout(true)}>Confirm sign out everywhere</button>
+                  <button className={cardStyles.submit} data-variant="danger" type="button" disabled={pending} onClick={() => void logout(true)}>Confirm sign out everywhere</button>
                   <button className={cardStyles.secondary} type="button" onClick={() => setConfirm(false)}>Cancel</button>
                 </div> : <button className={cardStyles.secondary} type="button" onClick={() => setConfirm(true)}>Sign out everywhere</button>}
               </>}

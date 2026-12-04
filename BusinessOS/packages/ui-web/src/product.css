@@ -1,0 +1,189 @@
+@font-face {
+  font-family: "Inter";
+  src: url("./fonts/inter-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Sans Bengali";
+  src: url("./fonts/noto-sans-bengali.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA,
+    U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1, U+11DF0-11DF1;
+}
+
+@layer components {
+  .ads-product {
+    --ads-content-width: 75rem;
+    --ads-page-inset: var(--ads-space-4);
+    --ads-control-target: var(--ads-control);
+    color-scheme: light;
+    background-color: var(--ads-canvas);
+    color: var(--ads-text);
+    font-family: var(--ads-font);
+    font-size: var(--ads-type-body);
+    line-height: var(--ads-line-body);
+  }
+
+  .ads-product :where(:focus-visible) {
+    outline: 2px solid var(--ads-focus);
+    outline-offset: 2px;
+  }
+
+  .ads-product :where(a) {
+    color: var(--ads-primary);
+    text-decoration: underline;
+    text-underline-offset: .18em;
+  }
+
+  .ads-product :where(a:hover) { color: var(--ads-primary-hover); }
+
+  .ads-product :where(button, [data-ads-button]) {
+    --ads-button-fill: var(--ads-surface);
+    --ads-button-ink: var(--ads-text);
+    --ads-button-border: var(--ads-control-border);
+    --ads-button-hover: var(--ads-surface-subtle);
+    --ads-button-active: var(--ads-primary-soft);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ads-space-2);
+    min-block-size: var(--ads-control-target);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: var(--ads-space-2) var(--ads-space-3);
+    border: 1px solid var(--ads-button-border);
+    border-radius: var(--ads-radius-control);
+    background-color: var(--ads-button-fill);
+    color: var(--ads-button-ink);
+    font: inherit;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    transition: background-color var(--ads-duration-fast) var(--ads-ease),
+      color var(--ads-duration-fast) var(--ads-ease), border-color var(--ads-duration-fast) var(--ads-ease);
+  }
+
+  .ads-product :where(button[type="submit"], [data-variant="primary"]) {
+    --ads-button-border: transparent;
+    --ads-button-fill: var(--ads-primary);
+    --ads-button-ink: var(--ads-on-primary);
+    --ads-button-hover: var(--ads-primary-hover);
+    --ads-button-active: var(--ads-primary-pressed);
+  }
+
+  .ads-product :where([data-variant="ghost"], [data-variant="icon"]) {
+    --ads-button-border: transparent;
+    --ads-button-fill: transparent;
+    --ads-button-ink: var(--ads-primary);
+    --ads-button-hover: var(--ads-primary-soft);
+  }
+
+  .ads-product :where([data-variant="danger"]) {
+    --ads-button-border: transparent;
+    --ads-button-fill: var(--ads-error);
+    --ads-button-ink: var(--ads-on-primary);
+    --ads-button-hover: color-mix(in srgb, var(--ads-error) 85%, var(--ads-text));
+    --ads-button-active: color-mix(in srgb, var(--ads-error) 70%, var(--ads-text));
+  }
+
+  .ads-product :where(button, [data-ads-button]):where(:hover:not(:disabled)) {
+    background-color: var(--ads-button-hover);
+    color: var(--ads-button-ink);
+  }
+
+  .ads-product :where(button, [data-ads-button]):where(:active:not(:disabled)) {
+    background-color: var(--ads-button-active);
+  }
+
+  .ads-product :where(button[aria-current="step"], button[aria-pressed="true"]):where(:not(:disabled)) {
+    border-color: var(--ads-primary);
+    background-color: var(--ads-primary-soft);
+    color: var(--ads-primary-pressed);
+  }
+
+  .ads-product :where(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--ads-control-target);
+    padding: var(--ads-space-2) var(--ads-space-3);
+    border: 1px solid var(--ads-control-border);
+    border-radius: var(--ads-radius-control);
+    background-color: var(--ads-surface);
+    color: var(--ads-text);
+    font: inherit;
+  }
+
+  .ads-product :where(input, textarea)::placeholder { color: var(--ads-text-muted); opacity: 1; }
+  .ads-product :where(input, select, textarea)[aria-invalid="true"] { border-color: var(--ads-error); }
+  .ads-product :where(input[type="checkbox"], input[type="radio"]) { accent-color: var(--ads-primary); }
+  .ads-product :where(button, input, select, textarea):disabled {
+    background-color: var(--ads-surface-subtle);
+    border-color: var(--ads-border);
+    color: var(--ads-text-secondary);
+    cursor: not-allowed;
+  }
+
+  .ads-product :where(label, legend) { font-size: var(--ads-type-label); font-weight: 500; }
+  .ads-product :where(small) { font-size: var(--ads-type-caption); line-height: var(--ads-line-caption); }
+
+  .ads-product :where(dialog) {
+    max-block-size: calc(100dvh - var(--ads-space-8));
+    padding: var(--ads-space-6);
+    border: 1px solid var(--ads-border);
+    border-radius: var(--ads-radius-panel);
+    background-color: var(--ads-surface);
+    color: var(--ads-text);
+    box-shadow: var(--ads-shadow-overlay);
+    overflow: auto;
+  }
+
+  .ads-product :where(dialog)::backdrop { background-color: color-mix(in srgb, var(--ads-text) 42%, transparent); }
+
+  .ads-shell {
+    display: grid;
+    min-block-size: 100svh;
+    align-content: center;
+    justify-items: center;
+    padding: var(--ads-page-inset);
+  }
+
+  .ads-shell-panel {
+    display: grid;
+    gap: var(--ads-space-3);
+    inline-size: min(100%, 27.5rem);
+    padding: var(--ads-space-6);
+    border: 1px solid var(--ads-border);
+    border-radius: var(--ads-radius-panel);
+    background-color: var(--ads-surface);
+    box-shadow: var(--ads-shadow-card);
+    overflow-wrap: anywhere;
+  }
+
+  .ads-shell-panel h1 {
+    font-size: var(--ads-type-page);
+    line-height: var(--ads-line-page);
+    font-weight: 600;
+  }
+
+  .ads-shell-panel p { color: var(--ads-text-secondary); }
+
+  @media (max-width: 47.99rem), (pointer: coarse) {
+    .ads-product { --ads-control-target: var(--ads-touch); }
+    .ads-product :where(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: var(--ads-type-panel); }
+  }
+
+  @media (min-width: 48rem) {
+    .ads-product { --ads-page-inset: var(--ads-space-5); }
+  }
+
+  @media (min-width: 64rem) {
+    .ads-product { --ads-page-inset: var(--ads-space-8); }
+  }
+}

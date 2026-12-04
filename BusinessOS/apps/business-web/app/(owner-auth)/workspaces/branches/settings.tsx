@@ -284,7 +284,7 @@ export function BranchSettings() {
                 void save(["default", branch.id, branch.version], (service, options) =>
                   service.applyBranchAction(branch.id, "set-default", {}, { ...options, ifMatch: match(branch.version) }))}>Make default</button>}
               {!branch.isDefault && (confirm === branch.id ? <>
-                <button type="button" onClick={() => void save(["remove", branch.id, branch.version], (service, options) =>
+                <button type="button" data-variant="danger" onClick={() => void save(["remove", branch.id, branch.version], (service, options) =>
                   service.applyBranchAction(branch.id, "remove", {}, { ...options, ifMatch: match(branch.version) }), "")}>Confirm remove branch</button>
                 <button type="button" onClick={() => setConfirm("")}>Cancel removal</button>
               </> : <button type="button" onClick={() => setConfirm(branch.id)}>Remove branch</button>)}
@@ -298,7 +298,7 @@ export function BranchSettings() {
             {canManage && <div className={local.actions}>
               {branch.status === "ACTIVE" && <button type="button" disabled={waiting} onClick={() => setEditChild({ resource, id: row.id })}>Edit {row.name}</button>}
               {confirm === row.id ? <>
-                <button type="button" disabled={waiting} onClick={() => void save(["remove", resource, branch.id, row.id, row.version], (service, options) =>
+                <button type="button" data-variant="danger" disabled={waiting} onClick={() => void save(["remove", resource, branch.id, row.id, row.version], (service, options) =>
                   service.removeBranchChild(branch.id, resource, row.id, {}, { ...options, ifMatch: match(row.version) }))}>Confirm removal</button>
                 <button type="button" disabled={waiting} onClick={() => setConfirm("")}>Cancel</button>
               </> : <button type="button" disabled={waiting} onClick={() => setConfirm(row.id)}>Remove {row.name}</button>}

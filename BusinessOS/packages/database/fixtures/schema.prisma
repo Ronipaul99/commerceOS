@@ -365,6 +365,7 @@ model WorkspaceTenant {
   memberships WorkspaceMembership[]
   branches ConfiguredBranch[]
   profileProposals BusinessProfileProposal[]
+  onboarding OnboardingFlow?
 
   @@map("tenants")
 }
@@ -395,6 +396,10 @@ model WorkspaceMembership {
   profilePublished BusinessProfileVersion[] @relation("profileVersionReviewer")
   profileAudit BusinessProfileAudit[]
   profileCommands BusinessProfileCommand[]
+  onboardingFlows OnboardingFlow[]
+  onboardingSteps OnboardingStep[]
+  onboardingCommands OnboardingCommand[]
+  onboardingActivations OnboardingActivationAudit[]
 
   @@unique([tenantId, userId])
   @@unique([tenantId, id, userId])
@@ -731,4 +736,69 @@ model BusinessProfileCommand {
 
   @@id([tenantId, actorMembershipId, idempotencyKey])
   @@map("business_profile_commands")
+}
+
+model OnboardingFlow {
+  tenantId String @id @map("tenant_id") @db.Uuid
+  tenant WorkspaceTenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  status String @db.VarChar(16)
+  revision BigInt @default(1)
+  policyRevision String @map("policy_revision") @db.VarChar(32)
+  evidenceVersion String? @map("evidence_version") @db.Char(64)
+  actorMembershipId String @map("actor_membership_id") @db.Uuid
+  actorUserId String @map("actor_user_id") @db.Uuid
+  actor WorkspaceMembership @relation(fields: [tenantId, actorMembershipId, actorUserId], references: [tenantId, id, userId], onDelete: Restrict, onUpdate: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  activatedAt DateTime? @map("activated_at") @db.Timestamptz(6)
+  steps OnboardingStep[]
+  commands OnboardingCommand[]
+  audit OnboardingActivationAudit?
+
+  @@map("onboarding_flows")
+}
+
+model OnboardingStep {
+  tenantId String @map("tenant_id") @db.Uuid
+  flow OnboardingFlow @relation(fields: [tenantId], references: [tenantId], onDelete: Restrict, onUpdate: Restrict)
+  stepKey String @map("step_key") @db.VarChar(24)
+  revision BigInt @default(1)
+  draft Json
+  skipped String[] @default([])
+  actorMembershipId String @map("actor_membership_id") @db.Uuid
+  actorUserId String @map("actor_user_id") @db.Uuid
+  actor WorkspaceMembership @relation(fields: [tenantId, actorMembershipId, actorUserId], references: [tenantId, id, userId], onDelete: Restrict, onUpdate: Restrict)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([tenantId, stepKey])
+  @@map("onboarding_steps")
+}
+
+model OnboardingCommand {
+  tenantId String @map("tenant_id") @db.Uuid
+  flow OnboardingFlow @relation(fields: [tenantId], references: [tenantId], onDelete: Restrict, onUpdate: Restrict)
+  actorMembershipId String @map("actor_membership_id") @db.Uuid
+  actorUserId String @map("actor_user_id") @db.Uuid
+  actor WorkspaceMembership @relation(fields: [tenantId, actorMembershipId, actorUserId], references: [tenantId, id, userId], onDelete: Restrict, onUpdate: Restrict)
+  idempotencyKey String @map("idempotency_key") @db.VarChar(128)
+  fingerprint String @db.Char(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([tenantId, actorMembershipId, idempotencyKey])
+  @@map("onboarding_commands")
+}
+
+model OnboardingActivationAudit {
+  tenantId String @id @map("tenant_id") @db.Uuid
+  flow OnboardingFlow @relation(fields: [tenantId], references: [tenantId], onDelete: Restrict, onUpdate: Restrict)
+  actorMembershipId String @map("actor_membership_id") @db.Uuid
+  actorUserId String @map("actor_user_id") @db.Uuid
+  actor WorkspaceMembership @relation(fields: [tenantId, actorMembershipId, actorUserId], references: [tenantId, id, userId], onDelete: Restrict, onUpdate: Restrict)
+  flowRevision BigInt @map("flow_revision")
+  evidenceVersion String @map("evidence_version") @db.Char(64)
+  requestId String @map("request_id") @db.VarChar(64)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(6)
+
+  @@map("onboarding_activation_audit")
 }
