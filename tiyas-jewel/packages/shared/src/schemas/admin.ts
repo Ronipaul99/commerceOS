@@ -201,6 +201,7 @@ export const adminProductsResponseSchema = z.object({
 });
 export const adminOptionsSchema = z.object({
   data: z.object({
+    billingConfigured: z.boolean().optional(),
     categories: z.array(categorySchema.extend({ active: z.boolean() })),
     collections: z.array(categorySchema.extend({ active: z.boolean() })),
   }),

@@ -1,55 +1,82 @@
-import Link from "next/link";
-import { reviewListSchema, experienceSettingsSchema } from "@tiyas/shared";
+import Image from "next/image";
+import { Star } from "lucide-react";
+import { googleReviewsResponseSchema, type GoogleReview } from "@tiyas/shared";
 import { apiOrigin } from "@/lib/api-server";
-import { ReviewCard } from "./reviews";
 import { ProductRail } from "@/features/home/product-rail";
 export async function HomeReviews({
-  title = "Our Customers Love Us",
-  ids = [],
+  title,
+  sectionId,
+  previewItems,
 }: {
-  title?: string;
-  ids?: string[];
+  title: string;
+  sectionId: string;
+  previewItems?: GoogleReview[];
 }) {
-  const items = await Promise.all([
-    fetch(`${apiOrigin()}/api/v1/experience/settings`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    }),
-    fetch(
-      `${apiOrigin()}/api/v1/store-reviews?limit=24${ids.length ? `&ids=${encodeURIComponent(ids.join(","))}` : ""}`,
-      { cache: "no-store", signal: AbortSignal.timeout(5000) },
-    ),
-  ])
-    .then(async ([settings, response]) => {
-      if (
-        !settings.ok ||
-        !response.ok ||
-        !experienceSettingsSchema.parse(await settings.json()).data
-          .homepageReviews
-      )
-        return [];
-      const all = reviewListSchema.parse(await response.json()).data.items;
-      return ids.length
-        ? ids.flatMap((id) => all.filter((r) => r.id === id))
-        : all.slice(0, 6);
-    })
+  const items = previewItems ?? await fetch(
+    `${apiOrigin()}/api/v1/homepage/google-reviews/${encodeURIComponent(sectionId)}`,
+    { cache: "no-store", signal: AbortSignal.timeout(5000) },
+  )
+    .then(async (response) =>
+      response.ok
+        ? googleReviewsResponseSchema.parse(await response.json()).data
+        : [],
+    )
     .catch(() => []);
+  if (!items.length) return null;
+
   return (
     <section className="tj-shell tj-home-section experience-home-reviews">
       <div className="experience-section-heading">
-        <h2>{items.length ? title : "Share your Tiyas experience"}</h2>
-        <div className="experience-home-links">
-          {items.length > 0 && <Link href="/happy-customers">Meet our happy customers &rarr;</Link>}
-          <Link className="tj-button tj-button-burgundy" href="/happy-customers#write-store-review">Write a store review</Link>
+        <div>
+          <h2>{title || "Customer Reviews"}</h2>
+          <p className="google-review-selection">
+            Selected by Tiyas Jewel. Ordered by Google Maps relevance.
+          </p>
         </div>
+        <span className="google-maps-attribution" translate="no">
+          Google Maps
+        </span>
       </div>
-      {items.length > 0 && (
-        <ProductRail label="Customer experiences">
-          {items.map((r) => (
-            <ReviewCard key={r.id} review={r} />
-          ))}
-        </ProductRail>
-      )}
+      <ProductRail label="Selected Google Maps reviews">
+        {items.map((review) => (
+          <article className="experience-review" key={review.approval}>
+            <div>
+              <span
+                className="experience-rating"
+                aria-label={`${review.rating} out of 5`}
+              >
+                <Star size={16} fill="currentColor" aria-hidden="true" />
+                {review.rating.toFixed(1)}
+              </span>
+              {review.published && <small>{review.published}</small>}
+            </div>
+            {review.text && <p>{review.text}</p>}
+            <footer>
+              <span className="google-review-author">
+                {review.author.photo && (
+                  <Image
+                    src={review.author.photo}
+                    width={30}
+                    height={30}
+                    alt=""
+                    unoptimized
+                  />
+                )}
+                {review.author.url ? (
+                  <a href={review.author.url} target="_blank" rel="noreferrer">
+                    {review.author.name}
+                  </a>
+                ) : (
+                  <strong>{review.author.name}</strong>
+                )}
+              </span>
+              <a href={review.url} target="_blank" rel="noreferrer">
+                View on Google Maps
+              </a>
+            </footer>
+          </article>
+        ))}
+      </ProductRail>
     </section>
   );
 }

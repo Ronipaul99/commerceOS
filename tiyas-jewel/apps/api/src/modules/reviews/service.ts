@@ -1,12 +1,12 @@
 import {
   createHmac,
-  createHash,
   randomBytes,
   randomInt,
   timingSafeEqual,
 } from "node:crypto";
 import type { z } from "zod";
 import type {
+  orderReviewSubmitSchema,
   reviewContextSchema,
   reviewSubmitSchema,
   reviewQuerySchema,
@@ -20,7 +20,45 @@ import {
 import type { ApiConfig } from "../../config/env.js";
 import type { ReviewEmail } from "../../integrations/review-email.js";
 import { AdminError } from "../admin/errors.js";
+import { hash } from "../checkout/pricing.js";
 const include = { product: { select: { slug: true, name: true } } };
+const reviewEmailKey = (email: string) => hash(`review-email:${email}`);
+function pendingReview(
+  input: Pick<
+    z.infer<typeof reviewSubmitSchema>,
+    "displayName" | "title" | "text" | "rating"
+  >,
+  productId: string | null,
+  email: string,
+  orderItemId: string | null,
+) {
+  return {
+    kind: productId ? "PRODUCT" : "STORE",
+    subjectKey: productId ? `PRODUCT:${productId}` : "STORE",
+    productId,
+    emailKey: reviewEmailKey(email),
+    email,
+    displayName: input.displayName,
+    title: input.title,
+    text: input.text,
+    rating: input.rating,
+    status: "PENDING",
+    orderItemId,
+    verifiedPurchase: orderItemId !== null,
+    consentAt: new Date(),
+    consentVersion: "2026-11-22",
+    publishedAt: null,
+    moderatedBy: null,
+    moderationReason: "",
+  } satisfies Prisma.CustomerReviewUncheckedCreateInput;
+}
+const submitted = (id: string) => ({
+  data: {
+    id,
+    status: "PENDING",
+    message: "Submitted for review. Your feedback will appear after moderation.",
+  },
+});
 export function publicReview(
   r: CustomerReview & { product?: { slug: string; name: string } | null },
 ) {
@@ -50,13 +88,16 @@ export function reviewService(
     );
   const digest = (v: string) =>
     createHmac("sha256", config.REVIEW_OTP_SECRET!).update(v).digest("hex");
-  function available() {
+  function requireReviewsEnabled() {
     if (!config.REVIEWS_ENABLED)
       throw new AdminError(
         "REVIEWS_DISABLED",
         "Review submissions are not available yet.",
         503,
       );
+  }
+  function available() {
+    requireReviewsEnabled();
     if (!config.REVIEW_OTP_SECRET || email.available === false)
       throw new AdminError(
         "EMAIL_UNAVAILABLE",
@@ -79,9 +120,7 @@ export function reviewService(
       throw new AdminError("NOT_FOUND", "This product is unavailable.", 404);
     const subjectKey =
         input.kind === "STORE" ? "STORE" : `PRODUCT:${input.productId}`,
-      emailKey = createHash("sha256")
-        .update(`review-email:${input.email}`)
-        .digest("hex"),
+      emailKey = reviewEmailKey(input.email),
       code = String(randomInt(100000, 1000000));
     const challenge = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${emailKey + subjectKey},0))`;
@@ -223,11 +262,14 @@ export function reviewService(
           order: {
             customerEmail: c.email,
             accepted: true,
-            ...(productId ? { operationalStatus: "COMPLETED" } : {}),
-            OR: [
-              { paymentMethod: "ONLINE", paymentStatus: "PAID" },
-              { paymentMethod: "COD", operationalStatus: "COMPLETED" },
-            ],
+            ...(productId
+              ? { operationalStatus: "COMPLETED" }
+              : {
+                  OR: [
+                    { paymentMethod: "ONLINE", paymentStatus: "PAID" },
+                    { paymentMethod: "COD", operationalStatus: "COMPLETED" },
+                  ],
+                }),
           },
         },
         select: { id: true },
@@ -239,25 +281,12 @@ export function reviewService(
           "You can review this piece after fulfillment. Use the email from your order.",
           422,
         );
-      const data = {
-        kind: productId ? "PRODUCT" : "STORE",
-        subjectKey: c.subjectKey,
+      const data = pendingReview(
+        input,
         productId,
-        emailKey: c.emailKey,
-        email: c.email,
-        displayName: input.displayName,
-        title: input.title,
-        text: input.text,
-        rating: input.rating,
-        status: "PENDING",
-        orderItemId: purchase?.id ?? null,
-        verifiedPurchase: !!purchase,
-        consentAt: new Date(),
-        consentVersion: "2026-11-22",
-        publishedAt: null,
-        moderatedBy: null,
-        moderationReason: "",
-      };
+        c.email,
+        purchase?.id ?? null,
+      );
       const result = await tx.customerReview.upsert({
         where: {
           emailKey_subjectKey: {
@@ -276,14 +305,74 @@ export function reviewService(
           submittedReviewId: result.id,
         },
       });
-      return {
-        data: {
-          id: result.id,
-          status: "PENDING",
-          message:
-            "Submitted for review. Your feedback will appear after moderation.",
+      return submitted(result.id);
+    });
+  }
+  async function submitOrderReview(
+    input: z.infer<typeof orderReviewSubmitSchema>,
+  ) {
+    requireReviewsEnabled();
+    return db.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: {
+          tokenHash: hash(input.token),
+          accepted: true,
+          operationalStatus: "COMPLETED",
         },
-      };
+        select: {
+          customerEmail: true,
+          items: {
+            where: { productId: input.productId, variantId: input.variantId },
+            take: 1,
+            select: { id: true },
+          },
+        },
+      });
+      const item = order?.items[0];
+      if (!order || !item)
+        throw new AdminError(
+          "REVIEW_ORDER_REQUIRED",
+          "Open the private confirmation link for a fulfilled order containing this piece.",
+          422,
+        );
+
+      const data = pendingReview(
+        input,
+        input.productId,
+        order.customerEmail.trim().toLowerCase(),
+        item.id,
+      );
+      const created = await tx.customerReview.createManyAndReturn({
+        data,
+        skipDuplicates: true,
+        select: { id: true },
+      });
+      if (created[0]) return submitted(created[0].id);
+
+      const existing = await tx.customerReview.findUniqueOrThrow({
+        where: {
+          emailKey_subjectKey: { emailKey: data.emailKey, subjectKey: data.subjectKey },
+        },
+        select: {
+          id: true,
+          displayName: true,
+          title: true,
+          text: true,
+          rating: true,
+        },
+      });
+      if (
+        existing.displayName === data.displayName &&
+        existing.title === data.title &&
+        existing.text === data.text &&
+        existing.rating === data.rating
+      )
+        return submitted(existing.id);
+      throw new AdminError(
+        "REVIEW_ALREADY_SUBMITTED",
+        "You've already reviewed this piece.",
+        409,
+      );
     });
   }
   async function list(
@@ -524,6 +613,7 @@ export function reviewService(
     request,
     verify,
     submit,
+    submitOrderReview,
     list,
     adminList,
     moderate,

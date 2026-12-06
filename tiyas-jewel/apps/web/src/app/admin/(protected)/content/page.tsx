@@ -3,12 +3,14 @@ import {
   contentDocumentsResponseSchema,
   contentKeySchema,
   adminReelsSchema,
+  billingProfileResponseSchema,
 } from "@tiyas/shared";
 import { adminGet } from "@/lib/admin-server";
 import { ContentEditor } from "@/features/admin/content-editor";
 import { Suspense } from "react";
 import { AdminPageSkeleton } from "@/features/admin/loading-ui";
 import { ReelsEditor } from "@/features/admin/reels-editor";
+import { BillingEditor } from "@/features/admin/billing-editor";
 import { z } from "zod";
 export default async function Page({
   searchParams,
@@ -30,6 +32,10 @@ async function ContentPage({
 }: {
   query: Record<string, string | undefined>;
 }) {
+  if (query.tab === "billing") {
+    const { data } = await adminGet("/billing", billingProfileResponseSchema);
+    return <BillingEditor profile={data} />;
+  }
   if (query.tab === "reels") {
     const [reels, products] = await Promise.all([
       adminGet("/content/reels", adminReelsSchema),

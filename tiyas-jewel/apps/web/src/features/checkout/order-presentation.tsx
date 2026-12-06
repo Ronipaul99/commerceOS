@@ -233,7 +233,7 @@ export function OrderProgress({
   order,
   onRefresh,
 }: {
-  order: OrderView;
+  order: Pick<OrderView, "operationalStatus" | "createdAt" | "completedAt">;
   onRefresh: () => void;
 }) {
   const completed = order.operationalStatus === "COMPLETED";

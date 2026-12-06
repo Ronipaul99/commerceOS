@@ -5,6 +5,7 @@ import type { ImageStorage } from "../../integrations/image-storage.js";
 import { validateImage } from "../../integrations/image-storage.js";
 import { AdminError } from "./errors.js";
 import { createRenditions } from "../media/renditions.js";
+import { billingConfigured } from "../billing/profile.js";
 type Tx = Prisma.TransactionClient;
 const include = {
   category: true,
@@ -277,6 +278,26 @@ export function adminCatalog(db: PrismaClient, storage: ImageStorage) {
           throw new AdminError(
             "INVALID_PRODUCT",
             "New products cannot reference existing product images or variants.",
+          );
+        const publishesSku =
+          input.active &&
+          (!existing?.active ||
+            input.sku !== existing.sku ||
+            input.variants.some(
+              (variant) =>
+                variant.active &&
+                !existing.variants.some(
+                  (saved) =>
+                    saved.id === variant.id &&
+                    saved.active &&
+                    saved.sku === variant.sku,
+                ),
+            ));
+        if (publishesSku && !(await billingConfigured(tx)))
+          throw new AdminError(
+            "BILLING_DETAILS_REQUIRED",
+            "Save Billing Details in the CMS before publishing a product or variant SKU.",
+            409,
           );
         const category = await tx.category.findUnique({
           where: { id: input.categoryId },
@@ -636,7 +657,7 @@ export function adminCatalog(db: PrismaClient, storage: ImageStorage) {
     );
   }
   async function options() {
-    const [categories, collections] = await Promise.all([
+    const [categories, collections, billingReady] = await Promise.all([
       db.category.findMany({
         orderBy: { name: "asc" },
         select: {
@@ -657,8 +678,11 @@ export function adminCatalog(db: PrismaClient, storage: ImageStorage) {
           active: true,
         },
       }),
+      billingConfigured(db),
     ]);
-    return { data: { categories, collections } };
+    return {
+      data: { categories, collections, billingConfigured: billingReady },
+    };
   }
   return { get, list, save, archive, remove, upload, removeImage, options };
 }

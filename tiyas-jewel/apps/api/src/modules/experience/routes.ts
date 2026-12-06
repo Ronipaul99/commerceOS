@@ -5,6 +5,7 @@ import {
   reviewContextSchema,
   reviewVerifySchema,
   reviewSubmitSchema,
+  orderReviewSubmitSchema,
   reviewQuerySchema,
   moderationSchema,
   customerStoryInputSchema,
@@ -19,6 +20,7 @@ import {
 import { adminAuth } from "../admin/auth.js";
 import { AdminError } from "../admin/errors.js";
 import type { ApiConfig } from "../../config/env.js";
+import { fetchGoogleReviews, publishedGoogleApprovals } from "../../integrations/google-reviews.js";
 export async function experienceRoutes(
   app: FastifyInstance,
   options: { config: ApiConfig; email?: ReviewEmail; background?: boolean },
@@ -59,11 +61,24 @@ export async function experienceRoutes(
   app.get("/experience/settings", async () => ({
     data: {
       reviews: options.config.REVIEWS_ENABLED && Boolean(options.config.REVIEW_OTP_SECRET) && email.available !== false,
+      orderReviews: options.config.REVIEWS_ENABLED,
       homepageReviews: options.config.HOMEPAGE_REVIEWS_ENABLED,
       coupons: options.config.COUPONS_ENABLED,
       reels: options.config.REELS_ENABLED,
     },
   }));
+  app.get("/homepage/google-reviews/:sectionId", async (req) => {
+    if (!options.config.HOMEPAGE_REVIEWS_ENABLED) return { data: [] };
+    const { sectionId } = z.object({ sectionId: z.string().max(80).regex(/^[a-z0-9-]+$/) }).parse(req.params);
+    const document = await app.db.contentDocument.findUnique({
+      where: { key: "homepage" },
+      select: { published: true },
+    });
+    const approved = publishedGoogleApprovals(document?.published, sectionId);
+    if (!approved.length) return { data: [] };
+    const reviews = await fetchGoogleReviews(options.config);
+    return { data: reviews.filter((review) => approved.includes(review.approval)) };
+  });
   app.post(
     "/reviews/challenges",
     { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } },
@@ -85,6 +100,11 @@ export async function experienceRoutes(
   );
   app.post("/store-reviews", (req) =>
     reviews.submit(reviewSubmitSchema.parse(req.body)),
+  );
+  app.post(
+    "/orders/reviews",
+    { config: { rateLimit: { max: 30, timeWindow: "15 minutes" } } },
+    (req) => reviews.submitOrderReview(orderReviewSubmitSchema.parse(req.body)),
   );
   app.get("/products/:slug/reviews", (req) =>
     reviews.list(

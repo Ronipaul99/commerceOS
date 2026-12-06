@@ -76,6 +76,43 @@ describe("Private order receipt", () => {
     expect(receipt).toContain("payment due on delivery");
     expect(receipt).not.toContain("Online payment verified");
   });
+  it("shows the configured GSTIN, recorded tax and discount, and status-only destination", () => {
+    const statusUrl = `https://shop.example.test/order-status#TJ-RECEIPT-TEST.${"A".repeat(43)}`;
+    const receipt = createOrderReceipt(
+      {
+        ...order,
+        receiptSupplier: { name: "Example & Co", gstin: "19ABCDE1234F1Z5" },
+        items: [{ ...order.items[0]!, discountPaise: 1002 }],
+        discountPaise: 1002,
+        taxMode: "exclusive",
+        taxBps: 300,
+        taxPaise: 570,
+        totalPaise: 29470,
+      },
+      {
+        statusUrl,
+        qr: "data:image/png;base64,AAAA",
+      },
+    );
+    expect(receipt).toContain("Example &amp; Co");
+    expect(receipt).toContain("19ABCDE1234F1Z5");
+    expect(receipt).toContain("₹190.00");
+    expect(receipt).toContain("GST (3%)");
+    expect(receipt).toContain("₹294.70");
+    expect(receipt).toContain(
+      "two hundred ninety-four rupees and seventy paise only",
+    );
+    expect(receipt).toContain(`href="${statusUrl}"`);
+    expect(receipt).toContain('src="data:image/png;base64,AAAA"');
+    expect(receipt).not.toContain("/order-confirmation");
+  });
+  it("omits absent seller registration and rejects unrelated receipt links", () => {
+    const receipt = createOrderReceipt(order, {
+      statusUrl: "https://shop.example.test/order-confirmation#private-token",
+    });
+    expect(receipt).not.toContain("GSTIN");
+    expect(receipt).not.toContain("private-token");
+  });
   it("refuses receipts for pending, failed and unaccepted review cases", () => {
     for (const paymentStatus of ["PENDING", "FAILED", "PAID"] as const)
       expect(() =>

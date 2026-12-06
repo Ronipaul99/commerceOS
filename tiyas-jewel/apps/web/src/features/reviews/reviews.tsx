@@ -7,6 +7,8 @@ import {
   reviewListSchema,
   experienceSettingsSchema,
   reviewSubmitSchema,
+  reviewFieldsSchema,
+  orderReviewSubmitSchema,
   type PublicReview,
 } from "@tiyas/shared";
 import { experienceRequest } from "@/lib/experience-client";
@@ -87,11 +89,17 @@ export function ReviewCard({ review: r }: { review: PublicReview }) {
 }
 export function ReviewForm({
   product,
+  orderItem,
 }: {
   product?: { id: string; slug: string };
+  orderItem?: Pick<
+    z.input<typeof orderReviewSubmitSchema>,
+    "token" | "productId" | "variantId"
+  >;
 }) {
+  const productReview = Boolean(product || orderItem);
   const [step, setStep] = useState<"email" | "code" | "review" | "done">(
-      "email",
+      orderItem ? "review" : "email",
     ),
     [challenge, setChallenge] = useState(""),
     [grant, setGrant] = useState(""),
@@ -137,27 +145,24 @@ export function ReviewForm({
         setGrant(r.data.grant);
         setStep("review");
       } else {
-        const data = reviewSubmitSchema.parse({
-          grant,
+        const fields = reviewFieldsSchema.parse({
           displayName: v.displayName,
           title: v.title ?? "",
           text: v.text,
           rating: v.rating ? Number(v.rating) : null,
           consent: v.consent === "on",
         });
-        setDraft({
-          displayName: data.displayName,
-          title: data.title,
-          text: data.text,
-          rating: data.rating,
-          consent: data.consent,
-        });
+        setDraft(fields);
         await experienceRequest(
-          product
-            ? `/products/${encodeURIComponent(product.slug)}/reviews`
-            : "/store-reviews",
+          orderItem
+            ? "/orders/reviews"
+            : product
+              ? `/products/${encodeURIComponent(product.slug)}/reviews`
+              : "/store-reviews",
           z.object({ data: z.object({ status: z.literal("PENDING") }) }),
-          data,
+          orderItem
+            ? orderReviewSubmitSchema.parse({ ...orderItem, ...fields })
+            : reviewSubmitSchema.parse({ grant, ...fields }),
         );
         setStep("done");
       }
@@ -183,14 +188,20 @@ export function ReviewForm({
     <form
       key={step}
       ref={formRef}
-      id={product ? "write-product-review" : "write-store-review"}
+      id={
+        orderItem ? undefined : product ? "write-product-review" : "write-store-review"
+      }
       className="experience-form"
       onSubmit={submit}
       aria-busy={busy}
     >
-      <h3>{product ? "Review this piece" : "Share your Tiyas experience"}</h3>
+      {!orderItem && (
+        <h3>{product ? "Review this piece" : "Share your Tiyas experience"}</h3>
+      )}
       <p>
-        {product && "Use the email from your fulfilled order. "}
+        {orderItem
+          ? "Verified purchase. "
+          : product && "Use the email from your fulfilled order. "}
         Your email stays private. Reviews appear after moderation.
       </p>
       {step === "email" ? (
@@ -242,7 +253,7 @@ export function ReviewForm({
           </label>
           <fieldset className="experience-stars">
             <legend>
-              {product ? "Your rating" : "Overall rating (optional)"}
+              {productReview ? "Your rating" : "Overall rating (optional)"}
             </legend>
             {[1, 2, 3, 4, 5].map((n) => (
               <label key={n}>
@@ -250,7 +261,7 @@ export function ReviewForm({
                   name="rating"
                   type="radio"
                   value={n}
-                  required={!!product}
+                  required={productReview}
                   defaultChecked={draft.rating === n}
                 />
                 <span>
@@ -292,7 +303,7 @@ export function ReviewForm({
           {error}
         </p>
       )}
-      {error && step === "review" && (
+      {error && step === "review" && !orderItem && (
         <button
           type="button"
           className="experience-text-button"
@@ -334,6 +345,7 @@ export function Reviews({
       initialData,
     ),
     [enabled, setEnabled] = useState(initialEnabled),
+    [orderReviews, setOrderReviews] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
     const abort = new AbortController();
@@ -343,7 +355,10 @@ export function Reviews({
       undefined,
       abort.signal,
     )
-      .then((r) => setEnabled(r.data.reviews))
+      .then((r) => {
+        setEnabled(r.data.reviews);
+        setOrderReviews(r.data.orderReviews ?? false);
+      })
       .catch(() => {});
     return () => abort.abort();
   }, []);
@@ -529,7 +544,11 @@ export function Reviews({
             <h3>
               {product ? "Review this piece" : "Share your Tiyas experience"}
             </h3>
-            <p>Review submissions are temporarily unavailable.</p>
+            <p>
+              {product && orderReviews
+                ? "You can review this piece from your private order confirmation once your order is fulfilled."
+                : "Review submissions are temporarily unavailable."}
+            </p>
           </div>
         ))}
       {!product && kind === "PRODUCT" && (

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { slugSchema } from "./catalog.js";
 import { contentImagePaths } from "../content-assets.js";
 import { publicMediaManifestSchema } from "./public-media.js";
+import { googleReviewApprovalSchema } from "./experience.js";
 
 /** Only storefront paths. No protocols, escapes, admin/API routes or script URLs. */
 export const storefrontHrefSchema = z
@@ -65,6 +66,7 @@ export const contentSectionSchema = contentItemSchema
   .extend({
     kind: z.enum(contentSectionKinds),
     recordIds: z.array(z.string().min(1).max(120)).max(24).default([]),
+    googleReviewApprovals: z.array(googleReviewApprovalSchema).max(5).optional(),
     items: z.array(contentItemSchema).max(24).default([]),
   })
   .strict();

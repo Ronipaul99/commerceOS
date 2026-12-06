@@ -17,7 +17,6 @@ import {
 import { LotusMark } from "@/components/storefront/brand-mark";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { NewsletterForm } from "@/components/storefront/newsletter-form";
-import { HomeReviews } from "@/features/reviews/home-reviews";
 import { HomeReels } from "@/features/reels/home-reels";
 import { HeroCarousel } from "./hero-carousel";
 import { ProductRail } from "./product-rail";
@@ -371,7 +370,6 @@ export function Homepage() {
       </section>
       <Suspense fallback={null}>
         <HomeReels />
-        <HomeReviews />
       </Suspense>
       <section
         className="tj-shell tj-newsletter-wrap"

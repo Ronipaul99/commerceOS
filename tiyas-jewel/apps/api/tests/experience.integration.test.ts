@@ -6,17 +6,23 @@ import {
   describe,
   it,
   expect,
+  vi,
 } from "vitest";
 import { randomUUID, randomBytes } from "node:crypto";
 import sharp from "sharp";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
 import { parseEnv } from "../src/config/env.js";
+import { Prisma } from "../src/generated/prisma/client.js";
 import { hashPassword } from "../src/modules/admin/auth.js";
 import { checkoutService } from "../src/modules/checkout/service.js";
 import { adminCatalog } from "../src/modules/admin/catalog.js";
 import { couponAdmin } from "../src/modules/coupons/service.js";
-import { checkoutRequestSchema, couponInputSchema } from "@tiyas/shared";
+import {
+  checkoutRequestSchema,
+  couponInputSchema,
+  orderReviewSubmitSchema,
+} from "@tiyas/shared";
 const url = process.env.TEST_DATABASE_URL;
 if (
   !url ||
@@ -33,6 +39,8 @@ const config = parseEnv({
   COUPONS_ENABLED: "true",
   REVIEWS_ENABLED: "true",
   HOMEPAGE_REVIEWS_ENABLED: "true",
+  GOOGLE_PLACE_ID: "test-google-place",
+  GOOGLE_PLACES_API_KEY: "test-google-key",
   REELS_ENABLED: "true",
   REVIEW_OTP_SECRET: randomBytes(32).toString("hex"),
 });
@@ -90,10 +98,12 @@ beforeEach(async () => {
   const category = await app.db.category.findFirstOrThrow({
     where: { active: true },
   });
+  const slug = `cx-${randomUUID()}`;
   product = await app.db.product.create({
     data: {
       name: "Experience integration piece",
-      slug: `cx-${randomUUID()}`,
+      slug,
+      sku: slug.toUpperCase(),
       description: "Isolated fixture",
       pricePaise: 100001,
       stockQuantity: 20,
@@ -242,6 +252,83 @@ async function feedback(kind: "PRODUCT" | "STORE" = "PRODUCT", expected = 200) {
   return { id, payload, error: response.json().error?.code };
 }
 describe("customer experience and commerce guarantees", () => {
+  it("shows only published Google review approvals and hides revised or unavailable reviews", async () => {
+    const googleFixture = (name: string, text: string) => ({
+      name: `places/test-google-place/reviews/${name}`,
+      rating: 5,
+      originalText: { text },
+      googleMapsUri: `https://www.google.com/maps/reviews/${name}`,
+      authorAttribution: { displayName: name },
+    });
+    const original = googleFixture("Asha", "Original review text");
+    const unapproved = googleFixture("Neha", "This review was never selected");
+    const google = vi.fn(async () => Response.json({ reviews: [original, unapproved] }));
+    vi.stubGlobal("fetch", google);
+    const publicUrl = "/api/v1/homepage/google-reviews/google-fixture-reviews";
+    const adminUrl = "/api/v1/admin/content/google-reviews";
+    const document = await app.db.contentDocument.findUnique({
+      where: { key: "homepage" },
+      include: { assets: true },
+    });
+    try {
+      expect((await app.inject(adminUrl)).statusCode).toBe(401);
+      const feed = await app.inject({ url: adminUrl, headers: headers() });
+      expect(feed.statusCode).toBe(200);
+      expect(feed.headers["cache-control"]).toBe("no-store");
+      const approval = feed.json().data[0].approval;
+      expect(approval).toMatch(/^[a-f0-9]{64}$/);
+      const value = {
+        type: "homepage",
+        content: { sections: [{ id: "google-fixture-reviews", kind: "reviews", title: "Google reviews", googleReviewApprovals: [approval] }] },
+      };
+      const save = (publish: boolean, version: number, next = value) => app.inject({
+        method: publish ? "POST" : "PUT",
+        url: `/api/v1/admin/content/homepage${publish ? "/publish" : ""}`,
+        headers: headers(),
+        payload: { version, value: next, ...(publish ? { published: true } : {}) },
+      });
+      const draft = await save(false, document?.version ?? 0);
+      expect(draft.statusCode, draft.body).toBe(200);
+      google.mockClear();
+      expect((await app.inject(publicUrl)).json().data).toEqual([]);
+      expect(google).not.toHaveBeenCalled();
+
+      const published = await save(true, draft.json().data.version);
+      expect(published.statusCode, published.body).toBe(200);
+      expect(published.body).not.toContain(original.originalText.text);
+      const publicFeed = await app.inject(publicUrl);
+      expect(publicFeed.headers["cache-control"]).toBe("no-store");
+      expect(publicFeed.json().data).toEqual([expect.objectContaining({ approval, text: original.originalText.text })]);
+      expect(publicFeed.body).not.toContain(unapproved.originalText.text);
+      google.mockImplementationOnce(async () => Response.json({ reviews: [googleFixture("Asha", "Edited content"), unapproved] }));
+      expect((await app.inject(publicUrl)).json().data).toEqual([]);
+      google.mockImplementationOnce(async () => Response.json({ reviews: [unapproved] }));
+      expect((await app.inject(publicUrl)).json().data).toEqual([]);
+
+      const cleared = { ...value, content: { sections: [{ ...value.content.sections[0]!, googleReviewApprovals: [] }] } };
+      expect((await save(true, published.json().data.version, cleared)).statusCode).toBe(200);
+      google.mockClear();
+      expect((await app.inject(publicUrl)).json().data).toEqual([]);
+      expect(google).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      if (!document) await app.db.contentDocument.deleteMany({ where: { key: "homepage" } });
+      else await app.db.$transaction(async (tx) => {
+        await tx.contentDocument.update({
+          where: { key: "homepage" },
+          data: {
+            draft: document.draft as Prisma.InputJsonValue,
+            published: document.published === null ? Prisma.DbNull : document.published as Prisma.InputJsonValue,
+            version: document.version,
+            publishedAt: document.publishedAt,
+            updatedAt: document.updatedAt,
+          },
+        });
+        await tx.contentAssetUse.deleteMany({ where: { documentKey: "homepage" } });
+        if (document.assets.length) await tx.contentAssetUse.createMany({ data: document.assets });
+      });
+    }
+  });
   it("persists normalized admin tags and matches exact tags with jewellery type", async () => {
     const original = await app.db.product.findUniqueOrThrow({
       where: { id: product.id },
@@ -387,6 +474,88 @@ describe("customer experience and commerce guarantees", () => {
         .verifiedPurchase,
     ).toBe(true);
   });
+  it.each(["COD", "ONLINE"] as const)(
+    "accepts %s product reviews through the private order link after admin fulfillment without email verification",
+    async (method) => {
+      const pending = await place(undefined, method);
+      const review = orderReviewSubmitSchema.parse({
+        token: pending.token,
+        productId: product.id,
+        variantId: null,
+        displayName: "Asha",
+        text: "A lovely piece with carefully finished details.",
+        rating: 4,
+        consent: true,
+      });
+      const noEmail = await buildApp(
+        { ...config, REVIEW_OTP_SECRET: undefined },
+        { logger: false, background: false },
+      );
+      try {
+        const send = (payload: Partial<typeof review> = {}) =>
+          noEmail.inject({
+            method: "POST",
+            url: "/api/v1/orders/reviews",
+            payload: { ...review, ...payload },
+          });
+        const confirmation = () =>
+          noEmail.inject({
+            method: "POST",
+            url: "/api/v1/orders/confirmation",
+            payload: { token: pending.token },
+          });
+        const settings = await noEmail.inject({
+          url: "/api/v1/experience/settings",
+        });
+        expect(settings.json().data).toMatchObject({
+          reviews: false,
+          orderReviews: true,
+        });
+        expect((await confirmation()).json().data.canReviewItems).toBe(false);
+        expect((await send()).statusCode).toBe(422);
+        if (method === "ONLINE") {
+          await pending.service.developmentPayment(pending.token, "success");
+          expect((await send()).statusCode).toBe(422);
+        }
+
+        const order = await app.db.order.findFirstOrThrow({
+          where: { orderNumber: pending.order.orderNumber },
+          select: { id: true, items: { select: { id: true } } },
+        });
+        const fulfilled = await app.inject({
+          method: "POST",
+          url: `/api/v1/admin/orders/${order.id}/complete`,
+          headers: headers(),
+          payload: {},
+        });
+        expect(fulfilled.statusCode).toBe(200);
+        expect((await confirmation()).json().data.canReviewItems).toBe(true);
+        expect(
+          (await send({ token: randomBytes(32).toString("hex") })).statusCode,
+        ).toBe(422);
+        expect((await send({ productId: "another-product" })).statusCode).toBe(422);
+        expect((await send({ variantId: "another-variant" })).statusCode).toBe(422);
+
+        const [first, retry] = await Promise.all([send(), send()]);
+        expect(first.statusCode).toBe(200);
+        expect(retry.json().data.id).toBe(first.json().data.id);
+        expect(first.headers["cache-control"]).toBe("no-store");
+        expect((await send({ rating: 5 })).statusCode).toBe(409);
+        const saved = await app.db.customerReview.findUniqueOrThrow({
+          where: { id: first.json().data.id },
+        });
+        expect(saved).toMatchObject({
+          status: "PENDING",
+          verifiedPurchase: true,
+          orderItemId: order.items[0]!.id,
+          email: customerEmail,
+          rating: 4,
+        });
+      } finally {
+        await noEmail.close();
+      }
+    },
+  );
   it("hides customer stories when their review is unpublished and keeps consent evidence private", async () => {
     const f = await feedback("STORE");
     await app.inject({

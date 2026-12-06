@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { cartRequestSchema } from "./shopping.js";
-import { couponCodeSchema } from "./experience.js";
+import { couponCodeSchema, reviewFieldsSchema } from "./experience.js";
 export const indianStates = [
   "Andaman and Nicobar Islands",
   "Andhra Pradesh",
@@ -124,6 +124,38 @@ export const checkoutRequestSchema = checkoutQuoteRequestSchema
 export const tokenRequestSchema = z
   .object({ token: confirmationTokenSchema })
   .strict();
+export const orderStatusCodeSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{43}$/);
+export const orderStatusRequestSchema = z
+  .object({ code: orderStatusCodeSchema })
+  .strict();
+export const orderStatusSchema = z.object({
+  data: z.object({
+    orderNumber: z.string(),
+    createdAt: z.iso.datetime(),
+    completedAt: z.iso.datetime().nullable(),
+    operationalStatus: z.enum(["NEW", "COMPLETED"]),
+  }),
+});
+export const receiptGstinSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/);
+const receiptSupplierSchema = z.object({
+  name: z.string().max(120).optional(),
+  address: z.string().max(400).optional(),
+  gstin: receiptGstinSchema.optional(),
+  phone: z.string().max(30).optional(),
+  email: z.email().max(254).optional(),
+});
+export const orderReviewSubmitSchema = tokenRequestSchema.extend({
+  productId: z.string().min(1).max(120),
+  variantId: z.string().min(1).max(120).nullable(),
+  ...reviewFieldsSchema.shape,
+  rating: z.number().int().min(1).max(5),
+});
 export const verificationRequestSchema = tokenRequestSchema
   .extend({
     razorpay_order_id: z.string().regex(/^order_[A-Za-z0-9]+$/),
@@ -181,6 +213,9 @@ export const orderViewSchema = z.object({
     paymentStatus: z.enum(["PENDING", "PAID", "FAILED", "COD_PENDING"]),
     operationalStatus: z.enum(["NEW", "COMPLETED"]).nullable(),
     accepted: z.boolean(),
+    canReviewItems: z.boolean().optional(),
+    statusCode: orderStatusCodeSchema.optional(),
+    receiptSupplier: receiptSupplierSchema.optional(),
     needsReview: z.boolean(),
     reservationExpiresAt: z.string().nullable(),
     paymentAdapter: z.enum(["disabled", "development", "razorpay"]),

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.js";
 import {
   addressSchema,
@@ -18,12 +18,17 @@ import {
 import { CheckoutError } from "./errors.js";
 import { calculateTotals, hash, quoteFingerprint } from "./pricing.js";
 import { resolveCoupon, couponIdentity } from "../coupons/service.js";
+import { getBillingProfile } from "../billing/profile.js";
 type Tx = Prisma.TransactionClient;
 const include = {
   items: { orderBy: { position: "asc" as const } },
   payment: true,
 };
 type RecordOrder = Prisma.OrderGetPayload<{ include: typeof include }>;
+const statusProof = (orderNumber: string, tokenHash: string) =>
+  createHmac("sha256", Buffer.from(tokenHash, "hex"))
+    .update(`order-status:${orderNumber}`)
+    .digest("base64url");
 export function checkoutService(
   db: PrismaClient,
   config: ApiConfig,
@@ -296,7 +301,40 @@ export function checkoutService(
       );
     return order;
   }
-  function view(order: RecordOrder): OrderView {
+  async function status(code: string) {
+    const separator = code.indexOf(".");
+    const orderNumber = code.slice(0, separator);
+    const proof = code.slice(separator + 1);
+    const order = await db.order.findUnique({
+      where: { orderNumber, accepted: true },
+      select: {
+        tokenHash: true,
+        operationalStatus: true,
+        createdAt: true,
+        completedAt: true,
+      },
+    });
+    if (
+      !order?.operationalStatus ||
+      !timingSafeEqual(
+        Buffer.from(proof),
+        Buffer.from(statusProof(orderNumber, order.tokenHash)),
+      )
+    )
+      throw new CheckoutError(
+        "NOT_FOUND",
+        "This order status link could not be found.",
+        404,
+      );
+    return {
+      orderNumber,
+      operationalStatus: order.operationalStatus,
+      createdAt: order.createdAt.toISOString(),
+      completedAt: order.completedAt?.toISOString() ?? null,
+    };
+  }
+  async function view(order: RecordOrder): Promise<OrderView> {
+    const billing = order.accepted ? await getBillingProfile(db) : null;
     return {
       orderNumber: order.orderNumber,
       createdAt: order.createdAt.toISOString(),
@@ -349,6 +387,28 @@ export function checkoutService(
       paymentStatus: order.paymentStatus,
       operationalStatus: order.operationalStatus,
       accepted: order.accepted,
+      canReviewItems:
+        config.REVIEWS_ENABLED &&
+        order.accepted &&
+        order.operationalStatus === "COMPLETED",
+      ...(order.accepted && {
+        statusCode: `${order.orderNumber}.${statusProof(order.orderNumber, order.tokenHash)}`,
+        receiptSupplier: billing
+          ? {
+              name: billing.businessName,
+              address: billing.registeredAddress,
+              gstin: billing.gstin,
+              phone: billing.phone || undefined,
+              email: billing.email || undefined,
+            }
+          : {
+              name: config.RECEIPT_BUSINESS_NAME,
+              address: config.RECEIPT_BUSINESS_ADDRESS,
+              gstin: config.RECEIPT_GSTIN,
+              phone: config.RECEIPT_BUSINESS_PHONE,
+              email: config.RECEIPT_BUSINESS_EMAIL,
+            },
+      }),
       needsReview: order.needsReview,
       reservationExpiresAt: order.reservationExpiresAt?.toISOString() ?? null,
       paymentAdapter: order.payment?.adapter as OrderView["paymentAdapter"],
@@ -896,6 +956,7 @@ export function checkoutService(
     }
   }
   return {
+    status,
     quote,
     place,
     verify,

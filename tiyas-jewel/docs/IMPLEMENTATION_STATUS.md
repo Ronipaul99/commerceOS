@@ -1,5 +1,29 @@
 # Implementation status
 
+## Google Maps homepage review approvals - 7 December 2026
+
+- The CMS Customer Reviews section loads up to five live Google Places reviews. Admins select reviews in the draft and publish those selections. The homepage checks published approvals against the current Google response and displays the selected reviews with author credit and source links.
+- Approval references use the existing homepage document. The application keeps Google review text out of stored CMS documents and shared caches. Changed content needs a fresh approval. Private preview uses the draft selection. The fulfilled-order product review flow stays separate.
+- Workspace type checks, web lint, 129 unit tests, and 24 customer-experience integration tests passed. Chromium verified draft, private preview, publication, and removal against a simulated Google listing and disposable PostgreSQL. Live provider credentials and storefront rollout remain pending.
+
+## CMS billing details and SKU publishing - 6 December 2026
+
+- Added **Content (CMS) → Billing Details** for owners and admins. The registered business name, registered address and GSTIN are required. Phone and email are optional. Customer receipts use the current saved profile.
+- Fastify blocks activation of products and new or renamed live SKUs until the CMS profile is saved. Drafts, archiving, and edits that leave existing live SKUs in place remain available. Existing live products remain published.
+- Applied `20261206001000_billing_profile` to disposable PostgreSQL and verified 57 integration tests, 129 unit tests, workspace type checks, and web lint. Chromium verified draft save before billing, billing updates and reload, publishing, and a guest receipt containing the saved supplier details. The live migration and deployment remain pending.
+
+## Printable storefront receipt and order status - 6 December 2026
+
+- Matched the reference receipt's monochrome logo, serrated edges, bold metadata and totals, and large QR block. The download uses existing order snapshots and shows the configured supplier GSTIN and exact amount in words. It remains an order receipt because checkout records aggregate tax and has no statutory invoice numbering or HSN data.
+- The QR and confirmation page's copy action share a signed, status-only link. It shows the order number, dates, and current fulfillment. Supplier details use optional `RECEIPT_*` settings. `SITE_PUBLIC_URL` supplies the production link origin. Existing orders need no migration.
+- Verified the download and copied link in Chromium with an isolated checkout, independently decoded the QR, and refreshed the status after fulfillment. Inspected desktop and mobile captures and printed the example to one A4 page. The production web build, workspace type checks, web lint, 129 unit tests, and 41 checkout and customer-experience integration tests passed. Live deployment and the store's actual GST settings remain pending.
+
+## Fulfilled order product reviews - 6 December 2026
+
+- Enabled verified product reviews from the private order confirmation after an admin marks an accepted order **Completed**. COD and online orders follow the same rule. Fastify verifies the token and the purchased product and variant before accepting feedback for moderation.
+- `REVIEWS_ENABLED=true` enables private-order reviews. SMTP and the review OTP secret are required only for the separate email verification flow. Existing orders use the same private links and no new database migration is required.
+- Workspace type checks, web lint, 127 unit tests and 23 customer-experience integration tests passed. Tests used disposable local PostgreSQL. Chromium checked desktop eligibility and dialog focus, mobile submission, and publication after admin moderation. Deployment and live storefront verification remain pending.
+
 ## Desktop product detail redesign - 6 December 2026
 
 - Rebuilt the detail page around the reference layout with a thumbnail gallery, purchase controls, finish photos, size options, product information, reviews, and related products. The header, footer, and page sections use the current storefront and catalogue. Gallery controls, hover zoom, and touch swipe share the same product photos.

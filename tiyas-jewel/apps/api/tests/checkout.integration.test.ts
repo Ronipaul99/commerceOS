@@ -272,6 +272,40 @@ describe("Transactional guest checkout", () => {
       unitPricePaise: 100001,
     });
   });
+  it("shares only live fulfillment status through an accepted order's receipt code", async () => {
+    const { item } = await fixture();
+    const pending = await input(item, "ONLINE");
+    expect(orderViewSchema.parse((await place(pending)).json()).data.statusCode).toBeUndefined();
+    const accepted = await input(item, "COD");
+    const { statusCode, orderNumber, createdAt } = orderViewSchema.parse((await place(accepted)).json()).data;
+    expect(statusCode).toBeTruthy();
+    expect((await confirm(accepted.confirmationToken)).statusCode).toBe(statusCode);
+
+    const lookup = (code: string) => app.inject({
+      method: "POST",
+      url: "/api/v1/orders/status",
+      payload: { code },
+    });
+    const status = await lookup(statusCode!);
+    expect(status.statusCode).toBe(200);
+    expect(status.headers["cache-control"]).toBe("no-store");
+    expect(status.json().data).toEqual({ orderNumber, createdAt, completedAt: null, operationalStatus: "NEW" });
+    const tampered = `${orderNumber}.${"A".repeat(43)}`;
+    expect((await lookup(tampered)).statusCode).toBe(404);
+    expect((await lookup(`${orderNumber}.${accepted.confirmationToken.slice(0, 43)}`)).statusCode).toBe(404);
+    const privateLookup = await app.inject({
+      method: "POST",
+      url: "/api/v1/orders/confirmation",
+      payload: { token: statusCode },
+    });
+    expect(privateLookup.statusCode).toBe(400);
+
+    const completedAt = new Date();
+    await app.db.order.update({ where: { orderNumber }, data: { operationalStatus: "COMPLETED", completedAt } });
+    expect((await lookup(statusCode!)).json().data).toEqual({
+      orderNumber, createdAt, completedAt: completedAt.toISOString(), operationalStatus: "COMPLETED",
+    });
+  });
   it("rejects invalid addresses, empty cart, client prices and coupon fields", async () => {
     const { item } = await fixture();
     const v = await input(item);

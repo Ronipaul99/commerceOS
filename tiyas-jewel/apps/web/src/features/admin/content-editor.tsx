@@ -8,7 +8,6 @@ import {
   Home,
   ImageIcon,
   FileText,
-  Link2,
   Plus,
   ChevronDown,
   ChevronUp,
@@ -44,6 +43,8 @@ import { adminOkSchema } from "@/lib/admin-client";
 import { ImagePromptHelper } from "./image-prompt-helper";
 import { imagePromptProfile } from "@/lib/admin-image-prompt";
 import { useAdminActivity } from "./activity";
+import { CmsTabs } from "./cms-tabs";
+import { GoogleReviewPicker } from "./google-review-picker";
 const labels = {
   hero: "Hero Slider",
   categories: "Shop by Category",
@@ -89,7 +90,7 @@ const descriptions = {
   trust: "Approved service and shopping information",
   story: "About the brand, imagery and story link",
   newsletter: "Newsletter heading and introduction",
-  reviews: "Real, published store feedback",
+  reviews: "Selected Google Maps reviews",
   reels: "Published shoppable reels with actual catalog products",
 };
 const uid = () => crypto.randomUUID();
@@ -357,30 +358,7 @@ export function ContentEditor({
           </p>
         </div>
       </header>
-      <nav className="cms-tabs" aria-label="Content areas">
-        {[
-          { name: "Homepage", key: "homepage", Icon: Home },
-          { name: "Banners & Carousel", key: "banners", Icon: ImageIcon },
-          { name: "Static Pages", key: "pages", Icon: FileText },
-          { name: "Menus & Links", key: "menus", Icon: Link2 },
-        ].map(({ name, key, Icon }) => (
-          <Link
-            key={key}
-            href={`/admin/content?tab=${key}`}
-            aria-current={tab === key ? "page" : undefined}
-            onClick={(e) => {
-              if (
-                dirty &&
-                !window.confirm("Leave without saving your changes?")
-              )
-                e.preventDefault();
-            }}
-          >
-            <Icon size={23} />
-            {name}
-          </Link>
-        ))}
-      </nav>
+      <CmsTabs tab={tab} dirty={dirty} />
       {message && (
         <p className="admin-notice" role="status">
           {message}
@@ -609,6 +587,7 @@ export function ContentEditor({
                           "story",
                           "promotion",
                           "campaign",
+                          "reviews",
                         ].includes(s.kind) && (
                           <button
                             className="cms-add-item admin-link"
@@ -677,7 +656,14 @@ export function ContentEditor({
             </header>
             {target && (
               <fieldset className="cms-fields" disabled={busy || uploading}>
-                {!selected && ["reviews", "reels"].includes(current!.kind) && (
+                {!selected && current?.kind === "reviews" && (
+                  <GoogleReviewPicker
+                    key={current.id}
+                    approvals={current.googleReviewApprovals ?? []}
+                    onChange={(googleReviewApprovals) => changeSection({ ...current, googleReviewApprovals })}
+                  />
+                )}
+                {!selected && current?.kind === "reels" && (
                   <label>
                     Selected published record IDs (comma separated; empty uses
                     latest)
@@ -694,8 +680,7 @@ export function ContentEditor({
                       }
                     />
                     <small>
-                      Manage approved feedback in Customer Reviews, or videos in
-                      Shop Our Reels. Only records still published can appear.
+                      Manage approved videos in Shop Our Reels. Only records still published can appear.
                     </small>
                   </label>
                 )}
@@ -774,8 +759,10 @@ export function ContentEditor({
                   )
                     .filter(
                       ([field]) =>
-                        field !== "collection" ||
-                        ["arrivals", "showcases"].includes(current!.kind),
+                        current?.kind === "reviews"
+                          ? field === "title"
+                          : field !== "collection" ||
+                            ["arrivals", "showcases"].includes(current!.kind),
                     )
                     .map(([field, label]) => (
                       <label key={field}>
@@ -788,18 +775,18 @@ export function ContentEditor({
                       </label>
                     ))}
                 </div>
-                <label>
-                  Description
-                  <textarea
-                    rows={3}
-                    maxLength={2000}
-                    value={target.description}
-                    onChange={(e) =>
-                      changeTarget("description", e.target.value)
-                    }
-                  />
-                </label>
-                {!["arrivals", "trust", "newsletter"].includes(
+                {current?.kind !== "reviews" && (
+                  <label>
+                    Description
+                    <textarea
+                      rows={3}
+                      maxLength={2000}
+                      value={target.description}
+                      onChange={(e) => changeTarget("description", e.target.value)}
+                    />
+                  </label>
+                )}
+                {!["arrivals", "trust", "newsletter", "reviews"].includes(
                   current!.kind,
                 ) && (
                   <>

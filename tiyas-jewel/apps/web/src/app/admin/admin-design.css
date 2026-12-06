@@ -788,6 +788,26 @@
 .admin-product-form .admin-form-grid > label:has(textarea) {
   grid-column: 1/-1;
 }
+.admin-billing-form {
+  max-width: 760px;
+}
+.admin-billing-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.admin-billing-form legend {
+  font-size: 19px;
+  font-weight: 650;
+  padding: 0;
+}
+.admin-billing-fields {
+  margin-block: 20px;
+}
+.admin-billing-fields label span[aria-hidden="true"] {
+  color: var(--admin-accent);
+}
 .admin-image-dropzone {
   position: relative;
   display: flex !important;
@@ -1239,6 +1259,19 @@
   background: #fbe5ed;
   border-bottom-color: var(--admin-accent);
   border-radius: 12px 12px 0 0;
+}
+.cms-google-reviews {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cms-google-review {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  padding: 12px;
 }
 .cms-workspace {
   display: grid;

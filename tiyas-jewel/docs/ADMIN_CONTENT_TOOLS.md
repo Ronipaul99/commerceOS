@@ -55,6 +55,20 @@ JSON files are limited to 256 KB. Invalid JSON, unsupported versions/currency, u
 
 Image bytes are uploaded separately. Use exact filenames, including case, to automatically apply descriptions, image order and variant links from JSON. Pending files are listed and block saving until uploaded or explicitly removed from the import. Existing attached images are retained; matching descriptions are updated. Existing edit-screen exports use the displayed stored filenames, allowing re-import without uploading those images again. Variant SKU matching preserves existing identifiers and optimistic stock versions; use the normal form when renaming an existing SKU. The backend still enforces historical-variant, asset-ownership and stock concurrency safeguards.
 
+## Billing details and product publishing
+
+Owners and admins can open **Content (CMS) → Billing Details**. Save the registered business name, registered billing address, and GSTIN. Billing phone and email are optional. Customer receipts use the saved details when downloaded.
+
+Fastify requires a saved billing profile before a product can become active or a new or renamed active SKU can go live. Drafts, archival, and edits that keep existing live SKUs are still available. Existing live products remain published. The protected `GET` and `PUT /api/v1/admin/billing` endpoints read and save the profile. The save uses a version check to protect against stale edits.
+
+## Select Google reviews for the homepage
+
+1. Enable Places API (New) and billing on the Google Cloud project. Set the API-only `GOOGLE_PLACES_API_KEY` and the Tiyas Jewel `GOOGLE_PLACE_ID`. Turn on `HOMEPAGE_REVIEWS_ENABLED` and restart Fastify. Ensure the store's public Terms of Use and Privacy Policy include the required Google links before enabling the integration for shoppers. [Google attribution and policy requirements](https://developers.google.com/maps/documentation/places/web-service/policies)
+2. Open **Content (CMS) → Homepage → Customer Reviews**. Add the section if the current draft lacks it. Choose **Load Google reviews**, select the reviews, and enable the section. Google returns up to five candidates. Review text requests use the Enterprise + Atmosphere billing tier. [Google Place Details](https://developers.google.com/maps/documentation/places/web-service/place-details)
+3. Choose **Publish Changes**. Draft saves and the private preview leave the public selection as it was. To remove a review, clear its checkbox and publish the update.
+
+The CMS stores only one-way approval references tied to the selected content. It fetches review text and author attribution from Google when needed, with `no-store` on the review endpoints. The homepage filters the current Google response against published choices and links each card to its source. An edited review requires a fresh approval. Reviews that leave Google's returned set disappear from the homepage while unavailable. An empty approved selection skips the Google request. This uses the existing CMS document storage and requires no additional migration.
+
 ## Link separate products by colour or finish
 
 Open **Admin → Products**, create or edit one version, and find **Linked versions** under **Card & jewellery details**. Search by name or SKU and select **Link** beside the matching product. Set the storefront label and, if useful, a swatch for this product. When the match is unlinked, you can also set its label and swatch before saving. Choose **Save changes** or **Create product** to apply the link. To add another version, repeat the search from any product in the group.

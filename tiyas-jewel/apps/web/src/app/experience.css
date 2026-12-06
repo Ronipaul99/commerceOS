@@ -43,14 +43,11 @@
 .experience-rating span {
   color: #776a64;
 }
-.detail-review-link,
-.experience-home-links {
+.detail-review-link {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-}
-.detail-review-link {
   width: fit-content;
   color: #650f2a;
   font-size: 13px;
@@ -120,6 +117,27 @@
   flex: 0 0 min(360px, 82vw);
   width: auto;
   min-height: 210px;
+}
+.google-review-selection {
+  color: #62544f;
+  font-size: 13px;
+  margin-top: 5px;
+}
+.google-maps-attribution {
+  color: #5e5e5e;
+  font: 400 13px/1.4 Roboto, Arial, sans-serif;
+  white-space: nowrap;
+}
+.google-review-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.google-review-author img {
+  flex: none;
+  border-radius: 50%;
 }
 .experience-filters {
   display: flex;

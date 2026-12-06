@@ -115,6 +115,22 @@ export function AdminProductForm({
     [uploading, setUploading] = useState(false),
     [error, setError] = useState("");
   const [saveIntent, setSaveIntent] = useState("save");
+  const billingMissing = options.billingConfigured !== true;
+  const publishingBlocked =
+    billingMissing &&
+    form.active &&
+    (!product?.active ||
+      product.sku !== form.sku.trim() ||
+      variants.some(
+        (variant) =>
+          variant.active &&
+          !product.variants.some(
+            (saved) =>
+              saved.id === variant.id &&
+              saved.active &&
+              saved.sku === variant.sku.trim(),
+          ),
+      ));
   useAdminActivity(
     busy || uploading,
     uploading ? "Uploading and optimizing images…" : "Saving product…",
@@ -763,6 +779,15 @@ export function AdminProductForm({
               <Layers size={24} />
               Publish Settings
             </h2>
+            {billingMissing && (!product?.active || publishingBlocked) && (
+              <p className="admin-notice">
+                Save{" "}
+                <Link href="/admin/content?tab=billing" className="admin-link">
+                  Billing Details
+                </Link>{" "}
+                before publishing a product or variant SKU. You can still save a draft.
+              </p>
+            )}
             <div className="admin-toggles">
               <label className="admin-check">
                 <input
@@ -1131,7 +1156,10 @@ export function AdminProductForm({
               "Save as Draft"
             )}
           </button>
-          <button className="admin-button" disabled={busy || uploading}>
+          <button
+            className="admin-button"
+            disabled={busy || uploading || publishingBlocked}
+          >
             {busy && saveIntent === "save" ? (
               <>Saving…</>
             ) : product ? (

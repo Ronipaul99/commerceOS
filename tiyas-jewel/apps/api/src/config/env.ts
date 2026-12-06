@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isIP } from "node:net";
+import { receiptGstinSchema } from "@tiyas/shared";
 
 const optionalSecret = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
@@ -28,6 +29,8 @@ const envSchema = z
     ADMIN_SESSION_HOURS: z.coerce.number().int().min(1).max(24).default(8),
     REVIEWS_ENABLED: bool,
     HOMEPAGE_REVIEWS_ENABLED: bool,
+    GOOGLE_PLACE_ID: optionalSecret(z.string().trim().regex(/^[A-Za-z0-9_-]{1,300}$/)),
+    GOOGLE_PLACES_API_KEY: optionalSecret(z.string().trim().min(1).max(256)),
     COUPONS_ENABLED: bool,
     REELS_ENABLED: bool,
     PUBLIC_MEDIA_CACHE_ENABLED: bool,
@@ -141,6 +144,11 @@ const envSchema = z
     COD_ENABLED: bool,
     TAX_BPS: z.coerce.number().int().min(0).max(10000).default(0),
     TAX_MODE: z.enum(["inclusive", "exclusive"]).default("inclusive"),
+    RECEIPT_GSTIN: optionalSecret(receiptGstinSchema),
+    RECEIPT_BUSINESS_NAME: optionalSecret(z.string().trim().min(1).max(120)),
+    RECEIPT_BUSINESS_ADDRESS: optionalSecret(z.string().trim().min(1).max(400)),
+    RECEIPT_BUSINESS_PHONE: optionalSecret(z.string().trim().min(1).max(30)),
+    RECEIPT_BUSINESS_EMAIL: optionalSecret(z.email().max(254)),
     RESERVATION_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])

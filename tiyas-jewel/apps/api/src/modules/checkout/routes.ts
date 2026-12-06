@@ -3,6 +3,7 @@ import {
   checkoutQuoteRequestSchema,
   checkoutRequestSchema,
   tokenRequestSchema,
+  orderStatusRequestSchema,
   verificationRequestSchema,
   developmentPaymentSchema,
 } from "@tiyas/shared";
@@ -87,6 +88,9 @@ export async function checkoutRoutes(
     data: await service.confirmation(
       tokenRequestSchema.parse(request.body).token,
     ),
+  }));
+  app.post("/orders/status", async (request) => ({
+    data: await service.status(orderStatusRequestSchema.parse(request.body).code),
   }));
   if (
     options.config.PAYMENT_ADAPTER === "development" &&

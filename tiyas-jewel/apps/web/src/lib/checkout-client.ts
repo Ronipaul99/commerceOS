@@ -3,6 +3,7 @@ import {
   apiErrorSchema,
   checkoutQuoteSchema,
   orderViewSchema,
+  orderStatusSchema,
   type CartItemRef,
   type CheckoutRequest,
 } from "@tiyas/shared";
@@ -62,6 +63,8 @@ export const checkoutApi = {
     post("checkout/place", input, orderViewSchema),
   confirmation: (token: string) =>
     post("orders/confirmation", { token }, orderViewSchema),
+  status: (code: string, signal?: AbortSignal) =>
+    post("orders/status", { code }, orderStatusSchema, signal),
   reconcile: (token: string) =>
     post("checkout/reconcile", { token }, orderViewSchema),
   verify: (
