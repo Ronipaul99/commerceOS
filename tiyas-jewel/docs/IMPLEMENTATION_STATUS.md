@@ -1,5 +1,13 @@
 # Implementation status
 
+## Desktop product detail redesign - 6 December 2026
+
+- Rebuilt the detail page around the reference layout with a thumbnail gallery, purchase controls, finish photos, size options, product information, reviews, and related products. The header, footer, and page sections use the current storefront and catalogue. Gallery controls, hover zoom, and touch swipe share the same product photos.
+- Added optional thumbnails to the product detail API through `linkedVersionImages`. The existing version entries retain their shape, and thumbnail data follows the published product filter.
+- Chromium verified the desktop and tablet columns, mobile stacking, photo navigation, zoom, linked finishes, variant pricing and availability, wishlist, and bag. Add to Bag was visible without scrolling at 1366 × 768. The populated review layout, distribution, and sorting were checked with a browser-only fixture. All 127 unit tests and 15 admin integration tests passed. The integration suite used a disposable local PostgreSQL database.
+- Simplified the area above customer reviews to one two-column description and specifications section. Removed the tabs, box, and care panels. The service strip links directly to the shipping and returns policy. Chromium verified the simplified layout at 1440 and 390 px, and the web TypeScript check passed.
+- Loaded Cormorant Garamond on product pages and lightened the heading weights and specification labels. Chromium confirmed the heading and price fonts load, the mobile layout fits, and Add to Bag remains visible at 1366 × 768.
+
 ## Storefront product card widths - 6 December 2026
 
 - Set the shared card's cross-axis alignment to stretch. The older listing layout used start alignment, which let the inner frame and photo shrink to the width of each product's content.

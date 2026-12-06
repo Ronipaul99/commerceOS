@@ -61,7 +61,7 @@ Open **Admin → Products**, create or edit one version, and find **Linked versi
 
 Each version has its own product page, gallery, price, SKU, stock, and purchasable options. Product pages show the switcher when at least two versions are published in active categories. A published sold-out version can still be opened. Use **Unlink this product** and save to remove one member from the group.
 
-The product edit API accepts an optional `linkedVersion` field. An omitted field preserves the existing link, and `null` detaches the current product. The public product detail response supplies `linkedVersions` when the switcher can be shown. Product JSON files continue to carry portable product details, with links managed in the admin form.
+The product edit API accepts an optional `linkedVersion` field. An omitted field preserves the existing link, and `null` detaches the current product. The public product detail response supplies `linkedVersions` when the switcher can be shown. The optional sibling field `linkedVersionImages` maps published product slugs to their first image. The switcher uses a swatch when a finish has no photo. Product JSON files continue to carry portable product details, with links managed in the admin form.
 
 ## Product and CMS image prompts
 

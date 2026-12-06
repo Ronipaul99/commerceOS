@@ -219,6 +219,13 @@ describe("linked product versions", () => {
       { id: draft.id, label: "Pearl", active: false },
       { id: silver.id, label: "Silver", active: true },
     ]);
+    await app.db.productImage.createMany({
+      data: [gold, silver, draft].map((product) => ({
+        productId: product.id,
+        url: `/images/${product.slug}.webp`,
+        alt: product.name,
+      })),
+    });
     const goldPage = await storefront(gold);
     const silverPage = await storefront(silver);
     expect(goldPage).toMatchObject({ id: gold.id, pricePaise: 149000, available: true });
@@ -228,6 +235,11 @@ describe("linked product versions", () => {
       { slug: silver.slug, label: "Silver", available: false },
     ]);
     expect(silverPage.linkedVersions).toEqual(goldPage.linkedVersions);
+    expect(goldPage.linkedVersionImages).toMatchObject({
+      [gold.slug]: { url: `/images/${gold.slug}.webp` },
+      [silver.slug]: { url: `/images/${silver.slug}.webp` },
+    });
+    expect(goldPage.linkedVersionImages?.[draft.slug]).toBeUndefined();
 
     // An older client can edit without including the new field.
     const legacyEdit = await edit(linkedGold, { featured: false });

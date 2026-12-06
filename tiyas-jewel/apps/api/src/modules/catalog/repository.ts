@@ -228,10 +228,32 @@ export function catalogRepository(db: PrismaClient, publicMedia = false) {
             versionSwatch: true,
             stockQuantity: true,
             variants: { select: { active: true, stockQuantity: true } },
+            images: {
+              orderBy: { position: "asc" },
+              take: 1,
+              select: {
+                id: true,
+                url: true,
+                alt: true,
+                concept: true,
+                position: true,
+                assetId: true,
+              },
+            },
           },
           orderBy: [{ versionLabel: "asc" }, { slug: "asc" }],
         });
         if (versions.length < 2) return detail!;
+        const versionMedia = publicMedia
+          ? await publicManifests(
+              tx,
+              versions.flatMap((version) =>
+                version.images.flatMap((image) =>
+                  image.assetId ? [image.assetId] : [],
+                ),
+              ),
+            )
+          : {};
         return {
           ...detail!,
           linkedVersions: versions.map((item) => ({
@@ -241,6 +263,20 @@ export function catalogRepository(db: PrismaClient, publicMedia = false) {
             swatch: item.versionSwatch,
             available: availableQuantity(item) > 0,
           })),
+          linkedVersionImages: Object.fromEntries(
+            versions.flatMap(({ slug, images: [image] }) => {
+              if (!image) return [];
+              const { id, url, alt, concept, position } = image;
+              return [[slug, {
+                id,
+                url,
+                alt,
+                concept,
+                position,
+                publicMedia: versionMedia[url],
+              }]];
+            }),
+          ),
         };
       }, { isolationLevel: "RepeatableRead" });
     },

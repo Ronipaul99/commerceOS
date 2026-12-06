@@ -110,6 +110,7 @@ export const productSchema = z.object({
   images: z.array(productImageSchema),
   variants: z.array(productVariantSchema),
   linkedVersions: z.array(publicProductVersionSchema).optional(),
+  linkedVersionImages: z.record(slugSchema, productImageSchema).optional(),
   collections: z.array(collectionSchema),
 });
 export const productsResponseSchema = z.object({
