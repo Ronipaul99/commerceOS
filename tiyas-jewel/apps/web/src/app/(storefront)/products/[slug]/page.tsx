@@ -20,6 +20,7 @@ export default async function Page({
     });
   return (
     <ProductDetail
+      key={response.data.id}
       product={response.data}
       moveFromWishlist={query.moveFromWishlist === "true"}
     />

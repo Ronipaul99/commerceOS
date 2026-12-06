@@ -37,6 +37,9 @@ test("M026-06: keyboard-first desktop and mobile setup, conflict recovery, resum
       await page.getByLabel("Setup step").selectOption("TEAM_CHANNELS");
       await page.getByRole("button", { name: "Skip staff invites" }).press("Enter");
       await page.getByText("Optional task skipped.", { exact: true }).waitFor();
+      await page.getByRole("checkbox", { name: "Manual sales" }).check();
+      await page.getByRole("button", { name: "Save step" }).click();
+      await page.getByText("Step saved.", { exact: true }).waitFor();
 
       await page.setViewportSize({ width: 1280, height: 900 });
       const second = await open(owner);
@@ -60,9 +63,20 @@ test("M026-06: keyboard-first desktop and mobile setup, conflict recovery, resum
       await second.context().setOffline(false);
       await second.getByRole("button", { name: "Save step" }).click();
       await second.getByText("Step saved.", { exact: true }).waitFor();
+      const teamStep = second.getByRole("navigation", { name: "Onboarding steps" })
+        .getByRole("button", { name: /Team and sales channels/ });
+      assert.match(await teamStep.textContent(), /Complete/);
       await second.getByRole("button", { name: /Go-live review/ }).press("Enter");
+      tenants.get(id).unavailable = "TEAM_CHANNELS";
       await second.getByRole("button", { name: "Check readiness" }).press("Enter");
       await second.getByText("Complete the required checks to continue.", { exact: true }).waitFor();
+      assert.match(await teamStep.textContent(), /Blocked/);
+      assert.equal(await second.getByLabel("Verified required steps").getAttribute("value"), "1");
+      delete tenants.get(id).unavailable;
+      await second.getByRole("button", { name: "Check readiness" }).press("Enter");
+      await second.getByText("Complete the required checks to continue.", { exact: true }).waitFor();
+      assert.match(await teamStep.textContent(), /Complete/);
+      assert.equal(await second.getByLabel("Verified required steps").getAttribute("value"), "2");
       assert.equal(await second.getByRole("button", { name: "Activate workspace" }).count(), 0);
       await second.getByRole("button", { name: "Legal and billing address", exact: true }).press("Enter");
       await second.getByRole("link", { name: "Open business profile" }).waitFor();

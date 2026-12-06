@@ -14,6 +14,7 @@ import {
   adminOrderResponseSchema,
   adminDashboardSchema,
   checkoutRequestSchema,
+  productResponseSchema,
   type AdminProduct,
 } from "@tiyas/shared";
 const url = process.env.TEST_DATABASE_URL;
@@ -163,6 +164,103 @@ function input(p: AdminProduct) {
     variants: p.variants,
   });
 }
+
+describe("linked product versions", () => {
+  async function edit(product: AdminProduct, changes: Partial<ReturnType<typeof input>>) {
+    return request("PUT", `/products/${product.id}`, { ...input(product), ...changes });
+  }
+
+  async function detail(product: AdminProduct) {
+    const response = await request("GET", `/products/${product.id}`);
+    expect(response.statusCode, response.body).toBe(200);
+    return adminProductResponseSchema.parse(response.json()).data;
+  }
+
+  async function storefront(product: AdminProduct) {
+    const response = await app.inject(`/api/v1/products/${product.slug}`);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.body).not.toContain("versionGroupId");
+    return productResponseSchema.parse(response.json()).data;
+  }
+
+  it("links both product pages, retains separate stock and price, and excludes unpublished versions", async () => {
+    const gold = await create();
+    let silver = await create(true);
+    const emptySilver = await edit(silver, {
+      pricePaise: 179000,
+      variants: silver.variants.map((variant) => ({ ...variant, stockQuantity: 0 })),
+    });
+    expect(emptySilver.statusCode, emptySilver.body).toBe(200);
+    silver = adminProductResponseSchema.parse(emptySilver.json()).data;
+
+    const linked = await edit(gold, {
+      linkedVersion: {
+        label: "Gold",
+        swatch: "#d4af37",
+        target: {
+          productId: silver.id,
+          version: silver.version,
+          presentation: { label: "Silver", swatch: "#c0c0c0" },
+        },
+      },
+    });
+    expect(linked.statusCode, linked.body).toBe(200);
+    const linkedGold = adminProductResponseSchema.parse(linked.json()).data;
+    expect(linkedGold.linkedProducts).toMatchObject([{ id: silver.id, label: "Silver" }]);
+    expect((await detail(silver)).linkedProducts).toMatchObject([{ id: gold.id, label: "Gold" }]);
+
+    const draft = await create();
+    const draftLink = await edit(draft, {
+      active: false,
+      linkedVersion: { label: "Pearl", swatch: null, target: { productId: gold.id, version: linkedGold.version } },
+    });
+    expect(draftLink.statusCode, draftLink.body).toBe(200);
+    expect((await detail(gold)).linkedProducts).toMatchObject([
+      { id: draft.id, label: "Pearl", active: false },
+      { id: silver.id, label: "Silver", active: true },
+    ]);
+    const goldPage = await storefront(gold);
+    const silverPage = await storefront(silver);
+    expect(goldPage).toMatchObject({ id: gold.id, pricePaise: 149000, available: true });
+    expect(silverPage).toMatchObject({ id: silver.id, pricePaise: 179000, available: false });
+    expect(goldPage.linkedVersions).toMatchObject([
+      { slug: gold.slug, label: "Gold", available: true },
+      { slug: silver.slug, label: "Silver", available: false },
+    ]);
+    expect(silverPage.linkedVersions).toEqual(goldPage.linkedVersions);
+
+    // An older client can edit without including the new field.
+    const legacyEdit = await edit(linkedGold, { featured: false });
+    expect(legacyEdit.statusCode, legacyEdit.body).toBe(200);
+    expect((await storefront(gold)).linkedVersions).toHaveLength(2);
+
+    const unlinked = await edit(await detail(gold), { linkedVersion: null });
+    expect(unlinked.statusCode, unlinked.body).toBe(200);
+    expect((await storefront(gold)).linkedVersions).toBeUndefined();
+    expect((await storefront(silver)).linkedVersions).toBeUndefined();
+  });
+
+  it("rejects self-links and stale targets and rolls back a failed link", async () => {
+    const gold = await create();
+    const silver = await create();
+    const self = await edit(gold, {
+      linkedVersion: { label: "Gold", swatch: null, target: { productId: gold.id, version: gold.version } },
+    });
+    expect(self.statusCode, self.body).toBe(400);
+    const stale = await edit(gold, {
+      linkedVersion: { label: "Gold", swatch: null, target: { productId: silver.id, version: "2000-01-01T00:00:00.000Z" } },
+    });
+    expect(stale.statusCode, stale.body).toBe(409);
+    const duplicateSku = await edit(gold, {
+      sku: silver.sku!,
+      linkedVersion: { label: "Gold", swatch: null, target: { productId: silver.id, version: silver.version } },
+    });
+    expect(duplicateSku.statusCode, duplicateSku.body).toBe(409);
+    expect((await detail(gold)).linkedVersion).toBeNull();
+    expect((await detail(silver)).linkedVersion).toBeNull();
+  });
+});
+
 async function upload(
   buffer: Buffer,
   name = "../../unsafe.jpg",

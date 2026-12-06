@@ -15,4 +15,8 @@ The API registers these routes only when the synthetic workspace composition rec
 
 Disable `BUSINESSOS_ONBOARDING_FIXTURE_UI` and omit the fixture policy to close the two local entry points. A compatible rollback retains the additive migration, drafts, audit records and successful tenant transitions. Hosted migration and rollback rehearsal are pending. Production activation remains unavailable.
 
-Final human review before merge remains pending. The implementation is available as working-tree changes. No candidate commit, PR or staging rollout was created for this work item.
+The original implementation is present in local commit `cf848bd` on `businessos/m02-01`. The readiness correction is a working-tree change. Final human review before merge and staging rollout remain pending.
+
+## Readiness display correction
+
+The wizard now reloads the existing progress endpoint after readiness validation so the checklist, step labels and completion count reflect the same current server state. The browser regression changes a tenant-scoped fixture authority from verified to unavailable and back. The fix uses the existing API and idempotency policy. [Wizard](../../../apps/business-web/app/(owner-auth)/workspaces/onboarding/onboarding.tsx) · [Browser regression](../../../tests/onboarding/browser.test.mjs) · [Verification](VERIFICATION.md)

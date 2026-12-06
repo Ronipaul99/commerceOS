@@ -70,6 +70,21 @@ export const productVariantSchema = z.object({
   maxQuantity: z.number().int().min(0).max(99).optional(),
   imageId: z.string().nullable().optional(),
 });
+export const productVersionPresentationSchema = z
+  .object({
+    label: z.string().trim().min(1).max(80),
+    swatch: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .nullable(),
+  })
+  .strict();
+export const publicProductVersionSchema =
+  productVersionPresentationSchema.extend({
+    slug: slugSchema,
+    name: z.string(),
+    available: z.boolean(),
+  });
 export const productSchema = z.object({
   ratingSummary: z
     .object({
@@ -94,6 +109,7 @@ export const productSchema = z.object({
   category: categorySchema,
   images: z.array(productImageSchema),
   variants: z.array(productVariantSchema),
+  linkedVersions: z.array(publicProductVersionSchema).optional(),
   collections: z.array(collectionSchema),
 });
 export const productsResponseSchema = z.object({

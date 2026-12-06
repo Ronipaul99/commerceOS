@@ -21,6 +21,10 @@ function view(p: RecordProduct) {
     description: p.description,
     tags: p.tags,
     details: p.details === null ? null : productDetailsSchema.parse(p.details),
+    linkedVersion:
+      p.versionLabel === null
+        ? null
+        : { label: p.versionLabel, swatch: p.versionSwatch },
     categoryId: p.categoryId,
     category: {
       id: p.category.id,
@@ -57,11 +61,48 @@ function view(p: RecordProduct) {
     })),
   };
 }
+async function viewWithLinks(tx: Tx, product: RecordProduct) {
+  const linkedProducts = product.versionGroupId
+    ? await tx.product.findMany({
+        where: {
+          versionGroupId: product.versionGroupId,
+          id: { not: product.id },
+        },
+        select: {
+          id: true,
+          name: true,
+          sku: true,
+          active: true,
+          versionLabel: true,
+          versionSwatch: true,
+        },
+        orderBy: [{ versionLabel: "asc" }, { id: "asc" }],
+      })
+    : [];
+  return {
+    data: {
+      ...view(product),
+      linkedProducts: linkedProducts.map(
+        ({ versionLabel, versionSwatch, ...linked }) => ({
+          ...linked,
+          label: versionLabel!,
+          swatch: versionSwatch,
+        }),
+      ),
+    },
+  };
+}
+
 export function adminCatalog(db: PrismaClient, storage: ImageStorage) {
   async function get(id: string) {
-    const p = await db.product.findUnique({ where: { id }, include });
-    if (!p) throw new AdminError("NOT_FOUND", "Product not found.", 404);
-    return { data: view(p) };
+    return db.$transaction(
+      async (tx) => {
+        const p = await tx.product.findUnique({ where: { id }, include });
+        if (!p) throw new AdminError("NOT_FOUND", "Product not found.", 404);
+        return viewWithLinks(tx, p);
+      },
+      { isolationLevel: "RepeatableRead" },
+    );
   }
   async function list(q: {
     q: string;
@@ -134,15 +175,79 @@ export function adminCatalog(db: PrismaClient, storage: ImageStorage) {
       { isolationLevel: "RepeatableRead" },
     );
   }
-  async function lock(tx: Tx, id: string) {
-    await tx.$queryRaw`SELECT id FROM "Product" WHERE id=${id} FOR UPDATE`;
-    await tx.$queryRaw`SELECT id FROM "ProductVariant" WHERE "productId"=${id} ORDER BY id FOR UPDATE`;
+  async function lock(tx: Tx, id?: string, targetId?: string) {
+    const ids = [id, targetId].filter((value): value is string =>
+      Boolean(value),
+    );
+    if (ids.length)
+      await tx.$queryRaw`SELECT id FROM "Product" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+    if (id)
+      await tx.$queryRaw`SELECT id FROM "ProductVariant" WHERE "productId"=${id} ORDER BY id FOR UPDATE`;
   }
+
+  async function versionFields(
+    tx: Tx,
+    input: AdminProductInput["linkedVersion"],
+    existing: RecordProduct | null,
+  ) {
+    if (input === undefined) return {};
+    if (input === null)
+      return { versionGroupId: null, versionLabel: null, versionSwatch: null };
+
+    let groupId = existing?.versionGroupId;
+    if (input.target) {
+      const target = await tx.product.findUnique({
+        where: { id: input.target.productId },
+      });
+      if (!target || target.id === existing?.id)
+        throw new AdminError(
+          "INVALID_LINKED_VERSION",
+          "Choose a different existing product to link.",
+        );
+      if (target.updatedAt.toISOString() !== input.target.version)
+        throw new AdminError(
+          "STALE_LINKED_VERSION",
+          "The selected product changed. Search for it again before saving.",
+          409,
+        );
+      if (groupId && target.versionGroupId && groupId !== target.versionGroupId)
+        throw new AdminError(
+          "LINKED_VERSION_CONFLICT",
+          "These products belong to different version groups. Unlink one product before joining it to the other group.",
+          409,
+        );
+
+      groupId = groupId ?? target.versionGroupId ?? randomUUID();
+      if (!target.versionGroupId) {
+        await tx.product.update({
+          where: { id: target.id },
+          data: {
+            versionGroupId: groupId,
+            versionLabel:
+              input.target.presentation?.label ??
+              (target.name.trim() || target.slug).slice(0, 80),
+            versionSwatch: input.target.presentation?.swatch ?? null,
+          },
+        });
+      }
+    }
+    if (!groupId)
+      throw new AdminError(
+        "INVALID_LINKED_VERSION",
+        "Select another product before saving a version label.",
+      );
+    return {
+      versionGroupId: groupId,
+      versionLabel: input.label,
+      versionSwatch: input.swatch,
+    };
+  }
+
   async function save(input: AdminProductInput, adminId: string, id?: string) {
     return db.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('tiyas-catalog-skus'))`;
-        if (id) await lock(tx, id);
+        await lock(tx, id, input.linkedVersion?.target?.productId);
         const existing = id
           ? await tx.product.findUnique({ where: { id }, include })
           : null;
@@ -237,6 +342,7 @@ export function adminCatalog(db: PrismaClient, storage: ImageStorage) {
           stockQuantity: input.stockQuantity,
           active: input.active,
           featured: input.featured,
+          ...(await versionFields(tx, input.linkedVersion, existing)),
         };
         // SKUs remain unique across both product and variant identifiers.
         const skus = [input.sku, ...input.variants.map((v) => v.sku)];
@@ -341,11 +447,10 @@ export function adminCatalog(db: PrismaClient, storage: ImageStorage) {
               data: { ...variantData, productId: p.id },
             });
         }
-        return {
-          data: view(
-            (await tx.product.findUnique({ where: { id: p.id }, include }))!,
-          ),
-        };
+        return viewWithLinks(
+          tx,
+          await tx.product.findUniqueOrThrow({ where: { id: p.id }, include }),
+        );
       },
       { timeout: 15000 },
     );

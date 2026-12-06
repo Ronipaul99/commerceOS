@@ -1,6 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 import type { Product } from "@tiyas/shared";
 import { ArrowDown, ChevronLeft, ChevronRight, Expand, Heart } from "lucide-react";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -12,6 +18,14 @@ import { api } from "@/lib/api-client";
 import { presentProduct } from "@/lib/catalog-presentation";
 import { formatINR } from "@/lib/money";
 import { Reviews, RatingSummary } from "@/features/reviews/reviews";
+
+const gallerySizes = "(max-width: 599px) 90vw, 50vw";
+const hoverZoomSizes = "(max-width: 599px) 160vw, 90vw";
+
+function resetHoverZoom(event: PointerEvent<HTMLButtonElement>) {
+  delete event.currentTarget.dataset.hoverZoom;
+}
+
 function ProductGallery({
   product,
   imageId,
@@ -20,7 +34,7 @@ function ProductGallery({
   imageId?: string | null;
 }) {
   const presentation = presentProduct(product);
-  const images = product.images.length
+  const images: Product["images"] = product.images.length
     ? product.images
     : [
         {
@@ -36,7 +50,9 @@ function ProductGallery({
     images.findIndex((image) => image.id === imageId),
   );
   const [active, setActive] = useState(initial);
-  const [zoom, setZoom] = useState(false);
+  const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+  const [detailedImageId, setDetailedImageId] = useState<string | null>(null);
+  const zoomImage = zoomIndex === null ? undefined : images[zoomIndex];
   const track = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (track.current)
@@ -50,20 +66,47 @@ function ProductGallery({
         : "smooth",
     });
   }
+
+  function moveHoverZoom(
+    event: PointerEvent<HTMLButtonElement>,
+    imageId: string,
+  ) {
+    if (event.pointerType !== "mouse") return;
+    const slide = event.currentTarget;
+    const alreadyZooming = slide.dataset.hoverZoom === "true";
+    if (
+      !alreadyZooming &&
+      !window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches
+    )
+      return;
+
+    const { left, top, width, height } = slide.getBoundingClientRect();
+    const x = Math.max(0, Math.min(100, ((event.clientX - left) / width) * 100));
+    const y = Math.max(0, Math.min(100, ((event.clientY - top) / height) * 100));
+    slide.style.setProperty("--gallery-zoom-origin", `${x}% ${y}%`);
+    if (!alreadyZooming) {
+      slide.dataset.hoverZoom = "true";
+      setDetailedImageId(imageId);
+    }
+  }
+
+  function imageSource(url: string) {
+    return url.endsWith("catalog-placeholder.svg") ? presentation.image : url;
+  }
+
   return (
     <div className="product-gallery">
       <div className="gallery-main">
         <div
           className="product-image-track"
           ref={track}
-          onScroll={(event) =>
-            setActive(
-              Math.round(
-                event.currentTarget.scrollLeft /
-                  event.currentTarget.clientWidth,
-              ),
-            )
-          }
+          onScroll={(event) => {
+            const { scrollLeft, clientWidth } = event.currentTarget;
+            if (clientWidth > 0) {
+              const index = Math.round(scrollLeft / clientWidth);
+              setActive(Math.max(0, Math.min(index, images.length - 1)));
+            }
+          }}
           aria-label="Product photographs"
         >
           {images.map((image, index) => (
@@ -71,18 +114,20 @@ function ProductGallery({
               className="gallery-slide"
               key={image.id}
               aria-label={`Zoom image ${index + 1} of ${product.name}`}
-              onClick={() => setZoom(true)}
+              onClick={() => setZoomIndex(index)}
+              onPointerEnter={(event) => moveHoverZoom(event, image.id)}
+              onPointerMove={(event) => moveHoverZoom(event, image.id)}
+              onPointerLeave={resetHoverZoom}
+              onPointerCancel={resetHoverZoom}
             >
               <ResponsiveImage
-                src={
-                  image.url.endsWith("catalog-placeholder.svg")
-                    ? presentation.image
-                    : image.url
-                }
+                src={imageSource(image.url)}
                 alt={image.alt}
-                publicMedia={"publicMedia" in image ? image.publicMedia : undefined}
+                publicMedia={image.publicMedia}
                 preload={index === initial}
-                sizes="(max-width: 599px) 90vw, 50vw"
+                sizes={
+                  image.id === detailedImageId ? hoverZoomSizes : gallerySizes
+                }
               />
             </button>
           ))}
@@ -90,7 +135,7 @@ function ProductGallery({
         <button
           className="icon-button zoom-trigger"
           aria-label="Zoom current product image"
-          onClick={() => setZoom(true)}
+          onClick={() => setZoomIndex(active)}
         >
           <Expand size={20} />
         </button>
@@ -128,13 +173,9 @@ function ProductGallery({
             onClick={() => go(index)}
           >
             <ResponsiveImage
-              src={
-                image.url.endsWith("catalog-placeholder.svg")
-                  ? presentation.image
-                  : image.url
-              }
+              src={imageSource(image.url)}
               alt=""
-              publicMedia={"publicMedia" in image ? image.publicMedia : undefined}
+              publicMedia={image.publicMedia}
               sizes="72px"
             />
           </button>
@@ -145,8 +186,8 @@ function ProductGallery({
           Concept imagery. Actual product photography is pending.
         </p>
       ) : null}
-      {zoom ? (
-        <Modal title="A closer look." onClose={() => setZoom(false)}>
+      {zoomImage ? (
+        <Modal title="A closer look." onClose={() => setZoomIndex(null)}>
           <p className="panel-note">
             Scroll to explore the detail. Use your browser zoom to look closer.
           </p>
@@ -157,13 +198,9 @@ function ProductGallery({
           >
             <div className="zoom-canvas">
               <ResponsiveImage
-                src={
-                  images[active]?.url.endsWith("catalog-placeholder.svg")
-                    ? presentation.image
-                    : (images[active]?.url ?? presentation.image)
-                }
-                alt={images[active]?.alt ?? product.name}
-                publicMedia={product.images.find((image) => image.id === images[active]?.id)?.publicMedia}
+                src={imageSource(zoomImage.url)}
+                alt={zoomImage.alt}
+                publicMedia={zoomImage.publicMedia}
                 sizes="1200px"
               />
             </div>
@@ -267,6 +304,32 @@ export function ProductDetail({
                 </div>
               ) : null}
             </dl>
+          )}
+          {product.linkedVersions && product.linkedVersions.length > 1 && (
+            <div className="linked-product-versions" role="group" aria-label="Product versions">
+              <p>Colour or version</p>
+              <ul>
+                {product.linkedVersions.map((item) => {
+                  const choice = (
+                    <>
+                      {item.swatch && <span className="linked-version-swatch" style={{ backgroundColor: item.swatch }} aria-hidden="true" />}
+                      <span>{item.label}{!item.available && <small>Out of stock</small>}</span>
+                    </>
+                  );
+                  return (
+                    <li key={item.slug}>
+                      {item.slug === product.slug ? (
+                        <span className="linked-version-choice" aria-current="page">{choice}</span>
+                      ) : (
+                        <Link className="linked-version-choice" href={`/products/${item.slug}`} prefetch={false} title={item.name}>
+                          {choice}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
           {hasVariants ? (
             <div className="variant-picker">

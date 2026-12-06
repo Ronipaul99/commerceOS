@@ -1,5 +1,35 @@
 # Implementation status
 
+## Storefront product card widths - 6 December 2026
+
+- Set the shared card's cross-axis alignment to stretch. The older listing layout used start alignment, which let the inner frame and photo shrink to the width of each product's content.
+- Chromium verified equal card and photo frame widths for 12 mixed existing and imported products at 1440, 1024, and 390 px, and for 18 homepage cards at 1440 px. Workspace type checks passed.
+
+## QA50 catalogue import - 6 December 2026
+
+- Built a portable staging package with 50 original synthetic products and 62 individually generated studio images. The package contains product JSON, prompts, image checksums, the default homepage content template, and the SKU-by-scenario checklist. Published local coverage includes four jewellery types, eight occasion filters, eight homepage campaign collections, and the three baseline collections.
+- Imported through the Fastify admin flow into the dedicated local QA50 database. The first import created 50 products and 62 attached image assets, linked four finish pairs, and published 46 products plus the staging homepage. The second import added zero products, images, or links. Verified 58 public images over HTTP and public rejection of all four draft product routes.
+- The scoped tools type check, production web build, and 127 unit tests passed. Chromium verified 22 taxonomy and campaign destinations, six New Arrivals, four populated showcases, search, filters, pagination, desktop hover zoom, mobile swipe and tap zoom, finish switching, wishlist, bag identity, and variant availability and pricing. The ZIP was checked for 50 product files and all 62 image checksums.
+- Imported all 50 products and 62 images into the Neon database and OCI storage used by the existing VS Code storefront. Published all 50, including the four local QA drafts, and created seven collection records needed by the current collection pages. The existing catalogue and CMS content were preserved. The database contains 67 products and the storefront shows 66.
+- Verified all 50 product responses, all 62 image responses, four reciprocal linked finish pairs, and the current shop, category, collection, and product pages in Chromium. Four transient image-request retries were needed in the full HTTP check. Removed the temporary import files and isolated local QA setup after verification. Payment provider testing is outside this catalogue verification.
+
+## Linked product colours and finishes - 6 December 2026
+
+- Added an additive product version grouping migration and a **Linked versions** editor for linking separate products by name or SKU. Each member has a storefront label and optional colour swatch. Product pages link directly to other published members, show sold-out versions, and keep draft or archived versions private.
+- Validated Prisma and applied the migrations on disposable PostgreSQL instances. API and web type checks, web lint, the production web build, 127 unit tests, and 79 integration tests passed. Coverage includes reciprocal links, independent availability and pricing, old client edits, stale targets, and transactional rollback.
+- Verified real admin saves and storefront navigation at desktop and mobile widths. Chromium checks covered different images, prices and SKUs, prior variant reset, the selected product in the bag, hidden drafts, and cancelling or saving an unlink.
+- Verified a PostgreSQL backup and applied `20261206000000_product_linked_versions` to the database configured for the VS Code storefront. The product list and detail APIs returned HTTP 200 on ports 3000 and 4000. Chromium displayed all 16 published products in the catalogue count and loaded a product detail photo. The database retained 17 products, six orders, and one admin. Workspace type checks and all 127 unit tests passed. Release deployment remains pending.
+
+## Product gallery hover zoom - 6 December 2026
+
+- The product detail gallery now magnifies the photo by 1.8× around the mouse pointer and requests a sharper rendition on hover. Moving the pointer away restores the normal view. The existing click, tap, and keyboard zoom dialog opens the chosen photo.
+- The production web build, TypeScript check, lint, and all 127 unit tests passed. Chromium checks on the real product route with isolated fixtures covered legacy and public-media renditions, zoom tracking and reset, thumbnail and variant selection, reduced motion, keyboard focus restoration, and mobile swipe and tap. The 1440 px, 834 px, and 390 px layouts were visually reviewed. Live deployment and production CDN behaviour remain unverified.
+
+## CMS image prompt correction - 6 December 2026
+
+- The shared CMS and product image prompt now requests an original sRGB PNG or high-quality JPEG up to 5 MB. It preserves the placement composition and provides crop guidance for generators with fixed image sizes. The existing Fastify upload pipeline handles WebP conversion.
+- Web type checks, lint, and all 127 unit tests passed, including the current PNG/JPEG-to-WebP upload processing tests. An isolated Chromium check verified the desktop and mobile hero prompt previews, the mobile clipboard text, and the downloaded text file. Verification used the shared prompt component without a database or external image generator.
+
 ## Storefront coupons, reviews and product discovery - 23 November 2026
 
 - Enabled checkout coupons in the local configuration. Checkout renders the coupon field with its server settings and explains the delivery PIN requirement. Fastify continues to validate coupons and calculate discounts.

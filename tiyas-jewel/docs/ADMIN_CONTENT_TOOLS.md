@@ -55,6 +55,14 @@ JSON files are limited to 256 KB. Invalid JSON, unsupported versions/currency, u
 
 Image bytes are uploaded separately. Use exact filenames, including case, to automatically apply descriptions, image order and variant links from JSON. Pending files are listed and block saving until uploaded or explicitly removed from the import. Existing attached images are retained; matching descriptions are updated. Existing edit-screen exports use the displayed stored filenames, allowing re-import without uploading those images again. Variant SKU matching preserves existing identifiers and optimistic stock versions; use the normal form when renaming an existing SKU. The backend still enforces historical-variant, asset-ownership and stock concurrency safeguards.
 
+## Link separate products by colour or finish
+
+Open **Admin → Products**, create or edit one version, and find **Linked versions** under **Card & jewellery details**. Search by name or SKU and select **Link** beside the matching product. Set the storefront label and, if useful, a swatch for this product. When the match is unlinked, you can also set its label and swatch before saving. Choose **Save changes** or **Create product** to apply the link. To add another version, repeat the search from any product in the group.
+
+Each version has its own product page, gallery, price, SKU, stock, and purchasable options. Product pages show the switcher when at least two versions are published in active categories. A published sold-out version can still be opened. Use **Unlink this product** and save to remove one member from the group.
+
+The product edit API accepts an optional `linkedVersion` field. An omitted field preserves the existing link, and `null` detaches the current product. The public product detail response supplies `linkedVersions` when the switcher can be shown. Product JSON files continue to carry portable product details, with links managed in the admin form.
+
 ## Product and CMS image prompts
 
 Use **View image prompt** to inspect/copy the prompt or **Download prompt** for a text file. Attach the real product photograph to an image-capable AI tool and use that prompt. Prompts specify product fidelity, crop-safe composition, the established Tiyas palette and no baked-in UI/text/prices. They do not call an AI provider or upload photographs to a third party automatically. Review generated imagery against the real product before using it.
@@ -74,7 +82,7 @@ Use **View image prompt** to inspect/copy the prompt or **Download prompt** for 
 
 Hero prompts offer desktop/mobile selection. Under **Image sources & mobile composition**, **Upload mobile hero image** stores a dedicated crop without replacing the desktop image. Static pages also expose the prompt helper. Text-only/product-driven CMS sections do not request decorative imagery.
 
-The prompt requests a compressed sRGB WebP under 5 MB, preferably quality 85–88. AI tools vary in supported output formats and dimensions; the prompt explicitly asks them to state limitations rather than pretend to produce WebP. Renaming an extension is not conversion.
+The prompt requests an sRGB PNG or high-quality JPEG up to 5 MB. If the generator has a fixed canvas, it asks for crop-safe margins so the jewellery fits the requested aspect ratio. Upload the downloaded file with its original extension. Tiyas handles the WebP conversion on upload.
 
 The actual upload guarantee is enforced by the existing Fastify image pipeline: validate actual JPEG/PNG/WebP bytes and dimensions, reject unsupported/animated/oversized input, normalize orientation, resize within 2400 × 2400 without enlargement, strip source metadata and encode WebP at quality 88. Only generated UUID `.webp` objects are stored through the configured local/OCI adapter. CMS and products share this path. Prompt downloads contain no credentials or storage endpoints.
 

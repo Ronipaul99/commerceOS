@@ -41,6 +41,9 @@ model Product {
   description   String
   details       Json?
   tags          String[]            @default([])
+  versionGroupId String? @db.Uuid
+  versionLabel   String? @db.VarChar(80)
+  versionSwatch  String? @db.VarChar(7)
   pricePaise    Int
   compareAtPaise Int?
   sku           String? @unique
@@ -59,6 +62,7 @@ model Product {
   @@index([categoryId])
   @@index([active, featured])
   @@index([tags], type: Gin)
+  @@index([versionGroupId])
 }
 
 model ProductImage {

@@ -113,6 +113,6 @@ EXCLUDE
 No text, typography, logos, watermark, stars, ratings, price, sale badge, buttons, borders, collage, user-interface mockup or product card. Do not crop off jewellery details or replace the product with a similar design.
 
 DELIVERABLE
-Return a single downloadable, compressed WebP image in sRGB, preferably quality 85–88, at the canvas size above, under 5 MB, without metadata or an additional frame. Preserve aspect ratio; do not stretch. If this tool cannot export WebP or the exact size, return its highest-quality supported image at the requested ratio and state the limitation. Upload that original output to Tiyas; its backend validates the image and converts it to compressed WebP automatically. Renaming a PNG or JPEG to .webp is not conversion.
+Return one downloadable sRGB image as PNG or high-quality JPEG, 5 MB or smaller. Aim for the canvas size and aspect ratio above. If the exact canvas is unavailable, use the closest supported size and leave enough margin to crop to the requested ratio without cutting off the jewellery. Do not stretch the image. Keep the original file extension.
 `;
 }

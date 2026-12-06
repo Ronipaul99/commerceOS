@@ -130,10 +130,12 @@ export function Onboarding() {
       if (action.kind === "save" || action.kind === "skip") {
         next = await api.saveOnboardingStep(action.step, action.kind === "save" ? { action: "SAVE", draft: action.draft }
           : { action: "SKIP_OPTIONAL", task: action.task }, options);
-      } else if (action.kind === "validate") {
-        next = { ...progress, ...await api.validateOnboarding({}, options) };
       } else {
-        await api.activateOnboarding({ evidenceVersion: evidenceVersion!, acknowledgment: true }, options);
+        if (action.kind === "validate") {
+          await api.validateOnboarding({}, options);
+        } else {
+          await api.activateOnboarding({ evidenceVersion: evidenceVersion!, acknowledgment: true }, options);
+        }
         next = await api.getOnboarding({ workspaceContextVersion, signal });
       }
       if (signal?.aborted || latest.current !== view) return;

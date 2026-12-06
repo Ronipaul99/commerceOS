@@ -20,12 +20,14 @@ import {
   adminAssetSchema,
   adminOptionsSchema,
   type AdminProduct,
+  type AdminLinkedVersionInput,
   type ProductTransfer,
 } from "@tiyas/shared";
 import { adminOkSchema } from "@/lib/admin-client";
 import { useAdmin } from "./shell";
 import { ProductJsonTools } from "./product-json-tools";
 import { ImagePromptHelper } from "./image-prompt-helper";
+import { LinkedProductVersions } from "./linked-product-versions";
 import { useAdminActivity } from "./activity";
 type Options = z.infer<typeof adminOptionsSchema>["data"];
 type FormImage = {
@@ -86,6 +88,7 @@ export function AdminProductForm({
     size: product?.details?.size ?? "",
   });
   const [colors, setColors] = useState(product?.details?.colors ?? []);
+  const [linkedVersion, setLinkedVersion] = useState<AdminLinkedVersionInput | null | undefined>(product?.linkedVersion ?? undefined);
   const [images, setImages] = useState<FormImage[]>(
     product?.images.map((i) => ({
       id: i.id,
@@ -445,6 +448,7 @@ export function AdminProductForm({
                   ? false
                   : form.active,
               featured: form.featured,
+              linkedVersion,
               details: {
                 ...(form.subtitle.trim()
                   ? { subtitle: form.subtitle.trim() }
@@ -657,8 +661,7 @@ export function AdminProductForm({
           <section className="admin-panel admin-product-facts">
             <h2>Card &amp; jewellery details</h2>
             <p className="admin-muted">
-              Use confirmed specifications. Empty fields are hidden. Colours
-              describe the product; purchasable options still use variants.
+              Use confirmed specifications. Empty fields are hidden.
             </p>
             <div className="admin-form-grid">
               <label>
@@ -753,6 +756,7 @@ export function AdminProductForm({
                 </button>
               </div>
             ))}
+            <LinkedProductVersions product={product} productName={form.name} colours={colors} value={linkedVersion} onChange={setLinkedVersion} />
           </section>
           <section className="admin-panel admin-product-publish">
             <h2>

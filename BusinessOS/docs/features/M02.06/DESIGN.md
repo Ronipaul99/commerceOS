@@ -31,6 +31,8 @@ Persist `NOT_STARTED → IN_PROGRESS → READY_FOR_REVIEW → ACTIVE` for the wi
 
 Each of the ten required steps reports `NOT_STARTED`, `IN_PROGRESS`, `COMPLETE` or `BLOCKED`. The separate optional tasks report `SKIPPED` once saved. Required steps become complete when the applicable machine checks pass, including any approved alternative. Missing mandatory settings link to the owning screen where available. Draft, saved, skipped, blocker, stale, unavailable, expired-session and forbidden states have explicit text. A lost write response can retry with the original key. On version conflict, loading the latest revision preserves the current edits when the membership is still selected. Use keyboard-operable sections, visible field errors, returned focus and a one-column mobile layout.
 
+After checking readiness, the wizard reloads the progress resource for the same selected workspace. The checklist, step indicators, and progress count use that single snapshot. Unsaved inputs remain in the current form.
+
 ## 3. Domain ownership
 
 Onboarding owns `readProgress`, `saveStep`, `validate` and `requestActivation`. Consume membership, profile, branch, stock, import, permissions and transaction attestations through typed trust boundaries. Client-supplied booleans, imported CSV contents and pending profile proposals cannot satisfy a check. Profile publication and maker-checker remain with M02.05. Branch stock and fulfilment locations come from M02.03. The Tenant module owns the `DRAFT → ACTIVE` write through a scoped transaction-bound command. The current service creates drafts and has no such command today. [Tenant design](../M02.02/DESIGN.md) · [Profile design](../M02.05/DESIGN.md)

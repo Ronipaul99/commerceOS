@@ -1,5 +1,28 @@
 # M02.06 verification
 
+## Current branch requalification
+
+**Result** `PASS_REVIEW_REQUIRED` for the synthetic wizard on `businessos/m02-01` at `2802fdb294add4693f4dad89fa18dd62b5fd1df6` plus the local readiness-display correction. Checked on 5 December 2026 IST. The tracker remains `IN_REVIEW`.
+
+| Check | Command and observed result |
+| --- | --- |
+| Reproduction | The added browser assertion failed on the original web build. The server marked Team and sales channels unavailable, while the wizard navigation still showed Complete. The native suite passed in that run. |
+| API and web builds | `pnpm.cmd --filter @businessos/api build` and `pnpm.cmd --filter @businessos/business-web build --webpack` passed. |
+| Static and contract checks | `pnpm.cmd typecheck` passed all 14 tasks. `pnpm.cmd lint` found zero dependency violations. `pnpm.cmd exec eslint tests/onboarding --max-warnings 0`, `node scripts/contracts/generate.mjs --check --base-ref (git rev-parse HEAD)`, and `git -c core.safecrlf=false diff --check` passed. |
+| Prisma, contracts and security | `pnpm.cmd --filter @businessos/database db:validate` passed. `node --test --test-concurrency=1 tests/contracts/http.test.mjs tests/security/http.test.mjs` passed 10 tests. `node scripts/security/scan-secrets.mjs`, with `GITLEAKS_BIN` set to `.turbo/m02-01/scanner/gitleaks.exe`, passed for 971 files and detected the synthetic positive control with findings redacted. |
+| `M026-01` through `M026-06` | The command below passed both suites with zero failures or skips. The native suite used disposable PostgreSQL 17.9, applied migrations, checked schema drift, and exercised save and resume, readiness failures, tenant isolation, and one-time activation. The browser verified the step label and count when readiness was lost and restored. Desktop and mobile captures were reviewed. [Desktop](../../../.turbo/m0206-readiness-refresh/onboarding-desktop.png) · [Mobile](../../../.turbo/m0206-readiness-refresh/onboarding-mobile.png) |
+| Local performance measurement | Eight authenticated reads and the query measurement took 1126.8 ms in the final fixture run. PostgreSQL reported 0.225 ms for the ten-row lookup. Hosted load is `NOT_RUN`. |
+
+```powershell
+Remove-Item Env:M0104_ADMIN_URL -ErrorAction SilentlyContinue
+$env:M0202_PLAYWRIGHT_MODULE=(Get-ChildItem -Path "$env:LOCALAPPDATA/npm-cache/_npx/*/node_modules/playwright/index.mjs" | Select-Object -First 1 -ExpandProperty FullName)
+$env:M0202_OPENSSL='C:/Program Files/Git/usr/bin/openssl.exe'
+$env:M0206_EVIDENCE_DIR=(Join-Path (Get-Location).Path '.turbo/m0206-readiness-refresh')
+node --test --test-concurrency=2 tests/onboarding/native.test.mjs tests/onboarding/browser.test.mjs
+```
+
+The correction uses existing API routes and schema. It adds no data, permissions or event changes. Rollback can restore the previous compatible web build. Final human review, M02.05 hosted prerequisite evidence, full `SC-01` with authoritative import, inventory, sale and receipt results, and hosted `RG1` acceptance remain pending. Hosted rollout and rollback were `NOT_RUN`.
+
 ## Local implementation verification
 
 **Result** `PASS_REVIEW_REQUIRED` for synthetic M02.06. The tracker is `IN_REVIEW`. Full `SC-01`, staging qualification and the `RG1` milestone gate are pending.

@@ -43,8 +43,9 @@ describe("HTTP foundation", () => {
     }
   });
   it("returns a stable 404 and has no public mutation routes", async () => {
+    const tx = { product: { findFirst: vi.fn().mockResolvedValue(null) } };
     const app = await appFor({
-      product: { findFirst: vi.fn().mockResolvedValue(null) },
+      $transaction: vi.fn((query: (transaction: typeof tx) => unknown) => query(tx)),
     });
     expect((await app.inject("/api/v1/products/unknown")).statusCode).toBe(404);
     for (const method of ["POST", "PUT", "PATCH", "DELETE"] as const)
