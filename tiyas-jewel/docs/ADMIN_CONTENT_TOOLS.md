@@ -61,13 +61,14 @@ Owners and admins can open **Content (CMS) → Billing Details**. Save the regis
 
 Fastify requires a saved billing profile before a product can become active or a new or renamed active SKU can go live. Drafts, archival, and edits that keep existing live SKUs are still available. Existing live products remain published. The protected `GET` and `PUT /api/v1/admin/billing` endpoints read and save the profile. The save uses a version check to protect against stale edits.
 
-## Select Google reviews for the homepage
+## Feature Google reviews on the homepage
 
-1. Enable Places API (New) and billing on the Google Cloud project. Set the API-only `GOOGLE_PLACES_API_KEY` and the Tiyas Jewel `GOOGLE_PLACE_ID`. Turn on `HOMEPAGE_REVIEWS_ENABLED` and restart Fastify. Ensure the store's public Terms of Use and Privacy Policy include the required Google links before enabling the integration for shoppers. [Google attribution and policy requirements](https://developers.google.com/maps/documentation/places/web-service/policies)
-2. Open **Content (CMS) → Homepage → Customer Reviews**. Add the section if the current draft lacks it. Choose **Load Google reviews**, select the reviews, and enable the section. Google returns up to five candidates. Review text requests use the Enterprise + Atmosphere billing tier. [Google Place Details](https://developers.google.com/maps/documentation/places/web-service/place-details)
-3. Choose **Publish Changes**. Draft saves and the private preview leave the public selection as it was. To remove a review, clear its checkbox and publish the update.
+1. In Google Maps, open an individual review and choose **Share review**, then copy its link. [Google review sharing instructions](https://support.google.com/business/answer/3474050)
+2. Open **Content (CMS) → Homepage → Customer Reviews**. Add the link, reviewer name, original review text, star rating, and optional date and reviewer-approved photo. Use **Edit** to fill in details for a previously added link, then select **Update review**.
+3. Enter the Google Maps business listing link, overall rating, and total review count in **Google rating**, then select **Update Google rating**. The optional five star-level counts must add up to the Google total. Ratings and counts are maintained in the CMS.
+4. Enable the section, check **Preview**, and choose **Publish Changes**. The storefront shows the published entries and links back to the original reviews and listing.
 
-The CMS stores only one-way approval references tied to the selected content. It fetches review text and author attribution from Google when needed, with `no-store` on the review endpoints. The homepage filters the current Google response against published choices and links each card to its source. An edited review requires a fresh approval. Reviews that leave Google's returned set disappear from the homepage while unavailable. An empty approved selection skips the Google request. This uses the existing CMS document storage and requires no additional migration.
+The Google Maps share URL does not fill the fields automatically. Photos use the existing CMS media upload. Reviews without a photo show initials when the review details are present. Existing links continue to work before their details are entered. No Google Cloud API key is required for this workflow.
 
 ## Link separate products by colour or finish
 

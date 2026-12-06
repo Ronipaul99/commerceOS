@@ -8,7 +8,7 @@ import {
   ReceiptText,
   Mail,
 } from "lucide-react";
-import type { ContentSection, GoogleReview, HomepageContent } from "@tiyas/shared";
+import type { ContentSection, HomepageContent } from "@tiyas/shared";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { LotusMark } from "@/components/storefront/brand-mark";
 import { NewsletterForm } from "@/components/storefront/newsletter-form";
@@ -145,17 +145,9 @@ async function Showcases({ section: s }: { section: ContentSection }) {
     </div>
   );
 }
-function Section({ section: s, previewReviews }: { section: ContentSection; previewReviews?: GoogleReview[] }) {
+function Section({ section: s }: { section: ContentSection }) {
   if (s.kind === "reviews")
-    return s.googleReviewApprovals?.length ? (
-      <Suspense fallback={null}>
-        <HomeReviews
-          title={s.title}
-          sectionId={s.id}
-          previewItems={previewReviews?.filter((review) => s.googleReviewApprovals?.includes(review.approval))}
-        />
-      </Suspense>
-    ) : null;
+    return <HomeReviews section={s} />;
   if (s.kind === "reels")
     return (
       <Suspense fallback={null}>
@@ -392,11 +384,9 @@ function Section({ section: s, previewReviews }: { section: ContentSection; prev
 export function ContentHomepage({
   content,
   previewSectionId,
-  previewReviews,
 }: {
   content: HomepageContent;
   previewSectionId?: string;
-  previewReviews?: GoogleReview[];
 }) {
   const sections =
     previewSections(withExperienceSections(content), previewSectionId) ?? [];
@@ -417,10 +407,10 @@ export function ContentHomepage({
             }
             role={s.id === previewSectionId ? "region" : undefined}
           >
-            <Section section={s} previewReviews={previewReviews} />
+            <Section section={s} />
           </div>
         ) : (
-          <Section key={s.id} section={s} previewReviews={previewReviews} />
+          <Section key={s.id} section={s} />
         ),
       )}
       <p className="tj-campaign-disclosure tj-shell">

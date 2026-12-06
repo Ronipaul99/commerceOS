@@ -2,7 +2,32 @@ import { z } from "zod";
 import { slugSchema } from "./catalog.js";
 import { contentImagePaths } from "../content-assets.js";
 import { publicMediaManifestSchema } from "./public-media.js";
-import { googleReviewApprovalSchema } from "./experience.js";
+
+export const googleReviewUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port)
+      return false;
+    const { hostname, pathname } = url;
+    if (hostname === "maps.app.goo.gl")
+      return /^\/[A-Za-z0-9_-]+\/?$/.test(pathname);
+    if (hostname === "g.co") return /^\/kgs\/[A-Za-z0-9_-]+\/?$/.test(pathname);
+    if (hostname === "goo.gl")
+      return /^\/maps\/[A-Za-z0-9_-]+\/?$/.test(pathname);
+    return (
+      [
+        "google.com",
+        "www.google.com",
+        "maps.google.com",
+        "www.google.co.in",
+        "maps.google.co.in",
+      ].includes(hostname) && /^\/maps(?:\/|$)/.test(pathname)
+    );
+  }, "Enter a Google Maps link copied with Share review.");
 
 /** Only storefront paths. No protocols, escapes, admin/API routes or script URLs. */
 export const storefrontHrefSchema = z
@@ -26,6 +51,48 @@ export const contentImageSchema = z
       (contentImagePaths as readonly string[]).includes(v),
     "Choose a local campaign image or upload an image",
   );
+export const googleReviewLinkSchema = z
+  .object({
+    label: z.string().trim().min(1, "Enter the reviewer's name.").max(80),
+    url: googleReviewUrlSchema,
+    details: z
+      .object({
+        comment: z
+          .string()
+          .trim()
+          .min(1, "Enter the original review.")
+          .max(4000),
+        stars: z.number().int().min(1).max(5),
+        date: z.iso.date().optional(),
+        photo: contentImageSchema.default(""),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type GoogleReviewLink = z.infer<typeof googleReviewLinkSchema>;
+
+const ratingCount = z.number().int().min(0).max(100_000_000);
+export const googleReviewSummarySchema = z
+  .object({
+    rating: z.number().min(1).max(5).multipleOf(0.1),
+    count: ratingCount.min(1),
+    starCounts: z
+      .tuple([ratingCount, ratingCount, ratingCount, ratingCount, ratingCount])
+      .optional(),
+  })
+  .strict()
+  .refine(
+    ({ count, starCounts }) =>
+      !starCounts || starCounts.reduce((sum, n) => sum + n, 0) === count,
+    {
+      path: ["starCounts"],
+      message:
+        "The five star counts must add up to the total Google review count.",
+    },
+  );
+export type GoogleReviewSummary = z.infer<typeof googleReviewSummarySchema>;
+
 const text = z.string().trim().max(300);
 export const contentItemSchema = z
   .object({
@@ -66,7 +133,14 @@ export const contentSectionSchema = contentItemSchema
   .extend({
     kind: z.enum(contentSectionKinds),
     recordIds: z.array(z.string().min(1).max(120)).max(24).default([]),
-    googleReviewApprovals: z.array(googleReviewApprovalSchema).max(5).optional(),
+    // Older CMS documents can still be read and saved after the API integration retires.
+    googleReviewApprovals: z
+      .array(z.string().regex(/^[a-f0-9]{64}$/))
+      .max(5)
+      .optional(),
+    googleReviewLinks: z.array(googleReviewLinkSchema).max(24).optional(),
+    googleReviewSummary: googleReviewSummarySchema.optional(),
+    googleReviewsUrl: googleReviewUrlSchema.optional(),
     items: z.array(contentItemSchema).max(24).default([]),
   })
   .strict();
@@ -89,6 +163,25 @@ export const homepageContentSchema = z
         path: ["sections"],
       });
     for (const [i, s] of v.sections.entries()) {
+      if (s.kind !== "reviews" && (s.googleReviewSummary || s.googleReviewsUrl))
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "Google ratings and listing links belong in Customer Reviews.",
+          path: ["sections", i],
+        });
+      if (
+        s.googleReviewLinks?.length &&
+        (s.kind !== "reviews" ||
+          new Set(s.googleReviewLinks.map(({ url }) => url)).size !==
+            s.googleReviewLinks.length)
+      )
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "Add unique Google review links to a Customer Reviews section.",
+          path: ["sections", i, "googleReviewLinks"],
+        });
       for (const [n, item] of [s, ...s.items].entries())
         if (item.image && !item.alt.trim())
           ctx.addIssue({
@@ -189,7 +282,12 @@ export const contentDocumentsResponseSchema = z.object({
 });
 export const publicContentResponseSchema = z.object({
   data: contentValueSchema.nullable(),
-  media: z.record(z.string().regex(/^\/images\/uploads\/[a-f0-9-]{36}\.webp$/), publicMediaManifestSchema).optional(),
+  media: z
+    .record(
+      z.string().regex(/^\/images\/uploads\/[a-f0-9-]{36}\.webp$/),
+      publicMediaManifestSchema,
+    )
+    .optional(),
 });
 export type ContentValue = z.infer<typeof contentValueSchema>;
 export type ContentSection = z.infer<typeof contentSectionSchema>;

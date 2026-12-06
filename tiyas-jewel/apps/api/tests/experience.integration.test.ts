@@ -6,7 +6,6 @@ import {
   describe,
   it,
   expect,
-  vi,
 } from "vitest";
 import { randomUUID, randomBytes } from "node:crypto";
 import sharp from "sharp";
@@ -39,8 +38,6 @@ const config = parseEnv({
   COUPONS_ENABLED: "true",
   REVIEWS_ENABLED: "true",
   HOMEPAGE_REVIEWS_ENABLED: "true",
-  GOOGLE_PLACE_ID: "test-google-place",
-  GOOGLE_PLACES_API_KEY: "test-google-key",
   REELS_ENABLED: "true",
   REVIEW_OTP_SECRET: randomBytes(32).toString("hex"),
 });
@@ -252,66 +249,67 @@ async function feedback(kind: "PRODUCT" | "STORE" = "PRODUCT", expected = 200) {
   return { id, payload, error: response.json().error?.code };
 }
 describe("customer experience and commerce guarantees", () => {
-  it("shows only published Google review approvals and hides revised or unavailable reviews", async () => {
-    const googleFixture = (name: string, text: string) => ({
-      name: `places/test-google-place/reviews/${name}`,
-      rating: 5,
-      originalText: { text },
-      googleMapsUri: `https://www.google.com/maps/reviews/${name}`,
-      authorAttribution: { displayName: name },
-    });
-    const original = googleFixture("Asha", "Original review text");
-    const unapproved = googleFixture("Neha", "This review was never selected");
-    const google = vi.fn(async () => Response.json({ reviews: [original, unapproved] }));
-    vi.stubGlobal("fetch", google);
-    const publicUrl = "/api/v1/homepage/google-reviews/google-fixture-reviews";
-    const adminUrl = "/api/v1/admin/content/google-reviews";
+  it("validates Google review links and exposes only published homepage selections", async () => {
+    const legacy = { label: "Earlier review link", url: "https://maps.app.goo.gl/LegacyReview" };
+    const link = {
+      label: "Test reviewer",
+      url: "https://maps.app.goo.gl/ExampleReview",
+      details: { comment: "Test review text.", stars: 5, date: "2026-11-13", photo: "" },
+    };
+    const summary = { rating: 4.8, count: 10, starCounts: [8, 2, 0, 0, 0] };
+    const value = {
+      type: "homepage",
+      content: { sections: [{
+        id: "google-fixture-reviews",
+        kind: "reviews",
+        title: "Google reviews",
+        googleReviewLinks: [link, legacy],
+        googleReviewSummary: summary,
+        googleReviewsUrl: "https://www.google.com/maps/place/Tiyas",
+      }] },
+    };
     const document = await app.db.contentDocument.findUnique({
       where: { key: "homepage" },
       include: { assets: true },
     });
+    const publicUrl = "/api/v1/content/homepage";
+    const original = (await app.inject(publicUrl)).json().data;
+    const contentWithLinks = (googleReviewLinks: Array<typeof link | typeof legacy>) => ({
+      ...value, content: { sections: [{ ...value.content.sections[0]!, googleReviewLinks }] },
+    });
+    const save = (publish: boolean, version: number, next = value) => app.inject({
+      method: publish ? "POST" : "PUT",
+      url: publish ? "/api/v1/admin/content/homepage/publish" : "/api/v1/admin/content/homepage",
+      headers: headers(),
+      payload: { version, value: next, ...(publish ? { published: true } : {}) },
+    });
     try {
-      expect((await app.inject(adminUrl)).statusCode).toBe(401);
-      const feed = await app.inject({ url: adminUrl, headers: headers() });
-      expect(feed.statusCode).toBe(200);
-      expect(feed.headers["cache-control"]).toBe("no-store");
-      const approval = feed.json().data[0].approval;
-      expect(approval).toMatch(/^[a-f0-9]{64}$/);
-      const value = {
-        type: "homepage",
-        content: { sections: [{ id: "google-fixture-reviews", kind: "reviews", title: "Google reviews", googleReviewApprovals: [approval] }] },
+      for (const url of ["javascript:alert(1)", "https://maps.app.goo.gl.example.org/Fake", "https://www.google.com/url?q=https://example.org"]) {
+        const invalid = await save(false, document?.version ?? 0, contentWithLinks([{ ...link, url }]));
+        expect(invalid.statusCode).toBe(400);
+      }
+      expect((await save(false, document?.version ?? 0, contentWithLinks([link, link]))).statusCode).toBe(400);
+      const invalidSummary = {
+        ...value,
+        content: { sections: [{ ...value.content.sections[0]!, googleReviewSummary: { ...summary, count: 11 } }] },
       };
-      const save = (publish: boolean, version: number, next = value) => app.inject({
-        method: publish ? "POST" : "PUT",
-        url: `/api/v1/admin/content/homepage${publish ? "/publish" : ""}`,
-        headers: headers(),
-        payload: { version, value: next, ...(publish ? { published: true } : {}) },
-      });
+      expect((await save(false, document?.version ?? 0, invalidSummary)).statusCode).toBe(400);
       const draft = await save(false, document?.version ?? 0);
       expect(draft.statusCode, draft.body).toBe(200);
-      google.mockClear();
-      expect((await app.inject(publicUrl)).json().data).toEqual([]);
-      expect(google).not.toHaveBeenCalled();
-
+      expect((await app.inject(publicUrl)).json().data).toEqual(original);
       const published = await save(true, draft.json().data.version);
       expect(published.statusCode, published.body).toBe(200);
-      expect(published.body).not.toContain(original.originalText.text);
-      const publicFeed = await app.inject(publicUrl);
-      expect(publicFeed.headers["cache-control"]).toBe("no-store");
-      expect(publicFeed.json().data).toEqual([expect.objectContaining({ approval, text: original.originalText.text })]);
-      expect(publicFeed.body).not.toContain(unapproved.originalText.text);
-      google.mockImplementationOnce(async () => Response.json({ reviews: [googleFixture("Asha", "Edited content"), unapproved] }));
-      expect((await app.inject(publicUrl)).json().data).toEqual([]);
-      google.mockImplementationOnce(async () => Response.json({ reviews: [unapproved] }));
-      expect((await app.inject(publicUrl)).json().data).toEqual([]);
-
-      const cleared = { ...value, content: { sections: [{ ...value.content.sections[0]!, googleReviewApprovals: [] }] } };
-      expect((await save(true, published.json().data.version, cleared)).statusCode).toBe(200);
-      google.mockClear();
-      expect((await app.inject(publicUrl)).json().data).toEqual([]);
-      expect(google).not.toHaveBeenCalled();
+      expect((await app.inject(publicUrl)).json().data.content.sections[0]).toMatchObject({
+        googleReviewLinks: [link, legacy],
+        googleReviewSummary: summary,
+        googleReviewsUrl: "https://www.google.com/maps/place/Tiyas",
+      });
+      const removed = await save(false, published.json().data.version, contentWithLinks([]));
+      expect((await app.inject(publicUrl)).json().data.content.sections[0].googleReviewLinks).toEqual([link, legacy]);
+      expect((await save(true, removed.json().data.version, contentWithLinks([]))).statusCode).toBe(200);
+      expect((await app.inject(publicUrl)).json().data.content.sections[0].googleReviewLinks).toEqual([]);
+      expect((await app.inject("/api/v1/homepage/google-reviews/google-fixture-reviews")).statusCode).toBe(404);
     } finally {
-      vi.unstubAllGlobals();
       if (!document) await app.db.contentDocument.deleteMany({ where: { key: "homepage" } });
       else await app.db.$transaction(async (tx) => {
         await tx.contentDocument.update({

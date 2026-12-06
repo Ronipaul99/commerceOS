@@ -1,0 +1,27 @@
+# Stage 06 Tiyas Jewel development deployment behind the VM's existing ingress.
+name: tiyas-jewel-dev
+
+services:
+  db:
+    profiles: ["local-db"]
+  migrate:
+    profiles: ["local-db"]
+  seed:
+    profiles: ["local-db"]
+  api:
+    image: ${TIYAS_VM_API_IMAGE:?Set the Tiyas Jewel ARM64 API release image}
+    depends_on: !reset {}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set the restricted Tiyas Jewel runtime database URL}
+      CORS_ORIGINS: ${SITE_PUBLIC_URL:?Set the HTTPS storefront origin}
+    mem_limit: 640m
+    cpus: 1.0
+  web:
+    image: ${TIYAS_VM_WEB_IMAGE:?Set the Tiyas Jewel ARM64 web release image}
+    build:
+      args:
+        SITE_PUBLIC_URL: ${SITE_PUBLIC_URL:?Set the HTTPS storefront origin}
+    ports: !override
+      - "${TIYAS_VM_BIND_ADDRESS:?Set the private ingress bridge gateway}:${TIYAS_VM_WEB_PORT:-3180}:3000"
+    mem_limit: 512m
+    cpus: 1.0

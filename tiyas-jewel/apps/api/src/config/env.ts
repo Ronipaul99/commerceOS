@@ -29,8 +29,6 @@ const envSchema = z
     ADMIN_SESSION_HOURS: z.coerce.number().int().min(1).max(24).default(8),
     REVIEWS_ENABLED: bool,
     HOMEPAGE_REVIEWS_ENABLED: bool,
-    GOOGLE_PLACE_ID: optionalSecret(z.string().trim().regex(/^[A-Za-z0-9_-]{1,300}$/)),
-    GOOGLE_PLACES_API_KEY: optionalSecret(z.string().trim().min(1).max(256)),
     COUPONS_ENABLED: bool,
     REELS_ENABLED: bool,
     PUBLIC_MEDIA_CACHE_ENABLED: bool,

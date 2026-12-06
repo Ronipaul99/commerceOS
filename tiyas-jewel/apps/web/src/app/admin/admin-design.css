@@ -2332,3 +2332,18 @@
     gap: 10px;
   }
 }
+
+.cms-google-review-fields {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #eadbd4;
+  border-radius: 10px;
+}
+.cms-google-review-fields h3,
+.cms-google-review-fields p { margin: 0; }
+.cms-google-review-fields summary { cursor: pointer; }
+.cms-google-review-fields details > div { margin-top: 10px; }
+.cms-google-review-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr)); }
+.cms-google-review small { display: block; margin-top: 3px; }
+.cms-google-review-avatar { flex: none; border-radius: 50%; object-fit: cover; }

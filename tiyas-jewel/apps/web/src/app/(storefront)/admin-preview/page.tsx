@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { contentDocumentResponseSchema, contentKeySchema, googleReviewsResponseSchema } from "@tiyas/shared";
+import { contentDocumentResponseSchema, contentKeySchema } from "@tiyas/shared";
 import { adminGet } from "@/lib/admin-server";
 import { ContentHomepage } from "@/features/home/content-homepage";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -37,10 +37,6 @@ export default async function Page({
     data?.draft.type === "homepage"
       ? data.draft.content.sections.find((s) => s.id === sectionId)
       : undefined;
-  const previewReviews = data?.draft.type === "homepage" &&
-    previewSections(data.draft.content, sectionId)?.some((section) => section.kind === "reviews" && section.googleReviewApprovals?.length)
-    ? (await adminGet("/content/google-reviews", googleReviewsResponseSchema).catch(() => null))?.data ?? []
-    : [];
   return (
     <>
       <div className="content-preview-toolbar">
@@ -75,7 +71,6 @@ export default async function Page({
           <ContentHomepage
             content={data.draft.content}
             previewSectionId={sectionId}
-            previewReviews={previewReviews}
           />
           {sectionId && <PreviewFocus sectionId={sectionId} />}
         </>

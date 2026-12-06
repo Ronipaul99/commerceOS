@@ -113,32 +113,234 @@
   margin-block: 6px;
   overflow-wrap: anywhere;
 }
-.experience-home-reviews .tj-product-rail > .experience-review {
-  flex: 0 0 min(360px, 82vw);
-  width: auto;
-  min-height: 210px;
+.tj-google-reviews {
+  position: relative;
+  isolation: isolate;
+  padding-block: clamp(38px, 4.5vw, 72px);
+  background: #fbf0e9;
+  color: #341a17;
 }
-.google-review-selection {
-  color: #62544f;
-  font-size: 13px;
-  margin-top: 5px;
+.tj-google-reviews::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: linear-gradient(90deg, #fff7f160, #fff9f3d9 24% 78%, #fff7f130),
+    url("/images/purchase/ivory-silk-jasmine.webp") center / cover;
+  transform: scaleX(-1);
+  pointer-events: none;
 }
-.google-maps-attribution {
-  color: #5e5e5e;
-  font: 400 13px/1.4 Roboto, Arial, sans-serif;
+.tj-google-reviews > .tj-shell { max-width: 1530px; }
+.tj-review-intro { text-align: center; margin-bottom: clamp(24px, 3vw, 40px); }
+.tj-review-intro > p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2vw, 26px);
+  margin: 0 0 12px;
+  text-transform: uppercase;
+  letter-spacing: .22em;
+  font-weight: 650;
+  font-size: clamp(11px, 1.35vw, 16px);
+  color: #753711;
+}
+.tj-review-intro > p::before,
+.tj-review-intro > p::after { content: ""; width: clamp(22px, 4vw, 64px); height: 1px; background: #be853f; }
+.tj-review-intro h2 {
+  margin: 0;
+  font: 400 clamp(33px, 4.2vw, 64px)/1.04 Georgia, serif;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.tj-review-intro h2 em { color: #870c33; }
+.tj-review-intro > span {
+  display: block;
+  margin-top: 12px;
+  color: #5a4747;
+  font-size: clamp(14px, 1.7vw, 21px);
+}
+.tj-review-scoreboard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(22px, 3.2vw, 46px);
+  width: min(100%, 1090px);
+  margin: 0 auto clamp(24px, 3vw, 38px);
+  padding: clamp(16px, 2.5vw, 28px);
+  border: 1px solid #eccbc8;
+  border-radius: 26px;
+  box-shadow: inset 0 0 0 1px #fff8f4, 0 12px 26px #6e29080b;
+  background: linear-gradient(115deg, #fae9e5cc, #fff8f4de 52%, #fae6e2cc);
+}
+.tj-review-source {
+  margin: 0;
+  font-size: clamp(18px, 2vw, 30px);
+  font-weight: 650;
+  line-height: 1.15;
+  color: #4d383d;
+}
+.tj-review-source span { display: block; }
+.tj-review-overall {
+  border-inline-start: 1px solid #e4b5a0;
+  padding-inline-start: clamp(22px, 4vw, 64px);
+  color: #533736;
+  text-align: center;
+}
+.tj-review-overall > p { margin: 0; font-size: clamp(17px, 2.6vw, 34px); line-height: 1; }
+.tj-review-overall > p strong {
+  font: 400 clamp(43px, 6vw, 78px)/.9 Georgia, serif;
+  color: #8b0c32;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.tj-review-overall .tj-review-count { margin-top: 7px; font-size: clamp(12px, 1.4vw, 17px); line-height: 1.3; }
+.tj-review-stars {
+  position: relative;
+  display: inline-block;
+  width: max-content;
+  color: #d6b29a;
+  letter-spacing: .075em;
+  line-height: 1.15;
   white-space: nowrap;
 }
-.google-review-author {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.tj-review-stars span + span { position: absolute; inset: 0 auto 0 0; overflow: hidden; color: #a76408; }
+.tj-review-overall .tj-review-stars { font-size: clamp(21px, 2.7vw, 34px); margin-top: 6px; }
+.tj-review-breakdown {
+  display: grid;
+  gap: 4px;
+  flex: 0 1 390px;
+  border-inline-start: 1px solid #e4b5a0;
+  padding: 0 0 0 clamp(22px, 3vw, 40px);
+  margin: 0;
+  list-style: none;
+  color: #4d383d;
+}
+.tj-review-breakdown li { display: grid; grid-template-columns: 2.1em 1fr 3em; align-items: center; gap: 8px; font-size: 14px; }
+.tj-review-breakdown li > :last-child { text-align: end; font-variant-numeric: tabular-nums; }
+.tj-review-gold { color: #a76408; }
+.tj-review-breakdown meter {
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  background: #f1e0da;
+  border: 0;
+  border-radius: 20px;
+}
+.tj-review-breakdown meter::-webkit-meter-bar { background: #f1e0da; height: 8px; border: 0; border-radius: 20px; }
+.tj-review-breakdown meter::-webkit-meter-optimum-value { height: 8px; background: #920c35; border-radius: 20px; }
+.tj-review-breakdown meter::-moz-meter-bar { height: 8px; background: #920c35; border-radius: 20px; }
+.tj-review-carousel { position: relative; }
+.tj-review-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 42px) / 4);
+  gap: 14px;
+  margin: 0;
+  padding: 4px 0 14px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+.tj-google-review-card {
   min-width: 0;
+  padding: clamp(14px, 1.5vw, 24px);
+  border: 1px solid #ead0c8;
+  border-radius: 21px;
+  background: #fff9f4ed;
+  box-shadow: inset 0 0 0 1px #fff9f5, 0 7px 13px #63240e0d;
+  scroll-snap-align: start;
   overflow-wrap: anywhere;
 }
-.google-review-author img {
+.tj-review-card-head { display: flex; align-items: flex-start; gap: 10px; }
+.tj-review-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
   flex: none;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
+  overflow: hidden;
+  background: #f1dbd2;
+  color: #771c34;
+  font-weight: 700;
 }
+.tj-review-avatar img { object-fit: cover; }
+.tj-review-byline { flex: 1; min-width: 0; }
+.tj-review-byline > strong { display: block; color: #2a1b20; }
+.tj-review-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 3px; }
+.tj-review-meta time { font-size: 12px; color: #655252; }
+.tj-review-source-link { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; color: #870c33; }
+.tj-review-source-link:hover { background: #f1dbd2; }
+.tj-google-review-card blockquote {
+  position: relative;
+  margin: 16px 0 0;
+  padding-left: 20px;
+  color: #302127;
+  font-size: clamp(13px, 1.25vw, 16px);
+  font-style: italic;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.tj-google-review-card blockquote::before {
+  position: absolute;
+  left: 0;
+  top: -.1em;
+  color: #a44360;
+  content: open-quote;
+  font: 30px/1 Georgia, serif;
+}
+.tj-review-link { display: inline-block; margin-top: 8px; color: #650f2a; text-decoration: underline; }
+.tj-review-controls { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.tj-review-dots { display: flex; align-items: center; }
+.tj-review-dots button, .tj-review-arrow { display: grid; place-items: center; border: 0; cursor: pointer; }
+.tj-review-dots button { width: 22px; height: 32px; background: transparent; }
+.tj-review-dots button::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #c4969a; }
+.tj-review-dots button[aria-current="true"]::after { background: #870c33; }
+.tj-review-arrow {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #ead0c8;
+  border-radius: 50%;
+  background: #fff9f4;
+  color: #870c33;
+}
+.tj-review-arrow:disabled { opacity: .45; cursor: default; }
+.tj-review-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: fit-content;
+  margin: 22px auto 0;
+  padding: 10px 24px;
+  border: 1px solid #8b0c32;
+  border-radius: 99px;
+  background: #fff9f4cb;
+  color: #870c33;
+  font-weight: 650;
+}
+.tj-review-all:hover { background: #f5e0db; }
+@media (min-width: 1100px) {
+  .tj-review-carousel { margin-inline: 46px; }
+  .tj-review-arrow { position: absolute; top: 45%; transform: translateY(-50%); }
+  .tj-review-arrow:first-child { left: -46px; }
+  .tj-review-arrow:last-child { right: -46px; }
+}
+@media (max-width: 1099px) { .tj-review-track { grid-auto-columns: calc((100% - 28px) / 3); } }
+@media (max-width: 767px) {
+  .tj-review-track { grid-auto-columns: calc((100% - 14px) / 2); }
+  .tj-review-scoreboard { flex-wrap: wrap; }
+  .tj-review-breakdown { flex-basis: 100%; border-inline-start: 0; border-top: 1px solid #e4b5a0; padding: 10px 0 0; }
+}
+@media (max-width: 560px) {
+  .tj-review-track { grid-auto-columns: 100%; }
+  .tj-google-reviews::before {
+    background-image: linear-gradient(#fff7f0ec, #fbf0e9e8), url("/images/purchase/ivory-silk-jasmine.webp");
+  }
+}
+
 .experience-filters {
   display: flex;
   gap: 12px;

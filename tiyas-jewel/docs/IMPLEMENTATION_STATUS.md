@@ -1,5 +1,11 @@
 # Implementation status
 
+## Oracle development storefront deployment - 7 December 2026
+
+- Deployed [dev.tiyasjewels.com](https://dev.tiyasjewels.com/) as the `tiyas-jewel-dev` Docker Compose project on the Oracle ARM64 VM. The API and web run in their own bridge network. Only the web is bound to the private ingress bridge address. The shared Nginx service was validated and gracefully reloaded for the new hostname, and the existing BusinessOS and WBS containers retained their previous identities and start times.
+- The native ARM64 image release `20261207-native` uses the existing Tiyas Jewel Neon database with a restricted runtime login and the existing OCI product media. Restored the approved private pre-release backup in a disposable database before applying `20261206001000_billing_profile`. Verified 67 products, six orders, and one admin before and after the migration.
+- Verified trusted HTTPS and the HTTP redirect, healthy containers and database, 66 published products, a product detail page and OCI product image, the admin login page and the unauthenticated API guard. Both neighboring hostnames returned HTTP 200 after cutover. The dedicated TLS renewal timer is enabled and the renewal dry run passed. Payments are disabled and Google Places credentials remain pending.
+
 ## Google Maps homepage review approvals - 7 December 2026
 
 - The CMS Customer Reviews section loads up to five live Google Places reviews. Admins select reviews in the draft and publish those selections. The homepage checks published approvals against the current Google response and displays the selected reviews with author credit and source links.
@@ -392,3 +398,13 @@ The user confirmed the bucket was recreated with the original name, `tiyas-jewel
 After the user saved the object statement and requested another test, live verification passed against the configured private bucket: uploaded a uniquely named 33380-byte WebP under `products/`, read it back and compared the bytes successfully, then successfully deleted only that temporary object. No existing images or database records were modified. This confirms the configured credentials and effective policy now support the storage adapter's required operations. The missing object permission statement explains the tested upload denial; bucket-read permission alone was insufficient.
 
 This qualification covers direct S3-compatible object upload/read/delete using the application's connection settings. An authenticated admin-portal upload and existing local-image migration were not exercised in this final check. Earlier notes describing live OCI access as unresolved are historical and superseded by this result.
+
+
+### Homepage Google Maps review links (7 December 2026)
+
+The homepage CMS now accepts a label and Google Maps share link for each selected review. Saving a draft keeps the link private, the admin preview renders the draft, and publishing controls what appears on the storefront. Empty review sections stay hidden. The former Places API fetch and credentials were removed from the application and deployment template. Older CMS documents remain readable. Add new share links for any reviews previously selected through the API. The existing JSON document format needs no migration.
+
+Verification passed for type checks, lint, 129 unit tests and 24 experience integration tests against an isolated PostgreSQL database. A Chromium walkthrough verified URL validation, draft privacy, private preview, publication and removal at 1440px and 390px. The test used a synthetic URL and checked its rendered destination without visiting Google Maps.
+
+
+Deployed the ARM64 API and web images to the existing `tiyas-jewel-dev` project. Both containers reported healthy. Public HTTPS checks passed for the homepage, admin login, API health and the 66-product catalog. The retired Google review feed returned HTTP 404. BusinessOS and WBS container IDs matched the pre-release snapshot. No homepage content was published on the live database during verification.

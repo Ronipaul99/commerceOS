@@ -1,23 +1,5 @@
 import { z } from "zod";
 
-export const googleReviewApprovalSchema = z.string().regex(/^[a-f0-9]{64}$/);
-const googleReviewLinkSchema = z.url({ protocol: /^https$/ });
-export const googleReviewSchema = z.object({
-  approval: googleReviewApprovalSchema,
-  rating: z.number().int().min(1).max(5),
-  text: z.string(),
-  published: z.string(),
-  url: googleReviewLinkSchema,
-  author: z.object({
-    name: z.string().min(1),
-    url: googleReviewLinkSchema.optional(),
-    photo: googleReviewLinkSchema.optional(),
-  }),
-});
-export const googleReviewsResponseSchema = z.object({
-  data: z.array(googleReviewSchema).max(5),
-});
-export type GoogleReview = z.infer<typeof googleReviewSchema>;
 
 const plain = (min: number, max: number) =>
   z

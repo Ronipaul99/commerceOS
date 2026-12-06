@@ -5,7 +5,7 @@ Implemented from [the approved plan](CUSTOMER_EXPERIENCE_IMPLEMENTATION_PLAN.md)
 ## Delivered behavior
 
 - The product page links to ratings and reviews. The private confirmation page lets the buyer review each purchased piece once an admin marks the order **Completed**. Only published reviews contribute to product and card ratings.
-- Store feedback uses the email-verified form at `/happy-customers#write-store-review`. The customer stories page has separate feedback filters and paginated consented stories. The homepage review section displays selected Google Maps reviews.
+- Store feedback uses the email-verified form at `/happy-customers#write-store-review`. The customer stories page has separate feedback filters and paginated consented stories. The homepage review section displays selected Google reviews and the listing rating entered in the CMS, with links to the original Google Maps content.
 - Administration: OWNER/ADMIN moderation and stories at `/admin/reviews`; coupon list/create/edit at `/admin/coupons`; CMS reel management on `/admin/content?tab=reels`. Existing sessions, CSRF checks, action overlay and responsive shell are reused. CONTENT_MANAGER can manage reels and select approved content but cannot moderate reviews or manage coupons.
 - Checkout: when `COUPONS_ENABLED=true`, the order column displays a coupon field on first render. Enter a delivery PIN before applying a code. Order confirmations, receipts and admin totals retain the backend-calculated discount.
 - Reels: CMS-managed Instagram Reel links and optimized posters. The shop-the-look dialog shows real catalog products and a Watch on Instagram link that opens in a new tab. Published entries require a valid Reel link, poster, rights confirmation, visual description or transcript, and at least one active product.
@@ -46,7 +46,7 @@ Uploads validate actual content and dimensions. The configured storage adapter h
 1. Back up the target PostgreSQL database and verify the restore procedure before applying migrations. Confirm the target belongs to this store. Do not reset or seed a shared/store database.
 2. Build shared contracts and generate Prisma: `npm.cmd run db:generate` and `npm.cmd run build:shared`.
 3. Apply the additive migrations with `npm.cmd run db:migrate`. The new migrations are `20261122090000_customer_experience`, `20261122091000_image_deduplication` and `20261122092000_image_alias_guard`. They preserve existing products/orders and replace the old zero-discount-only money constraint.
-4. Configure `REVIEWS_ENABLED`, `HOMEPAGE_REVIEWS_ENABLED`, `COUPONS_ENABLED` and `REELS_ENABLED` independently. They default to false. Set `REVIEWS_ENABLED=true` for private-order product reviews. To additionally enable email verification, set a separate random `REVIEW_OTP_SECRET` of at least 32 characters and configure the SMTP sender. Keep secrets in `.env` or secret storage.
+4. Configure `REVIEWS_ENABLED`, `COUPONS_ENABLED` and `REELS_ENABLED` independently. They default to false. Homepage Google Maps links are controlled by the published CMS section. Set `REVIEWS_ENABLED=true` for private-order product reviews. To additionally enable email verification, set a separate random `REVIEW_OTP_SECRET` of at least 32 characters and configure the SMTP sender. Keep secrets in `.env` or secret storage.
 5. In **Content (CMS) ? Shop Our Reels**, paste a public Instagram Reel link, upload a poster, enter a description, tag products, confirm permission and publish. Preview the placement from the homepage editor. Link validation checks format. Verify public availability on Instagram before publishing.
 6. Optionally set `SITE_PUBLIC_URL` to the real HTTPS storefront origin before building web. Without an approved origin, the sitemap is empty and no guessed production hostname is emitted. Existing preview `noindex` remains in place.
 7. Approve actual coupon terms/tax/shipping policy, SMTP delivery, genuine feedback/consent and approved Instagram Reel links and posters before enabling each feature. No example reviews, discounts or reels are inserted into the store by migrations.
@@ -65,8 +65,6 @@ All JSON endpoints use `/api/v1` and shared Zod contracts.
 | `POST /reviews/challenges`, `POST /reviews/challenges/verify` | Guest email code and subject-bound grant        |
 | `GET/POST /products/:slug/reviews`                            | Published product feedback / pending submission |
 | `GET/POST /store-reviews`                                     | Separate store feedback / pending submission    |
-| `GET /admin/content/google-reviews`                           | Live Google Places review candidates for the authenticated CMS |
-| `GET /homepage/google-reviews/:sectionId`                     | Live Google reviews matching the published homepage selections |
 | `GET /customer-stories`                                       | Published consented stories, bounded pagination |
 | `GET /reels`                                                  | Published, rights-confirmed reel records        |
 | Existing checkout quote/place endpoints                       | Optional coupon context; server prices only     |

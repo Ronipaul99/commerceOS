@@ -32,7 +32,6 @@ import { adminContent } from "./content.js";
 import { adminAccess } from "./access.js";
 import { adminEmail, type AdminEmail } from "../../integrations/admin-email.js";
 import { getBillingProfile, saveBillingProfile } from "../billing/profile.js";
-import { fetchGoogleReviews } from "../../integrations/google-reviews.js";
 export async function adminRoutes(
   app: FastifyInstance,
   options: { config: ApiConfig; storage?: ImageStorage; email?: AdminEmail },
@@ -144,9 +143,6 @@ export async function adminRoutes(
       ),
     }));
     protectedApp.get("/content", async () => content.list());
-    protectedApp.get("/content/google-reviews", {
-      config: { rateLimit: { max: 6, timeWindow: "1 minute" } },
-    }, async () => ({ data: await fetchGoogleReviews(options.config) }));
     protectedApp.get("/content/:key", async (req) =>
       content.get(contentKeySchema.parse((req.params as { key: string }).key)),
     );

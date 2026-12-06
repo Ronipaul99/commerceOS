@@ -1,5 +1,11 @@
 # Deployment plan - OCI ARM64
 
+## Development storefront on the shared VM
+
+The `tiyas-jewel-dev` project runs from `/home/developer/tiyas-jewel-dev` with `compose.yaml`, `compose.vm-dev.yaml`, and the private `runtime.env`. Use the restricted pooled runtime login for the API. Apply reviewed migrations separately over the direct database connection after verifying a backup.
+
+The shared ingress owns ports 80 and 443. `infrastructure/nginx/tiyas-vm-dev.conf` defines the Tiyas virtual host. Render its upstream with the private bridge binding and verify the candidate with `nginx -t` before reloading. The original configuration is backed up as `ingress-before-tiyas.conf` on the VM. To roll back the route, restore that configuration in place, validate it, gracefully reload Nginx, and then stop the Tiyas Compose services. The development site's dedicated TLS timer runs `renew-tiyas-dev-tls.sh`.
+
 Stage 01 provides a local environment and a production-shaped image layout. No OCI resource, DNS, public deployment or payment account is created. Runtime qualification and production launch belong to Stage 06.
 
 ## Provided now

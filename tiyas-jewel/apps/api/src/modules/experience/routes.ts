@@ -20,7 +20,6 @@ import {
 import { adminAuth } from "../admin/auth.js";
 import { AdminError } from "../admin/errors.js";
 import type { ApiConfig } from "../../config/env.js";
-import { fetchGoogleReviews, publishedGoogleApprovals } from "../../integrations/google-reviews.js";
 export async function experienceRoutes(
   app: FastifyInstance,
   options: { config: ApiConfig; email?: ReviewEmail; background?: boolean },
@@ -67,18 +66,6 @@ export async function experienceRoutes(
       reels: options.config.REELS_ENABLED,
     },
   }));
-  app.get("/homepage/google-reviews/:sectionId", async (req) => {
-    if (!options.config.HOMEPAGE_REVIEWS_ENABLED) return { data: [] };
-    const { sectionId } = z.object({ sectionId: z.string().max(80).regex(/^[a-z0-9-]+$/) }).parse(req.params);
-    const document = await app.db.contentDocument.findUnique({
-      where: { key: "homepage" },
-      select: { published: true },
-    });
-    const approved = publishedGoogleApprovals(document?.published, sectionId);
-    if (!approved.length) return { data: [] };
-    const reviews = await fetchGoogleReviews(options.config);
-    return { data: reviews.filter((review) => approved.includes(review.approval)) };
-  });
   app.post(
     "/reviews/challenges",
     { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } },

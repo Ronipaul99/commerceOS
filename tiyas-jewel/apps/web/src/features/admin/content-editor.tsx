@@ -44,7 +44,7 @@ import { ImagePromptHelper } from "./image-prompt-helper";
 import { imagePromptProfile } from "@/lib/admin-image-prompt";
 import { useAdminActivity } from "./activity";
 import { CmsTabs } from "./cms-tabs";
-import { GoogleReviewPicker } from "./google-review-picker";
+import { GoogleReviewLinks } from "./google-review-links";
 const labels = {
   hero: "Hero Slider",
   categories: "Shop by Category",
@@ -90,7 +90,7 @@ const descriptions = {
   trust: "Approved service and shopping information",
   story: "About the brand, imagery and story link",
   newsletter: "Newsletter heading and introduction",
-  reviews: "Selected Google Maps reviews",
+  reviews: "Featured Google reviews and overall rating",
   reels: "Published shoppable reels with actual catalog products",
 };
 const uid = () => crypto.randomUUID();
@@ -657,10 +657,12 @@ export function ContentEditor({
             {target && (
               <fieldset className="cms-fields" disabled={busy || uploading}>
                 {!selected && current?.kind === "reviews" && (
-                  <GoogleReviewPicker
+                  <GoogleReviewLinks
                     key={current.id}
-                    approvals={current.googleReviewApprovals ?? []}
-                    onChange={(googleReviewApprovals) => changeSection({ ...current, googleReviewApprovals })}
+                    links={current.googleReviewLinks ?? []}
+                    summary={current.googleReviewSummary}
+                    listingUrl={current.googleReviewsUrl}
+                    onChange={(fields) => changeSection({ ...current, ...fields })}
                   />
                 )}
                 {!selected && current?.kind === "reels" && (
