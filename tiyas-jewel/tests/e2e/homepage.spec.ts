@@ -39,14 +39,15 @@ test("campaign controls, eight collection links and accessible mobile navigation
       navigation.getByRole("link", { name: new RegExp(name) }),
     ).toHaveCount(1);
   await navigation.getByRole("link", { name: /Premium Kundan/ }).click();
-  await expect(page).toHaveURL(/collections\/premium-kundan$/);
+  await expect(page).toHaveURL(/collections\/premium-kundan\?match=catalog$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Premium Kundan",
   );
-  await expect(page.locator(".tj-preview-note")).toContainText(
-    "More from Tiyas",
-  );
-  await expect(page.locator(".product-card")).toHaveCount(12);
+  const matching = await page.request.get("/api/v1/products?edit=premium-kundan&limit=12");
+  expect(matching.ok()).toBeTruthy();
+  const { data: matchingProducts } = await matching.json();
+  await expect(page.locator(".tj-preview-note")).toHaveCount(0);
+  await expect(page.locator(".product-card")).toHaveCount(matchingProducts.length);
   if (info.project.name !== "desktop") {
     await page.getByRole("button", { name: "Open menu", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Explore Tiyas" });
@@ -99,7 +100,7 @@ test("requested logo, occasion composition and Silver Replica promotion render",
   await expect(page.locator(".tj-collection-nav")).toHaveCount(0);
   await expect(
     page.locator(
-      '#quick-collections a[href="/collections/pearl-jewellery"] img',
+      '#quick-collections a[href="/collections/pearl-jewellery?match=catalog"] img',
     ),
   ).toHaveAttribute("src", /campaign%2Fpearl|campaign\/pearl/);
   const occasions = page.locator("#shop-by-occasion");
@@ -174,7 +175,7 @@ test("server-rendered New Arrivals use backend products and retain bag/wishlist 
     }),
   ).toHaveAttribute("aria-pressed", "true");
   await card
-    .getByRole("button", { name: `Add ${product.name} to bag`, exact: true })
+    .getByRole("button", { name: `Add to Bag: ${product.name}`, exact: true })
     .click();
   const bag = page.getByRole("dialog", { name: "Your bag." });
   await expect(bag).toContainText(product.name);
@@ -197,18 +198,47 @@ test("shows honest fallback groups, omits unapproved claims and swipes products"
 }, info) => {
   await page.goto("/");
   await expect(page.locator(".tj-showcase")).toHaveCount(4);
-  await expect(page.locator(".tj-showcase .product-card")).toHaveCount(12);
-  await expect(page.locator(".tj-showcase-products > h3").first()).toHaveText(
-    "More from Tiyas",
-  );
+  await expect(page.locator(".tj-showcase .product-card")).toHaveCount(16);
+  await expect(page.locator(".tj-showcase .tj-rail-toolbar")).toHaveCount(4);
+  const showcase = page.locator(".tj-showcase").first();
+  await expect(showcase.getByRole("heading", { name: "More from Tiyas" })).toBeVisible();
+  await expect(showcase.getByRole("link", { name: "View all jewellery" })).toHaveAttribute("href", "/shop");
+  await expect(page.locator("#new-arrivals").getByRole("link", { name: "View all new arrivals" })).toHaveAttribute("href", "/shop?sort=newest");
+  await expect(page.locator("#quick-collections").getByRole("link", { name: "View all collections" })).toHaveAttribute("href", "/collections");
+  const track = showcase.locator(".tj-product-rail");
+  const toolbar = showcase.locator(".tj-rail-actions");
+  const next = toolbar.getByRole("button", { name: /^Next/ });
+  const previous = toolbar.getByRole("button", { name: /^Previous/ });
+  await expect(next).toBeEnabled();
+  await expect(previous).toBeDisabled();
+  await showcase.scrollIntoViewIfNeeded();
+  const bounds = (await track.boundingBox())!;
+  const actions = (await toolbar.boundingBox())!;
+  expect(actions.y + actions.height).toBeLessThan(bounds.y);
+  expect(Math.abs(actions.x + actions.width - bounds.x - bounds.width)).toBeLessThanOrEqual(1);
+  const fullyVisible = await track.evaluate((rail) => {
+    const { left, right } = rail.getBoundingClientRect();
+    return Array.from(rail.children).filter((card) => {
+      const bounds = card.getBoundingClientRect();
+      return bounds.left >= left - 1 && bounds.right <= right + 1;
+    }).length;
+  });
+  const width = page.viewportSize()!.width;
+  expect(fullyVisible).toBe(width >= 768 && width < 1024 ? 2 : 3);
+  await showcase.screenshot({ path: `output/playwright/homepage-collection-showcase-${page.viewportSize()!.width}.png` });
+  await next.click();
+  await expect(next).toBeDisabled();
+  await expect(previous).toBeEnabled();
+  await previous.click();
+  await expect(previous).toBeDisabled();
   await expect(page.locator(".tj-reviews,.tj-offers")).toHaveCount(0);
   await expect(
     page.getByText("Certified Quality", { exact: true }),
   ).toHaveCount(0);
   if (info.project.name === "mobile") {
-    const track = page.locator("#new-arrivals .tj-product-rail");
-    await track.scrollIntoViewIfNeeded();
-    const box = await track.boundingBox();
+    const arrivalsTrack = page.locator("#new-arrivals .tj-product-rail");
+    await arrivalsTrack.scrollIntoViewIfNeeded();
+    const box = await arrivalsTrack.boundingBox();
     expect(box).not.toBeNull();
     const session = await page.context().newCDPSession(page);
     const x = box!.x + box!.width * 0.85,
@@ -227,7 +257,7 @@ test("shows honest fallback groups, omits unapproved claims and swipes products"
       touchPoints: [],
     });
     await expect
-      .poll(() => track.evaluate((el) => el.scrollLeft))
+      .poll(() => arrivalsTrack.evaluate((el) => el.scrollLeft))
       .toBeGreaterThan(30);
     await session.detach();
   }
@@ -243,6 +273,23 @@ test("validates all eight approved widths without overflow or broken images", as
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/");
     await expect(page.locator(".tj-showcase")).toHaveCount(4);
+    await expect(page.locator("#new-arrivals .tj-product-card")).toHaveCount(6);
+    const productRails = page.locator(".tj-product-rail:has(> .tj-product-card)");
+    await expect(productRails).toHaveCount(5);
+    const visible = await productRails.evaluateAll((tracks) => {
+      return tracks.map((track) => {
+        const rail = track.getBoundingClientRect();
+        return [...track.children]
+          .map((card) => card.getBoundingClientRect())
+          .filter((card) => card.right > rail.left + 1 && card.left < rail.right - 1)
+          .map((card) => card.left >= rail.left - 1 && card.right <= rail.right + 1);
+      });
+    });
+    const arrivalsCount = width >= 1600 ? 6 : width >= 1024 ? 5 : width >= 768 ? 4 : 3;
+    const showcaseCount = width >= 768 && width < 1024 ? 2 : 3;
+    expect(visible).toEqual(
+      [Array(arrivalsCount).fill(true), ...Array.from({ length: 4 }, () => Array(showcaseCount).fill(true))],
+    );
     await page.evaluate(async () => {
       await document.fonts.ready;
       await Promise.all(

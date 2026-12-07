@@ -5,7 +5,6 @@
   --pdp-gold: #ad631d;
   --pdp-line: #eadbd0;
   --pdp-paper: #fffaf5;
-  --pdp-serif: "Cormorant Garamond", Georgia, serif;
   --page-gutter: clamp(24px, 3.8vw, 64px);
   max-width: 1720px;
   padding-top: 22px;
@@ -181,10 +180,10 @@
 
 .product-detail-page .product-information h1 {
   max-width: 17ch;
-  font-family: var(--pdp-serif);
-  font-size: clamp(48px, 5.3vw, 80px);
-  font-weight: 500;
-  line-height: 0.97;
+  font-family: var(--font-body);
+  font-size: clamp(40px, 4.4vw, 64px);
+  font-weight: 600;
+  line-height: 1.06;
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
@@ -223,13 +222,13 @@
   align-items: center;
   gap: 4px 15px;
   margin: 5px 0 9px;
-  font-family: "Cormorant Garamond", var(--font-body);
+  font-family: var(--font-body);
   font-variant-numeric: lining-nums;
 }
 
 .product-detail-page .detail-price strong {
-  font-size: clamp(40px, 4.1vw, 58px);
-  font-weight: 600;
+  font-size: clamp(34px, 3.5vw, 49px);
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -0.025em;
 }
@@ -568,8 +567,8 @@
 .product-detail-page .pdp-reviews h2,
 .product-detail-page .related-products h2 {
   margin: 0 0 10px;
-  font-family: var(--pdp-serif);
-  font-size: clamp(29px, 3vw, 43px);
+  font-family: var(--font-body);
+  font-size: clamp(26px, 2.7vw, 38px);
   font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.02em;
@@ -642,7 +641,7 @@
 }
 
 .pdp-review-score strong {
-  font: 600 48px/0.9 var(--pdp-serif);
+  font: 600 42px/1 var(--font-body);
   color: var(--pdp-wine);
 }
 
@@ -666,13 +665,7 @@
 }
 
 .product-detail-page .related-products .product-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.product-detail-page .related-products .tj-product-card {
-  width: 100%;
-  min-width: 0;
-  max-width: none;
+  grid-template-columns: repeat(4, minmax(0, var(--catalog-card-width)));
 }
 
 @media (max-width: 999px) {
@@ -697,7 +690,7 @@
   }
 
   .product-detail-page .related-products .product-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, var(--catalog-card-width)));
   }
 }
 
@@ -735,7 +728,7 @@
 
   .product-detail-page .product-information h1 {
     max-width: none;
-    font-size: clamp(42px, 10vw, 59px);
+    font-size: clamp(33px, 8vw, 46px);
   }
 
   .product-detail-page .purchase-controls {

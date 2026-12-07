@@ -2,6 +2,7 @@ import { z } from "zod";
 import { slugSchema } from "./catalog.js";
 import { contentImagePaths } from "../content-assets.js";
 import { publicMediaManifestSchema } from "./public-media.js";
+import { reelLinkSchema } from "./experience.js";
 
 export const googleReviewUrlSchema = z
   .string()
@@ -67,6 +68,23 @@ export const contentImageSchema = z
       (contentImagePaths as readonly string[]).includes(v),
     "Choose a local campaign image or upload an image",
   );
+export const googleReviewPhotoUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      /^lh\d+\.googleusercontent\.com$/.test(url.hostname) &&
+      /^\/a(?:-)?\/.+/.test(url.pathname)
+    );
+  }, "Enter an HTTPS Google reviewer photo URL from googleusercontent.com.");
+
 export const googleReviewLinkSchema = z
   .object({
     label: z.string().trim().max(80).default(""),
@@ -81,6 +99,7 @@ export const googleReviewLinkSchema = z
         stars: z.number().int().min(1).max(5),
         date: z.iso.date().optional(),
         photo: contentImageSchema.default(""),
+        photoUrl: googleReviewPhotoUrlSchema.optional(),
       })
       .strict()
       .optional(),
@@ -153,6 +172,7 @@ export const contentSectionSchema = contentItemSchema
   .extend({
     kind: z.enum(contentSectionKinds),
     recordIds: z.array(z.string().min(1).max(120)).max(24).default([]),
+    reelLinks: z.array(reelLinkSchema).max(24).optional(),
     // Older CMS documents can still be read and saved after the API integration retires.
     googleReviewApprovals: z
       .array(z.string().regex(/^[a-f0-9]{64}$/))
@@ -183,6 +203,17 @@ export const homepageContentSchema = z
         path: ["sections"],
       });
     for (const [i, s] of v.sections.entries()) {
+      if (
+        s.reelLinks &&
+        (s.kind !== "reels" ||
+          new Set(s.reelLinks.map(({ instagramUrl }) => instagramUrl)).size !==
+            s.reelLinks.length)
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "Add unique Instagram Reel links to Shop Our Reels.",
+          path: ["sections", i, "reelLinks"],
+        });
       if (s.kind !== "reviews" && (s.googleReviewSummary || s.googleReviewsUrl))
         ctx.addIssue({
           code: "custom",

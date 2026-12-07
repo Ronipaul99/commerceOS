@@ -2349,3 +2349,6 @@
 .cms-google-review-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr)); }
 .cms-google-review small { display: block; margin-top: 3px; }
 .cms-google-review-avatar { flex: none; border-radius: 50%; object-fit: cover; }
+.cms-reel-fields { padding: 12px; border: 1px solid var(--admin-line, #e5d6d5); border-radius: 8px; }
+.cms-reel-fields legend { padding: 0 4px; font-weight: 600; }
+.cms-reel-fields .admin-link { margin-top: 10px; }

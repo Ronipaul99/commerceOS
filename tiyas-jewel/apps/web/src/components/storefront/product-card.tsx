@@ -1,12 +1,13 @@
 ﻿"use client";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { ProductNavigationLoading } from "./product-navigation-loading";
+import { useId, useState, type CSSProperties } from "react";
 import {
   Heart,
+  Handbag,
   ShoppingBag,
   Check,
   Eye,
-  Crown,
   Star,
   Layers,
   Leaf,
@@ -58,7 +59,11 @@ export function CartButton() {
       onClick={() => setPanel("bag")}
     >
       <ShoppingBag size={20} strokeWidth={1.3} aria-hidden="true" />
-      {count ? <span className="count">{count}</span> : null}
+      {count > 0 && (
+        <span className="header-count" aria-hidden="true">
+          {count > 99 ? "99+" : count}
+        </span>
+      )}
     </button>
   );
 }
@@ -75,21 +80,6 @@ function NecklaceSizeIcon() {
     >
       <path d="M3 4c1 12 17 12 18 0M12 13v3" />
       <circle cx="12" cy="19" r="3" />
-    </svg>
-  );
-}
-
-function ProductBagIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M5 8h14l2 14H3L5 8ZM8 10V6a4 4 0 0 1 8 0v4" />
     </svg>
   );
 }
@@ -124,24 +114,16 @@ export function ProductCard({
   const activeImage =
     images[Math.min(imageIndex, images.length - 1)] ?? images[0];
   const variants = product.raw?.variants ?? [];
-  const hasFullDetails = Boolean(facts.colors.length || facts.size);
-  const showVariantChips =
-    !hasFullDetails &&
-    variants.length > 0 &&
-    !variants.every((variant) =>
-      facts.colors.some((color) => color.variantId === variant.id),
-    );
   const href =
     product.source === "demo" ? "/shop" : `/products/${product.slug}`;
   const collection =
     product.raw?.collections[0]?.name ?? product.raw?.category.name;
+  const rating = facts.rating;
   const unavailable =
     !product.available || (Boolean(selection.variant) && !selection.available);
-  const badge = facts.bestseller
-    ? "Bestseller"
-    : product.raw?.featured
-      ? "Featured"
-      : null;
+  const description = facts.subtitle || product.raw?.description;
+  const discount =
+    selection.discountPercent > 0 ? `${selection.discountPercent}% OFF` : null;
 
   function chooseVariant(id: string) {
     setVariantId(id || null);
@@ -191,10 +173,13 @@ export function ProductCard({
             publicMedia={activeImage.publicMedia}
             alt={product.conceptImage ? product.alt : activeImage.alt}
             className="tj-pc-photo"
+            skeleton={!inDialog && variant === "campaign"}
             sizes={
               inDialog
                 ? "(max-width: 767px) 90vw, 400px"
-                : "(max-width: 767px) 48vw, (max-width: 1199px) 30vw, 25vw"
+                : variant === "listing"
+                  ? "(max-width: 559px) 33vw, (max-width: 1023px) 25vw, 280px"
+                  : "(max-width: 767px) 48vw, (max-width: 1199px) 30vw, 25vw"
             }
           />
           {!inDialog && alternateReady && imageIndex === 0 && images[1] && (
@@ -206,15 +191,14 @@ export function ProductCard({
               sizes="(max-width: 767px) 48vw, 25vw"
             />
           )}
+          {!inDialog && <ProductNavigationLoading />}
         </Link>
-        {badge && (
-          <span className="tj-pc-badge">
-            <Crown size={14} aria-hidden="true" />
-            {badge}
+        {discount && (
+          <span className="tj-pc-badge" aria-hidden="true">
+            {discount}
           </span>
         )}
         <WishlistButton product={product} />
-        {unavailable && <span className="tj-pc-stock">Sold out</span>}
         {product.conceptImage && (
           <span className="tj-pc-provenance">
             {product.source === "demo"
@@ -241,10 +225,22 @@ export function ProductCard({
             ))}
           </div>
         )}
+        {!inDialog && (
+          <button
+            type="button"
+            className="tj-pc-quick"
+            aria-label={`Quick View ${product.name}`}
+            aria-haspopup="dialog"
+            title="Quick View"
+            onClick={() => setQuickView(true)}
+          >
+            <Eye size={18} aria-hidden="true" />
+          </button>
+        )}
       </div>
     );
   }
-  function attributes(inDialog = false) {
+  function attributes() {
     const rich = Boolean(facts.colors.length || facts.size);
     if (
       !facts.material &&
@@ -277,10 +273,7 @@ export function ProductCard({
         <dl>
           <dt>Colours available</dt>
           <dd className="tj-pc-colors">
-            {(inDialog
-              ? facts.colors
-              : facts.colors.slice(0, facts.colors.length > 4 ? 3 : 4)
-            ).map((color) => {
+            {facts.colors.map((color) => {
               const option = variants.find(
                 (item) => item.id === color.variantId,
               );
@@ -313,17 +306,6 @@ export function ProductCard({
                 />
               );
             })}
-            {!inDialog && facts.colors.length > 4 && (
-              <button
-                type="button"
-                className="tj-pc-more-colors"
-                aria-label={`View all ${facts.colors.length} colours of ${product.name}`}
-                aria-haspopup="dialog"
-                onClick={() => setQuickView(true)}
-              >
-                +{facts.colors.length - 3}
-              </button>
-            )}
           </dd>
         </dl>
       </div>
@@ -378,11 +360,7 @@ export function ProductCard({
         {selection.compareAtPaise && (
           <del>{format(selection.compareAtPaise)}</del>
         )}
-        {selection.discountPercent > 0 && (
-          <span className="tj-pc-discount">
-            {selection.discountPercent}% OFF
-          </span>
-        )}
+        {discount && <span className="tj-pc-discount">{discount}</span>}
       </div>
     );
   }
@@ -398,13 +376,18 @@ export function ProductCard({
           (inDialog && selection.from)
         }
         aria-label={
-          selection.from
+          inDialog && selection.from
             ? `Choose options for ${product.name}`
-            : `${wishlistMode ? "Move" : "Add"} ${product.name} to bag`
+            : wishlistMode
+              ? `Move ${product.name} to bag`
+              : inDialog
+                ? `Add ${product.name} to bag`
+                : `Add to Bag: ${product.name}`
         }
+        aria-haspopup={!inDialog && selection.from ? "dialog" : undefined}
         onClick={add}
       >
-        {added ? <Check size={17} aria-hidden="true" /> : <ProductBagIcon />}
+        {added ? <Check aria-hidden="true" /> : <Handbag aria-hidden="true" />}
         <span>
           {busy
             ? "Checking..."
@@ -412,7 +395,7 @@ export function ProductCard({
               ? "Preview only"
               : unavailable
                 ? "Out of stock"
-                : selection.from
+                : inDialog && selection.from
                   ? "Choose options"
                   : added
                     ? "Added to bag"
@@ -427,81 +410,67 @@ export function ProductCard({
     <article
       className={`product-card tj-product-card ${variant === "default" ? "" : `product-card-${variant}`} ${added ? "just-added" : ""}`}
       data-context={variant}
-      data-details={hasFullDetails ? "full" : "essential"}
     >
       <div className="tj-pc-frame">
         {media()}
         <div className="tj-pc-body">
-          {collection && <p className="tj-pc-collection">{collection}</p>}
           <div className="tj-pc-summary">
             <h3>
-              <Link href={href}>{product.name}</Link>
+              <Link href={href}>
+                {product.name}
+                <ProductNavigationLoading />
+              </Link>
             </h3>
-            {(facts.subtitle || product.raw?.description) && (
-              <p className="tj-pc-description">
-                {facts.subtitle ?? product.raw?.description}
-              </p>
-            )}
-            {facts.rating && (
-              <p className="tj-pc-rating">
-                <Star size={15} fill="currentColor" aria-hidden="true" />
-                <strong>
-                  {facts.rating.value.toFixed(1)}
-                  <span className="sr-only"> out of 5</span>
-                </strong>
-                <span>{facts.rating.count} reviews</span>
-              </p>
-            )}
-            {price()}
-          </div>
-          {attributes()}
-          {showVariantChips && (
-            <div
-              className="tj-pc-options"
-              role="group"
-              aria-label={`Options for ${product.name}`}
-            >
-              <span>
-                <Ruler size={18} aria-hidden="true" />
-                Size / option
-              </span>
-              <div>
-                {variants.map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    disabled={!product.available || !option.available}
-                    aria-pressed={option.id === variantId}
-                    onClick={() => chooseVariant(option.id)}
+            {description && <p className="tj-pc-description">{description}</p>}
+            <p className="tj-pc-rating">
+              <span
+                className={
+                  rating ? "tj-pc-stars" : "tj-pc-stars tj-pc-stars-empty"
+                }
+                aria-hidden="true"
+              >
+                {[0, 1, 2, 3, 4].map((index) => (
+                  <span
+                    key={index}
+                    style={
+                      rating
+                        ? ({
+                            "--star-fill": `${Math.max(0, Math.min(1, rating.value - index)) * 100}%`,
+                          } as CSSProperties)
+                        : undefined
+                    }
                   >
-                    {option.name}
-                    {!option.available && (
-                      <span className="sr-only">, out of stock</span>
-                    )}
-                  </button>
+                    <Star />
+                    {rating && <Star />}
+                  </span>
                 ))}
-              </div>
-            </div>
+              </span>
+              {rating ? (
+                <>
+                  <strong>
+                    {rating.value.toFixed(1)}
+                    <span className="sr-only"> out of 5</span>
+                  </strong>
+                  <span>
+                    ({rating.count.toLocaleString("en-IN")}{" "}
+                    {rating.count === 1 ? "Review" : "Reviews"})
+                  </span>
+                </>
+              ) : (
+                <span>Not yet rated</span>
+              )}
+            </p>
+          </div>
+          <div className="tj-pc-actions">
+            {price()}
+            {addButton()}
+          </div>
+          {error && (
+            <p className="tj-pc-error" role="alert">
+              {error}
+            </p>
           )}
         </div>
-        <div className="tj-pc-actions">
-          {addButton()}
-          <button
-            type="button"
-            className="tj-pc-quick"
-            aria-label={`Quick View ${product.name}`}
-            aria-haspopup="dialog"
-            onClick={() => setQuickView(true)}
-          >
-            <Eye size={18} aria-hidden="true" />
-            <span>Quick View</span>
-          </button>
-        </div>
-        {error && (
-          <p className="tj-pc-error" role="alert">
-            {error}
-          </p>
-        )}
       </div>
       {quickView && (
         <Modal
@@ -514,8 +483,8 @@ export function ProductCard({
               {collection && <p className="tj-pc-collection">{collection}</p>}
               <h3>{product.name}</h3>
               {price(true)}
-              <p>{facts.subtitle ?? product.raw?.description}</p>
-              {attributes(true)}
+              {description && <p>{description}</p>}
+              {attributes()}
               {variants.length > 0 && (
                 <div className="tj-pc-variant-field">
                   <label htmlFor={selectId}>Size or option</label>

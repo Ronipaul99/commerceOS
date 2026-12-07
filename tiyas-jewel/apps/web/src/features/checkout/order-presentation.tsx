@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import type { OrderView } from "@tiyas/shared";
+import { OrderSkeleton } from "@/components/storefront/storefront-skeletons";
 import { homepageConfig } from "@/lib/homepage-config";
 import { formatINR } from "@/lib/money";
 
@@ -53,26 +54,19 @@ export function OrderAccessState({
   error: string;
   retry: () => void;
 }) {
+  if (loading) return <OrderSkeleton />;
   return (
     <section className="purchase-page order-result-page">
       <div className="purchase-shell order-access-state">
         <ShieldCheck size={42} strokeWidth={1.3} aria-hidden="true" />
-        <h1>
-          {loading ? "Retrieving your private order…" : "Your private order."}
-        </h1>
-        {loading ? (
-          <p role="status">A moment while we check your order securely.</p>
-        ) : (
-          <>
-            <p role="alert">{error || "Your order could not be loaded."}</p>
-            <button className="purchase-button" onClick={retry}>
-              Try again
-            </button>
-            <Link className="order-text-link" href="/shop">
-              Return to the collection
-            </Link>
-          </>
-        )}
+        <h1>Your private order.</h1>
+        <p role="alert">{error || "Your order could not be loaded."}</p>
+        <button className="purchase-button" onClick={retry}>
+          Try again
+        </button>
+        <Link className="order-text-link" href="/shop">
+          Return to the collection
+        </Link>
       </div>
     </section>
   );

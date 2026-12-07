@@ -254,7 +254,7 @@ describe("customer experience and commerce guarantees", () => {
     const link = {
       label: "Test reviewer",
       url: "https://maps.app.goo.gl/ExampleReview",
-      details: { comment: "Test review text.", stars: 5, date: "2026-11-13", photo: "" },
+      details: { comment: "Test review text.", stars: 5, date: "2026-11-13", photo: "", photoUrl: "https://lh3.googleusercontent.com/a-/test-photo=w72-h72" },
     };
     const summary = { rating: 4.8, count: 10, starCounts: [8, 2, 0, 0, 0] };
     const value = {
@@ -289,6 +289,16 @@ describe("customer experience and commerce guarantees", () => {
         expect(invalid.statusCode).toBe(400);
       }
       expect((await save(false, document?.version ?? 0, contentWithLinks([link, link]))).statusCode).toBe(400);
+      for (const photoUrl of [
+        "https://lh3.googleusercontent.com.example.org/a-/test-photo",
+        "http://lh3.googleusercontent.com/a-/test-photo",
+        "/images/uploads/12345678-1234-1234-1234-123456789abc.webp",
+      ]) {
+        const invalid = await save(false, document?.version ?? 0, contentWithLinks([
+          { ...link, details: { ...link.details, photoUrl } },
+        ]));
+        expect(invalid.statusCode).toBe(400);
+      }
       const invalidSummary = {
         ...value,
         content: { sections: [{ ...value.content.sections[0]!, googleReviewSummary: { ...summary, count: 11 } }] },
@@ -736,9 +746,18 @@ describe("customer experience and commerce guarantees", () => {
         expect.objectContaining({
           id: reelId,
           instagramUrl: "https://www.instagram.com/reel/Fixture123/",
+          poster: `/images/uploads/${owned.data.id}.webp`,
           productSlugs: [product.slug],
         }),
       );
+      const withoutPoster = await app.inject({
+        method: "PATCH",
+        url: `${path}/${reelId}`,
+        headers: headers(),
+        payload: { ...reel, posterId: null, published: true, version: 2 },
+      });
+      expect(withoutPoster.statusCode, withoutPoster.body).toBe(200);
+      expect(await listing()).toContainEqual(expect.objectContaining({ id: reelId, poster: "" }));
     } finally {
       if (reelId) await app.db.reel.delete({ where: { id: reelId } });
       await app.db.imageAsset.deleteMany({ where: { uploaderId: other.id } });

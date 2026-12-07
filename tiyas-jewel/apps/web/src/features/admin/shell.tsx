@@ -185,7 +185,6 @@ export function AdminShell({
                       ["Banners & Carousel", "banners"],
                       ["Static Pages", "pages"],
                       ["Menus & Links", "menus"],
-                      ["Shop Our Reels", "reels"],
                       ...(!contentOnly ? [["Billing Details", "billing"]] : []),
                     ].map(([label, tab]) => (
                       <Link

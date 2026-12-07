@@ -10,7 +10,6 @@
     "lint": "eslint src next.config.ts"
   },
   "dependencies": {
-    "@fontsource/cormorant-garamond": "^5.2.0",
     "@fontsource/dm-sans": "^5.3.0",
     "@tiyas/shared": "*",
     "lucide-react": "^0.577.0",

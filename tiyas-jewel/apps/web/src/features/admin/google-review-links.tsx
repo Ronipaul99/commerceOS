@@ -1,16 +1,14 @@
 ﻿"use client";
 
 import { useState, type FormEvent } from "react";
-import { z } from "zod";
 import {
-  adminAssetSchema,
   googleBusinessListingUrlSchema,
   googleReviewLinkSchema,
+  googleReviewPhotoUrlSchema,
   googleReviewSummarySchema,
   type GoogleReviewLink,
   type GoogleReviewSummary,
 } from "@tiyas/shared";
-import { useAdmin } from "./shell";
 import { AdminImage } from "./image";
 
 const ratings = [5, 4, 3, 2, 1] as const;
@@ -30,40 +28,17 @@ export function GoogleReviewLinks({
     googleReviewsUrl?: string;
   }) => void;
 }) {
-  const { request } = useAdmin();
   const [editing, setEditing] = useState<GoogleReviewLink>();
-  const [photo, setPhoto] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState<string>();
+  const [photoError, setPhotoError] = useState("");
   const [reviewError, setReviewError] = useState("");
   const [summaryError, setSummaryError] = useState("");
 
   function editReview(review?: GoogleReviewLink) {
     setEditing(review);
-    setPhoto(review?.details?.photo ?? "");
+    setPhotoPreview(review?.details?.photoUrl);
+    setPhotoError("");
     setReviewError("");
-  }
-
-  async function uploadPhoto(file?: File) {
-    if (!file) return;
-    setUploading(true);
-    setReviewError("");
-    try {
-      const { data } = await request(
-        "/images",
-        z.object({ data: adminAssetSchema }),
-        {
-          method: "POST",
-          file,
-        },
-      );
-      setPhoto(data.url);
-    } catch (error) {
-      setReviewError(
-        error instanceof Error ? error.message : "Could not upload the photo.",
-      );
-    } finally {
-      setUploading(false);
-    }
   }
 
   function saveReview(event: FormEvent<HTMLFormElement>) {
@@ -73,12 +48,26 @@ export function GoogleReviewLinks({
     const comment = String(fields.get("comment") ?? "").trim();
     const stars = Number(fields.get("stars"));
     const date = String(fields.get("date") ?? "");
+    const photo = googleReviewPhotoUrlSchema
+      .optional()
+      .safeParse(String(fields.get("photoUrl") ?? "").trim() || undefined);
+    if (!photo.success) {
+      setPhotoError(photo.error.issues[0]?.message ?? "Check the photo URL.");
+      return;
+    }
+    setPhotoError("");
+    const photoUrl = photo.data;
     const result = googleReviewLinkSchema.safeParse({
       label: fields.get("name"),
       url: fields.get("link"),
       details:
-        comment || stars || date || photo
-          ? { comment, stars, date: date || undefined, photo }
+        comment || stars || date || photoUrl
+          ? {
+              comment,
+              stars,
+              date: date || undefined,
+              photoUrl,
+            }
           : undefined,
     });
     if (!result.success) {
@@ -250,7 +239,6 @@ export function GoogleReviewLinks({
             <button
               className="admin-link"
               type="button"
-              disabled={uploading}
               onClick={() => editReview(review)}
               aria-label={
                 review.label ? `Edit ${review.label}` : "Edit review link"
@@ -261,7 +249,6 @@ export function GoogleReviewLinks({
             <button
               className="admin-link"
               type="button"
-              disabled={uploading}
               onClick={() => {
                 if (editing?.url === review.url) editReview();
                 onChange({
@@ -352,37 +339,39 @@ export function GoogleReviewLinks({
                 </label>
               </div>
               <label>
-                Reviewer photo (optional)
+                Google reviewer photo URL (optional)
                 <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  disabled={uploading}
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-                    void uploadPhoto(file);
+                  name="photoUrl"
+                  type="url"
+                  maxLength={2048}
+                  defaultValue={editing?.details?.photoUrl}
+                  placeholder="https://lh3.googleusercontent.com/a-/…"
+                  aria-invalid={Boolean(photoError)}
+                  onBlur={(event) => {
+                    const parsed = googleReviewPhotoUrlSchema.safeParse(
+                      event.currentTarget.value,
+                    );
+                    setPhotoPreview(parsed.success ? parsed.data : undefined);
+                    if (parsed.success || !event.currentTarget.value.trim())
+                      setPhotoError("");
                   }}
                 />
               </label>
-              {photo && (
-                <div className="admin-actions">
-                  <AdminImage
-                    className="cms-google-review-avatar"
-                    src={photo}
-                    alt="Reviewer photo preview"
-                    width={48}
-                    height={48}
-                    unoptimized
-                  />
-                  <button
-                    className="admin-link"
-                    type="button"
-                    disabled={uploading}
-                    onClick={() => setPhoto("")}
-                  >
-                    Remove photo
-                  </button>
-                </div>
+              {photoPreview && (
+                <AdminImage
+                  className="cms-google-review-avatar"
+                  src={photoPreview}
+                  alt="Reviewer photo preview"
+                  width={48}
+                  height={48}
+                  unoptimized
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              {photoError && (
+                <p role="alert" className="admin-error">
+                  {photoError}
+                </p>
               )}
             </div>
           </details>
@@ -392,22 +381,13 @@ export function GoogleReviewLinks({
             </p>
           )}
           <div className="admin-actions">
-            <button
-              className="admin-button admin-button-light"
-              type="submit"
-              disabled={uploading}
-            >
-              {uploading
-                ? "Uploading photo…"
-                : editing
-                  ? "Update review"
-                  : "Add review link"}
+            <button className="admin-button admin-button-light" type="submit">
+              {editing ? "Update review" : "Add review link"}
             </button>
             {editing && (
               <button
                 className="admin-link"
                 type="button"
-                disabled={uploading}
                 onClick={() => editReview()}
               >
                 Cancel edit

@@ -30,7 +30,7 @@ export function reelService(db: PrismaClient) {
         title: r.title,
         caption: r.caption,
         transcript: r.transcript,
-        poster: `/images/uploads/${r.posterId}.webp`,
+        poster: r.posterId ? `/images/uploads/${r.posterId}.webp` : "",
         instagramUrl: r.instagramUrl,
         productSlugs: r.products
           .filter((p) => p.product.active && p.product.category.active)
@@ -64,19 +64,21 @@ export function reelService(db: PrismaClient) {
           "This reel changed. Reload before saving.",
           409,
         );
-      await tx.$queryRaw`SELECT id FROM "ImageAsset" WHERE id=${input.posterId}::uuid FOR UPDATE`;
-      const poster = await tx.imageAsset.findUnique({
-        where: { id: input.posterId },
-        select: { uploaderId: true },
-      });
-      if (
-        !poster ||
-        (poster.uploaderId !== adminId && current?.posterId !== input.posterId)
-      )
-        throw new AdminError(
-          "MISSING_MEDIA",
-          "Upload a poster from your CMS account first.",
-        );
+      if (input.posterId) {
+        await tx.$queryRaw`SELECT id FROM "ImageAsset" WHERE id=${input.posterId}::uuid FOR UPDATE`;
+        const poster = await tx.imageAsset.findUnique({
+          where: { id: input.posterId },
+          select: { uploaderId: true },
+        });
+        if (
+          !poster ||
+          (poster.uploaderId !== adminId && current?.posterId !== input.posterId)
+        )
+          throw new AdminError(
+            "MISSING_MEDIA",
+            "Choose a cover uploaded from your CMS account.",
+          );
+      }
       if (
         new Set(productIds).size !== productIds.length ||
         (await tx.product.count({

@@ -2,14 +2,12 @@ import Link from "next/link";
 import {
   ArrowRight,
   Heart,
-  Mail,
   ReceiptText,
   UserRound,
   Shapes,
 } from "lucide-react";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { LotusMark } from "@/components/storefront/brand-mark";
-import { NewsletterForm } from "@/components/storefront/newsletter-form";
 import { collectionArt, type CollectionDesign } from "@/lib/collection-design";
 export function CatalogHero({
   design,
@@ -126,19 +124,6 @@ export function CatalogClosing() {
             </div>
           </div>
         ))}
-      </section>
-      <section
-        className="tj-newsletter cl-newsletter"
-        aria-labelledby="listing-newsletter-title"
-      >
-        <Mail size={30} strokeWidth={1.2} aria-hidden="true" />
-        <div>
-          <h2 id="listing-newsletter-title">
-            Get Jewellery Updates &amp; Exclusive Offers
-          </h2>
-          <p>New collections and styling notes. Sign-up opens soon.</p>
-        </div>
-        <NewsletterForm />
       </section>
       <p className="cl-art-disclosure">
         Campaign imagery is illustrative. Product details, prices and

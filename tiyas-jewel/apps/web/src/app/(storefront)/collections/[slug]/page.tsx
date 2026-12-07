@@ -5,6 +5,7 @@ import { slugSchema } from "@tiyas/shared";
 import { ApiClientError } from "@/lib/api-client";
 import { serverApi } from "@/lib/api-server";
 import { CatalogPage } from "@/features/shopping/catalog-page";
+import { CatalogPageSkeleton } from "@/components/storefront/storefront-skeletons";
 export default async function Page({
   params,
 }: {
@@ -33,11 +34,7 @@ export default async function Page({
       throw error;
     });
   return (
-    <Suspense
-      fallback={
-        <p className="shell shopping-loading">Preparing the collection...</p>
-      }
-    >
+    <Suspense fallback={<CatalogPageSkeleton />}>
       <CatalogPage
         collection={response.data}
         previewCollection={response.preview}

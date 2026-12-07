@@ -12,7 +12,7 @@ import { api } from "@/lib/api-client";
 import { presentProduct } from "@/lib/catalog-presentation";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { formatINR } from "@/lib/money";
-import { CartContent } from "./cart-content";
+import { BagDrawer } from "./bag-drawer";
 import { useContentNavigation } from "./content-navigation";
 export function MobileMenu({ onClose }: { onClose: () => void }) {
   const { saved } = useStorefront();
@@ -235,12 +235,7 @@ export function StorefrontPanels() {
   if (panel === "menu") return <MobileMenu onClose={close} />;
   if (panel === "search")
     return <SearchDialog onClose={close} initialQuery={searchTerm} />;
-  if (panel === "bag")
-    return (
-      <Modal title="Your bag." onClose={close} side>
-        <CartContent drawer onNavigate={close} />
-      </Modal>
-    );
+  if (panel === "bag") return <BagDrawer onClose={close} />;
   return null;
 }
 export function ScrollToTop() {

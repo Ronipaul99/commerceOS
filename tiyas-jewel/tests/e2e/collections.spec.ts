@@ -63,9 +63,7 @@ test("all nine approved collection designs use their own art and real catalog ca
       page.locator(".tj-collection-nav,.tj-announcement"),
     ).toHaveCount(0);
     await expect(page.locator(".product-card-listing")).toHaveCount(12);
-    await expect(
-      page.getByText(/Certified Quality|100% Secure|Reviews\)/),
-    ).toHaveCount(0);
+    await expect(page.getByText(/Certified Quality|100% Secure/)).toHaveCount(0);
     if (slug !== "all")
       await expect(page.locator(".tj-preview-note")).toContainText(
         "More from Tiyas",
@@ -79,6 +77,11 @@ test("all nine approved collection designs use their own art and real catalog ca
     const catalog = await (
       await request.get("/api/v1/products?limit=12")
     ).json();
+    await expect(page.locator(".tj-pc-stars:not(.tj-pc-stars-empty)")).toHaveCount(
+      catalog.data.filter(
+        (product: { ratingSummary?: unknown }) => product.ratingSummary,
+      ).length,
+    );
     for (const p of catalog.data)
       await expect(
         page
@@ -143,7 +146,7 @@ test("collection filters, view switcher, favourites and bag retain shopping beha
   await expect(
     card.getByRole("button", { name: /Remove .* from wishlist/ }),
   ).toHaveAttribute("aria-pressed", "true");
-  await card.getByRole("button", { name: /Add .* to bag/ }).click();
+  await card.getByRole("button", { name: "Add to Bag: The Everyday Hoops" }).click();
   await expect(page.getByRole("dialog", { name: "Your bag." })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.reload();
@@ -171,7 +174,40 @@ test("collection layout adapts from 320px to wide desktop without image or contr
       .locator(".cl-product-grid")
       .evaluate((el) => el.clientWidth);
     expect(cols).toBe(
-      width < 768 ? 2 : Math.max(1, Math.floor((gridWidth + 12) / 272)),
+      width < 560 ? 3 : width < 768 ? 4 : Math.max(1, Math.floor((gridWidth + 13) / 233)),
     );
+    const clipped = await page.locator(".cl-product-grid").evaluate((grid) => {
+      const bounds = grid.getBoundingClientRect();
+      return [...grid.querySelectorAll(".tj-product-card")].some((card) => {
+        const box = card.getBoundingClientRect();
+        return box.left < bounds.left - 1 || box.right > bounds.right + 1;
+      });
+    });
+    expect(clipped).toBe(false);
+  }
+});
+
+test("catalog skeleton keeps three whole mobile columns until products arrive", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile");
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/v1/products?**", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  try {
+    await page.goto("/shop", { waitUntil: "domcontentloaded" });
+    const skeleton = page.getByRole("status", { name: "Loading products" }).first();
+    await expect(skeleton).toBeVisible();
+    await expect(skeleton.locator(".loading-catalog-card")).toHaveCount(12);
+    const columns = await skeleton.evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+    expect(columns.split(" ")).toHaveLength(3);
+    await mkdir("output/playwright/collections", { recursive: true });
+    await skeleton.screenshot({ path: "output/playwright/collections/catalog-loading-mobile.png" });
+    release();
+    await ready(page);
+    expect(await page.locator(".cl-product-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns)).toBe(columns);
+  } finally {
+    release();
   }
 });

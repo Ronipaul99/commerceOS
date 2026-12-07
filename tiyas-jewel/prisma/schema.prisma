@@ -354,8 +354,8 @@ model Reel {
   title String @db.VarChar(160)
   caption String @default("") @db.VarChar(2000)
   transcript String @default("") @db.VarChar(5000)
-  posterId String @db.Uuid
-  poster ImageAsset @relation(fields: [posterId], references: [id], onDelete: Restrict)
+  posterId String? @db.Uuid
+  poster ImageAsset? @relation(fields: [posterId], references: [id], onDelete: Restrict)
   instagramUrl String @db.VarChar(100)
   published Boolean @default(false)
   rightsConfirmed Boolean @default(false)

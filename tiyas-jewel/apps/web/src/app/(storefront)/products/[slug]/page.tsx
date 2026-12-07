@@ -3,9 +3,6 @@ import { slugSchema } from "@tiyas/shared";
 import { serverApi } from "@/lib/api-server";
 import { ApiClientError } from "@/lib/api-client";
 import { ProductDetail } from "@/features/shopping/product-detail";
-import "@fontsource/cormorant-garamond/latin-500.css";
-import "@fontsource/cormorant-garamond/latin-500-italic.css";
-import "@fontsource/cormorant-garamond/latin-600.css";
 import "../../../product-detail.css";
 export default async function Page({
   params,

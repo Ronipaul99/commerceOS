@@ -175,13 +175,18 @@ export const instagramReelUrlSchema = z
     }
     return `https://www.instagram.com/reel/${match[1]}/`;
   });
-export const reelInputSchema = z
+export const reelLinkSchema = z
   .object({
     title: plain(1, 160),
+    instagramUrl: instagramReelUrlSchema,
+  })
+  .strict();
+export type ReelLink = z.infer<typeof reelLinkSchema>;
+export const reelInputSchema = reelLinkSchema
+  .extend({
     caption: plain(0, 2000).default(""),
     transcript: plain(0, 5000).default(""),
-    posterId: z.uuid(),
-    instagramUrl: instagramReelUrlSchema,
+    posterId: z.uuid().nullish(),
     productIds: z.array(z.string().min(1)).max(8).default([]),
     published: z.boolean().default(false),
     rightsConfirmed: z.boolean().default(false),
@@ -276,7 +281,7 @@ export const reelsResponseSchema = z.object({
 export const adminReelsSchema = z.object({
   data: z.array(
     publicReelSchema.extend({
-      posterId: z.string(),
+      posterId: z.string().nullable(),
       productIds: z.array(z.string()),
       position: z.number(),
       rightsConfirmed: z.boolean(),

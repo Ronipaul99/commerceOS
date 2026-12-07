@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { contentSectionSchema } from "@tiyas/shared";
 import { withExperienceSections } from "./experience-content";
-it("composes defaults before the newsletter without changing existing CMS records", () => {
+it("omits the legacy newsletter without changing existing CMS records", () => {
   const original = {
     sections: [
       contentSectionSchema.parse({
@@ -21,7 +21,6 @@ it("composes defaults before the newsletter without changing existing CMS record
     "story",
     "reels",
     "reviews",
-    "newsletter",
     "types",
   ]);
   expect(original.sections).toHaveLength(2);

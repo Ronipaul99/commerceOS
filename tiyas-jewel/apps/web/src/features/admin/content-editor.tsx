@@ -35,6 +35,7 @@ import {
   type ContentValue,
   type ContentSection,
   type ContentItem,
+  type ReelLink,
 } from "@tiyas/shared";
 import { defaultHomepage, defaultNavigation } from "@/lib/content-defaults";
 import { useAdmin } from "./shell";
@@ -91,7 +92,7 @@ const descriptions = {
   story: "About the brand, imagery and story link",
   newsletter: "Newsletter heading and introduction",
   reviews: "Featured Google reviews and overall rating",
-  reels: "Published shoppable reels with actual catalog products",
+  reels: "Instagram Reel names and links",
 };
 const uid = () => crypto.randomUUID();
 type Summary = { key: string; title: string; publishedAt: string | null };
@@ -99,16 +100,88 @@ const basePage: ContentValue = {
   type: "page",
   content: { title: "", description: "", body: "", image: "", alt: "" },
 };
+
+function HomepageReelLinks({
+  links,
+  onChange,
+}: {
+  links: ReelLink[];
+  onChange: (links: ReelLink[]) => void;
+}) {
+  function change(index: number, fields: Partial<ReelLink>) {
+    onChange(
+      links.map((link, i) => (i === index ? { ...link, ...fields } : link)),
+    );
+  }
+
+  return (
+    <>
+      <p>Add public Instagram Reels to your homepage.</p>
+      {links.map((link, index) => (
+        <fieldset key={index} className="cms-reel-fields">
+          <legend>Reel {index + 1}</legend>
+          <div className="admin-form-grid">
+            <label>
+              Reel name
+              <input
+                required
+                maxLength={160}
+                value={link.title}
+                onChange={(event) =>
+                  change(index, { title: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              Instagram Reel link
+              <input
+                required
+                type="url"
+                maxLength={500}
+                value={link.instagramUrl}
+                placeholder="https://www.instagram.com/reel/…/"
+                onChange={(event) =>
+                  change(index, { instagramUrl: event.target.value })
+                }
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            className="admin-link"
+            aria-label={`Remove reel ${index + 1}`}
+            onClick={() => onChange(links.filter((_, i) => i !== index))}
+          >
+            Remove reel
+          </button>
+        </fieldset>
+      ))}
+      <button
+        type="button"
+        className="admin-button admin-button-light"
+        disabled={links.length >= 24}
+        onClick={() => onChange([...links, { title: "", instagramUrl: "" }])}
+      >
+        <Plus size={16} aria-hidden="true" /> Add reel
+      </button>
+    </>
+  );
+}
+
 export function ContentEditor({
   document,
   documents,
   tab,
   documentKey,
+  initialSection,
+  previousReels,
 }: {
   document: ContentDocument | null;
   documents: Summary[];
   tab: string;
   documentKey: string;
+  initialSection?: "reels";
+  previousReels: (ReelLink & { id: string })[];
 }) {
   const { request } = useAdmin(),
     router = useRouter();
@@ -130,11 +203,15 @@ export function ContentEditor({
     [error, setError] = useState(""),
     [sectionId, setSectionId] = useState(
       initial.type === "homepage"
-        ? (initial.content.sections[0]?.id ?? "")
+        ? (initial.content.sections.find(
+            (section) => section.kind === initialSection,
+          )?.id ??
+            initial.content.sections[0]?.id ??
+            "")
         : "",
     ),
     [itemId, setItemId] = useState<string | null>(
-      initial.type === "homepage"
+      initial.type === "homepage" && !initialSection
         ? (initial.content.sections[0]?.items[0]?.id ?? null)
         : null,
     ),
@@ -181,9 +258,22 @@ export function ContentEditor({
           });
       });
   }
-  const current = sections.find((s) => s.id === sectionId) ?? sections[0];
+  const current =
+    sections.find(
+      (s) => s.id === sectionId && (tab !== "banners" || s.kind !== "reels"),
+    ) ?? sections.find((s) => tab !== "banners" || s.kind !== "reels");
   const selected = current?.items.find((i) => i.id === itemId);
   const target = selected ?? current;
+  const currentReelLinks =
+    current?.kind === "reels"
+      ? (current.reelLinks ??
+        (current.recordIds.length
+          ? current.recordIds.flatMap((id) =>
+              previousReels.filter((reel) => reel.id === id),
+            )
+          : previousReels.slice(0, 8)
+        ).map(({ title, instagramUrl }) => ({ title, instagramUrl })))
+      : [];
   const update = (next: ContentValue) => {
     setValue(next);
     setDirty(true);
@@ -393,11 +483,13 @@ export function ContentEditor({
                       setNewKind(e.target.value as ContentSection["kind"])
                     }
                   >
-                    {contentSectionKinds.map((kind) => (
-                      <option key={kind} value={kind}>
-                        {labels[kind]}
-                      </option>
-                    ))}
+                    {contentSectionKinds
+                      .filter((kind) => tab !== "banners" || kind !== "reels")
+                      .map((kind) => (
+                        <option key={kind} value={kind}>
+                          {labels[kind]}
+                        </option>
+                      ))}
                   </select>
                 </label>
                 <button
@@ -424,6 +516,7 @@ export function ContentEditor({
             )}
             <div className="cms-sections">
               {sections.map((s, index) => {
+                if (tab === "banners" && s.kind === "reels") return null;
                 const Icon = icons[s.kind],
                   open = current?.id === s.id;
                 return (
@@ -438,7 +531,9 @@ export function ContentEditor({
                       aria-expanded={open}
                       onClick={() => {
                         setSectionId(s.id);
-                        setItemId(s.items[0]?.id ?? null);
+                        setItemId(
+                          s.kind === "reels" ? null : (s.items[0]?.id ?? null),
+                        );
                       }}
                     >
                       <Icon size={24} />
@@ -508,79 +603,80 @@ export function ContentEditor({
                             Visible
                           </label>
                         </div>
-                        {s.items.map((i, n) => (
-                          <div
-                            className="cms-banner-row"
-                            key={i.id}
-                            data-selected={selected?.id === i.id}
-                          >
-                            <span className="cms-reorder">
+                        {s.kind !== "reels" &&
+                          s.items.map((i, n) => (
+                            <div
+                              className="cms-banner-row"
+                              key={i.id}
+                              data-selected={selected?.id === i.id}
+                            >
+                              <span className="cms-reorder">
+                                <button
+                                  className="admin-icon-button"
+                                  disabled={n === 0}
+                                  aria-label={`Move ${i.title || `item ${n + 1}`} up`}
+                                  onClick={() => moveItem(n, -1)}
+                                >
+                                  <ArrowUp size={12} />
+                                </button>
+                                <GripVertical size={17} />
+                                <button
+                                  className="admin-icon-button"
+                                  disabled={n === s.items.length - 1}
+                                  aria-label={`Move ${i.title || `item ${n + 1}`} down`}
+                                  onClick={() => moveItem(n, 1)}
+                                >
+                                  <ArrowDown size={12} />
+                                </button>
+                              </span>
+                              <button
+                                className="cms-banner-select"
+                                onClick={() => selectItem(i.id)}
+                              >
+                                {i.image ? (
+                                  <Image
+                                    src={i.image}
+                                    alt={i.alt}
+                                    width={220}
+                                    height={90}
+                                    unoptimized
+                                  />
+                                ) : (
+                                  <ImageIcon size={28} />
+                                )}
+                                <strong>
+                                  {s.kind === "hero"
+                                    ? `Banner ${n + 1}`
+                                    : i.title || `Item ${n + 1}`}
+                                </strong>
+                              </button>
+                              <span
+                                className={`admin-status ${i.enabled ? "admin-status-green" : "admin-status-muted"}`}
+                              >
+                                {i.enabled ? "Enabled" : "Hidden"}
+                              </span>
                               <button
                                 className="admin-icon-button"
-                                disabled={n === 0}
-                                aria-label={`Move ${i.title || `item ${n + 1}`} up`}
-                                onClick={() => moveItem(n, -1)}
+                                aria-label={`Edit ${i.title || `item ${n + 1}`}`}
+                                onClick={() => selectItem(i.id)}
                               >
-                                <ArrowUp size={12} />
+                                <Pencil size={17} />
                               </button>
-                              <GripVertical size={17} />
                               <button
                                 className="admin-icon-button"
-                                disabled={n === s.items.length - 1}
-                                aria-label={`Move ${i.title || `item ${n + 1}`} down`}
-                                onClick={() => moveItem(n, 1)}
+                                aria-label={`Remove ${i.title || `item ${n + 1}`}`}
+                                onClick={() => {
+                                  changeSection({
+                                    ...s,
+                                    items: s.items.filter((x) => x.id !== i.id),
+                                  });
+                                  if (selected?.id === i.id) setItemId(null);
+                                }}
                               >
-                                <ArrowDown size={12} />
+                                <Trash2 size={17} />
                               </button>
-                            </span>
-                            <button
-                              className="cms-banner-select"
-                              onClick={() => selectItem(i.id)}
-                            >
-                              {i.image ? (
-                                <Image
-                                  src={i.image}
-                                  alt={i.alt}
-                                  width={220}
-                                  height={90}
-                                  unoptimized
-                                />
-                              ) : (
-                                <ImageIcon size={28} />
-                              )}
-                              <strong>
-                                {s.kind === "hero"
-                                  ? `Banner ${n + 1}`
-                                  : i.title || `Item ${n + 1}`}
-                              </strong>
-                            </button>
-                            <span
-                              className={`admin-status ${i.enabled ? "admin-status-green" : "admin-status-muted"}`}
-                            >
-                              {i.enabled ? "Enabled" : "Hidden"}
-                            </span>
-                            <button
-                              className="admin-icon-button"
-                              aria-label={`Edit ${i.title || `item ${n + 1}`}`}
-                              onClick={() => selectItem(i.id)}
-                            >
-                              <Pencil size={17} />
-                            </button>
-                            <button
-                              className="admin-icon-button"
-                              aria-label={`Remove ${i.title || `item ${n + 1}`}`}
-                              onClick={() => {
-                                changeSection({
-                                  ...s,
-                                  items: s.items.filter((x) => x.id !== i.id),
-                                });
-                                if (selected?.id === i.id) setItemId(null);
-                              }}
-                            >
-                              <Trash2 size={17} />
-                            </button>
-                          </div>
-                        ))}
+                            </div>
+                          ))}
                         {![
                           "arrivals",
                           "newsletter",
@@ -588,6 +684,7 @@ export function ContentEditor({
                           "promotion",
                           "campaign",
                           "reviews",
+                          "reels",
                         ].includes(s.kind) && (
                           <button
                             className="cms-add-item admin-link"
@@ -654,7 +751,24 @@ export function ContentEditor({
                 Enabled
               </label>
             </header>
-            {target && (
+            {current?.kind === "reels" && (
+              <fieldset className="cms-fields" disabled={busy || uploading}>
+                <HomepageReelLinks
+                  links={currentReelLinks}
+                  onChange={(reelLinks) =>
+                    changeSection({
+                      ...current,
+                      enabled:
+                        current.enabled ||
+                        (currentReelLinks.length === 0 && reelLinks.length > 0),
+                      recordIds: [],
+                      reelLinks,
+                    })
+                  }
+                />
+              </fieldset>
+            )}
+            {target && current?.kind !== "reels" && (
               <fieldset className="cms-fields" disabled={busy || uploading}>
                 {!selected && current?.kind === "reviews" && (
                   <GoogleReviewLinks
@@ -662,37 +776,14 @@ export function ContentEditor({
                     links={current.googleReviewLinks ?? []}
                     summary={current.googleReviewSummary}
                     listingUrl={current.googleReviewsUrl}
-                    onChange={(fields) => changeSection({ ...current, ...fields })}
+                    onChange={(fields) =>
+                      changeSection({ ...current, ...fields })
+                    }
                   />
                 )}
-                {!selected && current?.kind === "reels" && (
-                  <label>
-                    Selected published record IDs (comma separated; empty uses
-                    latest)
-                    <input
-                      value={current!.recordIds.join(", ")}
-                      onChange={(e) =>
-                        changeSection({
-                          ...current!,
-                          recordIds: e.target.value
-                            .split(",")
-                            .map((v) => v.trim())
-                            .filter(Boolean),
-                        })
-                      }
-                    />
-                    <small>
-                      Manage approved videos in Shop Our Reels. Only records still published can appear.
-                    </small>
-                  </label>
-                )}
-                {![
-                  "arrivals",
-                  "trust",
-                  "newsletter",
-                  "reviews",
-                  "reels",
-                ].includes(current!.kind) && (
+                {!["arrivals", "trust", "newsletter", "reviews"].includes(
+                  current!.kind,
+                ) && (
                   <>
                     <div className="cms-image-field">
                       <span>Banner Image</span>
@@ -759,12 +850,11 @@ export function ContentEditor({
                       ["collection", "Collection slug (products)"],
                     ] as const
                   )
-                    .filter(
-                      ([field]) =>
-                        current?.kind === "reviews"
-                          ? field === "title"
-                          : field !== "collection" ||
-                            ["arrivals", "showcases"].includes(current!.kind),
+                    .filter(([field]) =>
+                      current?.kind === "reviews"
+                        ? field === "title"
+                        : field !== "collection" ||
+                          ["arrivals", "showcases"].includes(current!.kind),
                     )
                     .map(([field, label]) => (
                       <label key={field}>
@@ -784,7 +874,9 @@ export function ContentEditor({
                       rows={3}
                       maxLength={2000}
                       value={target.description}
-                      onChange={(e) => changeTarget("description", e.target.value)}
+                      onChange={(e) =>
+                        changeTarget("description", e.target.value)
+                      }
                     />
                   </label>
                 )}

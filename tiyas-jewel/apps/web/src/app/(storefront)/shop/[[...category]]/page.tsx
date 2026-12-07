@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { slugSchema } from "@tiyas/shared";
 import { CatalogPage } from "@/features/shopping/catalog-page";
+import { CatalogPageSkeleton } from "@/components/storefront/storefront-skeletons";
 export default async function Page({
   params,
 }: {
@@ -14,9 +15,7 @@ export default async function Page({
   )
     notFound();
   return (
-    <Suspense
-      fallback={<p className="shell shopping-loading">Preparing the edit...</p>}
-    >
+    <Suspense fallback={<CatalogPageSkeleton />}>
       <CatalogPage categorySlug={category?.[0]} />
     </Suspense>
   );

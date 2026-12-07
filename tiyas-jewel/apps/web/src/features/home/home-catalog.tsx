@@ -4,7 +4,11 @@ import { ArrowRight } from "lucide-react";
 import type { Product } from "@tiyas/shared";
 import { serverApi } from "@/lib/api-server";
 import { presentProduct } from "@/lib/catalog-presentation";
-import { campaignCollections, showcaseSlugs } from "@/lib/homepage-config";
+import {
+  campaignCollections,
+  showcaseProductLimit,
+  showcaseSlugs,
+} from "@/lib/homepage-config";
 import { ProductCard } from "@/components/storefront/product-card";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { ProductRail } from "./product-rail";
@@ -13,7 +17,11 @@ const readCatalog = cache(async () => {
   const results = await Promise.allSettled([
     api.catalog({ sort: "newest", limit: "6" }),
     ...showcaseSlugs.map((collection) =>
-      api.catalog({ collection, sort: "newest", limit: "3" }),
+      api.catalog({
+        collection,
+        sort: "newest",
+        limit: String(showcaseProductLimit),
+      }),
     ),
   ]);
   const newest = results[0];
@@ -30,23 +38,6 @@ function ProductCards({ products }: { products: Product[] }) {
   return products.map((p) => (
     <ProductCard key={p.id} product={presentProduct(p)} variant="campaign" />
   ));
-}
-export function HomeProductSkeleton({ count = 6 }: { count?: number }) {
-  return (
-    <div
-      className="tj-product-skeleton"
-      role="status"
-      aria-label="Loading current jewellery"
-    >
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i}>
-          <span />
-          <i />
-          <i />
-        </div>
-      ))}
-    </div>
-  );
 }
 export async function NewArrivals() {
   const { newest, unavailable } = await readCatalog();
@@ -65,7 +56,11 @@ export async function NewArrivals() {
     );
   return (
     <>
-      <ProductRail label="New arrivals">
+      <ProductRail
+        label="New arrivals"
+        className="tj-arrivals-rail"
+        viewAll={{ href: "/shop?sort=newest", label: "View all new arrivals" }}
+      >
         <ProductCards products={newest} />
       </ProductRail>
       {newest.some((p) => p.images.some((i) => i.concept)) && (
@@ -84,9 +79,13 @@ export async function CollectionShowcases() {
       {showcaseSlugs.map((slug, index) => {
         const c = campaignCollections.find((c) => c.slug === slug)!;
         const assigned = groups[index] ?? [];
+        const fallback = index % 2
+          ? [...newest.slice(3), ...newest.slice(0, 3)]
+          : newest;
         const products = assigned.length
           ? assigned
-          : [...newest.slice(index % 2 ? 3 : 0), ...newest].slice(0, 3);
+          : fallback.slice(0, showcaseProductLimit);
+        const href = `/collections/${slug}`;
         return (
           <section
             key={slug}
@@ -95,13 +94,13 @@ export async function CollectionShowcases() {
           >
             <Link
               className={`tj-showcase-banner tj-banner-${slug}`}
-              href={`/collections/${slug}`}
-              data-reveal
+              href={href}
             >
               <ResponsiveImage
+                skeleton
                 src={c.image}
                 alt={`Concept campaign for ${c.name}`}
-                sizes="(max-width: 767px) 100vw, 48vw"
+                sizes="(max-width: 767px) 100vw, 42vw"
               />
               <div className="tj-banner-shade" />
               <div className="tj-showcase-copy">
@@ -114,17 +113,22 @@ export async function CollectionShowcases() {
                 </span>
               </div>
             </Link>
-            <div className="tj-showcase-products" data-reveal>
-              <h3>
-                {assigned.length ? `Discover ${c.name}` : "More from Tiyas"}
-              </h3>
-              {!assigned.length && (
-                <p className="tj-curation-note">
-                  This collection is on its way. Explore our current edit.
-                </p>
-              )}
+            <div className="tj-showcase-products">
               {products.length ? (
-                <ProductRail label={`${c.name} supporting products`}>
+                <ProductRail
+                  label={`${c.name} supporting products`}
+                  heading={assigned.length ? `Discover ${c.name}` : "More from Tiyas"}
+                  description={
+                    assigned.length
+                      ? undefined
+                      : "This collection is on its way. Explore our current edit."
+                  }
+                  viewAll={
+                    assigned.length
+                      ? { href, label: `View all ${c.name} jewellery` }
+                      : { href: "/shop", label: "View all jewellery" }
+                  }
+                >
                   <ProductCards products={products} />
                 </ProductRail>
               ) : (

@@ -1,9 +1,18 @@
 "use client";
 import { useEffect } from "react";
+
+const sectionSelector = [
+  ":scope > section:not(.tj-hero)",
+  "[data-preview-selected] > section:not(.tj-hero)",
+  ".tj-showcases > section",
+  ".tj-arrivals-rail.tj-rail-wrap",
+  "nav.tj-type-links",
+].join(", ");
+
 export function HomeMotion() {
   useEffect(() => {
     const root = document.querySelector<HTMLElement>(".festival-home");
-    if (!root) return;
+    if (!root || !("IntersectionObserver" in window)) return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     let observer: IntersectionObserver | undefined;
     let mutations: MutationObserver | undefined;
@@ -11,6 +20,8 @@ export function HomeMotion() {
     let frame = 0;
     let heroVisible = false;
     const hero = root.querySelector<HTMLElement>(".tj-hero");
+    const pending = new Set<HTMLElement>();
+    const seen = new WeakSet<HTMLElement>();
     const scroll = () => {
       if (!heroVisible || frame || media.matches) return;
       frame = requestAnimationFrame(() => {
@@ -24,34 +35,62 @@ export function HomeMotion() {
         }
       });
     };
-    const setup = () => {
+    const stop = () => {
       observer?.disconnect();
       mutations?.disconnect();
       heroObserver?.disconnect();
-      root.classList.remove("motion-ready");
+      cancelAnimationFrame(frame);
+      frame = 0;
+      heroVisible = false;
+      hero?.style.removeProperty("--hero-shift");
+      for (const section of pending) {
+        delete section.dataset.scrollReveal;
+        seen.delete(section);
+      }
+      pending.clear();
+    };
+    const setup = () => {
+      stop();
       if (media.matches) return;
-      root.classList.add("motion-ready");
+
+      const watch = () => {
+        const viewport = document.documentElement.clientHeight;
+        root.querySelectorAll<HTMLElement>(sectionSelector).forEach((section) => {
+          if (seen.has(section)) return;
+          if (section.parentElement?.closest('[data-scroll-reveal="pending"]')) return;
+
+          const bounds = section.getBoundingClientRect();
+          seen.add(section);
+          if (bounds.top < viewport || !bounds.height) return;
+
+          section.dataset.scrollReveal = "pending";
+          pending.add(section);
+          observer?.observe(section);
+        });
+      };
       observer = new IntersectionObserver(
         (entries) => {
-          for (const e of entries)
-            if (e.isIntersecting) {
-              e.target.classList.add("is-revealed");
-              observer?.unobserve(e.target);
-            }
-        },
-        { threshold: 0.08, rootMargin: "0px 0px 30px 0px" },
-      );
-      const observed = new WeakSet<Element>();
-      const watch = () =>
-        root.querySelectorAll("[data-reveal]").forEach((el) => {
-          if (!observed.has(el)) {
-            observer?.observe(el);
-            observed.add(el);
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const section = entry.target as HTMLElement;
+            if (!pending.has(section)) continue;
+            section.dataset.scrollReveal = "visible";
+            pending.delete(section);
+            observer?.unobserve(section);
           }
-        });
+          watch();
+        },
+        { rootMargin: "0px 0px -40px 0px" },
+      );
       watch();
-      // Streamed product/showcase HTML can arrive after the first hydration boundary.
-      mutations = new MutationObserver(watch);
+      mutations = new MutationObserver(() => {
+        for (const section of pending) {
+          if (root.contains(section)) continue;
+          observer?.unobserve(section);
+          pending.delete(section);
+        }
+        watch();
+      });
       mutations.observe(root, { childList: true, subtree: true });
       if (hero) {
         heroObserver = new IntersectionObserver(([entry]) => {
@@ -64,11 +103,7 @@ export function HomeMotion() {
     media.addEventListener("change", setup);
     window.addEventListener("scroll", scroll, { passive: true });
     return () => {
-      observer?.disconnect();
-      mutations?.disconnect();
-      heroObserver?.disconnect();
-      cancelAnimationFrame(frame);
-      root.classList.remove("motion-ready");
+      stop();
       media.removeEventListener("change", setup);
       window.removeEventListener("scroll", scroll);
     };

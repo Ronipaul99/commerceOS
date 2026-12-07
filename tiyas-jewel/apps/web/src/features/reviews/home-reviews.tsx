@@ -1,7 +1,7 @@
 ﻿import { ArrowUpRight } from "lucide-react";
 import type { ContentSection, GoogleReviewSummary } from "@tiyas/shared";
-import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { ReviewRail } from "./review-rail";
+import { ReviewAvatar } from "./review-avatar";
 
 const countFormat = new Intl.NumberFormat("en-IN");
 const reviewDate = new Intl.DateTimeFormat("en-IN", {
@@ -113,28 +113,13 @@ export function HomeReviews({ section }: { section: ContentSection }) {
             {links.map(({ label, url, details }) => (
               <li key={url} className="tj-google-review-card">
                 <div className="tj-review-card-head">
-                  {details?.photo ? (
-                    <div className="tj-review-avatar">
-                      <ResponsiveImage
-                        src={details.photo}
-                        alt=""
-                        sizes="56px"
-                      />
-                    </div>
-                  ) : (
-                    details && (
-                      <span
-                        className="tj-review-avatar tj-review-initials"
-                        aria-hidden="true"
-                      >
-                        {label
-                          .split(/\s+/)
-                          .slice(0, 2)
-                          .map((word) => Array.from(word)[0])
-                          .join("")
-                          .toLocaleUpperCase()}
-                      </span>
-                    )
+                  {details && (
+                    <ReviewAvatar
+                      key={details.photoUrl}
+                      name={label}
+                      photoUrl={details.photoUrl}
+                      legacyPhoto={details.photo}
+                    />
                   )}
                   <div className="tj-review-byline">
                     <strong>{label}</strong>

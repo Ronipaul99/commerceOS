@@ -77,6 +77,8 @@ export const campaignCollections = [
     description: "The timeless appeal of pearls.",
   },
 ] as const;
+export const showcaseProductLimit = 4;
+
 export const showcaseSlugs = [
   "premium-kundan",
   "american-diamond",
