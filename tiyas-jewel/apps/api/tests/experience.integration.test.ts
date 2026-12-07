@@ -277,7 +277,7 @@ describe("customer experience and commerce guarantees", () => {
     const contentWithLinks = (googleReviewLinks: Array<typeof link | typeof legacy>) => ({
       ...value, content: { sections: [{ ...value.content.sections[0]!, googleReviewLinks }] },
     });
-    const save = (publish: boolean, version: number, next = value) => app.inject({
+    const save = (publish: boolean, version: number, next: unknown = value) => app.inject({
       method: publish ? "POST" : "PUT",
       url: publish ? "/api/v1/admin/content/homepage/publish" : "/api/v1/admin/content/homepage",
       headers: headers(),
@@ -306,8 +306,33 @@ describe("customer experience and commerce guarantees", () => {
       });
       const removed = await save(false, published.json().data.version, contentWithLinks([]));
       expect((await app.inject(publicUrl)).json().data.content.sections[0].googleReviewLinks).toEqual([link, legacy]);
-      expect((await save(true, removed.json().data.version, contentWithLinks([]))).statusCode).toBe(200);
+      const emptyPublication = await save(true, removed.json().data.version, contentWithLinks([]));
+      expect(emptyPublication.statusCode).toBe(200);
       expect((await app.inject(publicUrl)).json().data.content.sections[0].googleReviewLinks).toEqual([]);
+      const listingUrl = "https://share.google/ExampleBusinessLink";
+      const linkAndCountOnly = {
+        ...value,
+        content: {
+          sections: [{
+            ...value.content.sections[0]!,
+            googleReviewLinks: [{ label: "", url: legacy.url }],
+            googleReviewSummary: { count: 10 },
+            googleReviewsUrl: listingUrl,
+          }],
+        },
+      };
+      const selected = await save(false, emptyPublication.json().data.version, linkAndCountOnly);
+      expect(selected.statusCode, selected.body).toBe(200);
+      expect(selected.json().data.draft.content.sections[0]).toMatchObject({
+        googleReviewLinks: [{ label: "", url: legacy.url }],
+        googleReviewSummary: { count: 10 },
+        googleReviewsUrl: listingUrl,
+      });
+      expect((await app.inject(publicUrl)).json().data.content.sections[0].googleReviewLinks).toEqual([]);
+      expect((await save(true, selected.json().data.version, linkAndCountOnly)).statusCode).toBe(200);
+      expect((await app.inject(publicUrl)).json().data.content.sections[0]).toMatchObject(
+        linkAndCountOnly.content.sections[0]!,
+      );
       expect((await app.inject("/api/v1/homepage/google-reviews/google-fixture-reviews")).statusCode).toBe(404);
     } finally {
       if (!document) await app.db.contentDocument.deleteMany({ where: { key: "homepage" } });

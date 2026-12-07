@@ -31,14 +31,27 @@ function RatingSummary({ summary }: { summary: GoogleReviewSummary }) {
         Google <span>Reviews</span>
       </p>
       <div className="tj-review-overall">
-        <p>
-          <strong>{summary.rating.toFixed(1)}</strong> / 5
-        </p>
-        <Stars rating={summary.rating} />
-        <p className="tj-review-count">
-          Based on {countFormat.format(summary.count)}{" "}
-          {summary.count === 1 ? "review" : "reviews"}
-        </p>
+        {summary.rating === undefined ? (
+          <>
+            <p>
+              <strong>{countFormat.format(summary.count)}</strong>
+            </p>
+            <p className="tj-review-count">
+              {summary.count === 1 ? "Google review" : "Google reviews"}
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              <strong>{summary.rating.toFixed(1)}</strong> / 5
+            </p>
+            <Stars rating={summary.rating} />
+            <p className="tj-review-count">
+              Based on {countFormat.format(summary.count)}{" "}
+              {summary.count === 1 ? "review" : "reviews"}
+            </p>
+          </>
+        )}
       </div>
       {summary.starCounts && (
         <ul
@@ -76,10 +89,11 @@ export function HomeReviews({ section }: { section: ContentSection }) {
   const {
     id,
     title,
-    googleReviewLinks: links = [],
+    googleReviewLinks = [],
     googleReviewSummary: summary,
     googleReviewsUrl,
   } = section;
+  const links = googleReviewLinks.filter(({ label }) => label);
   if (!links.length && !summary && !googleReviewsUrl) return null;
   return (
     <section className="tj-google-reviews" aria-labelledby={`reviews-${id}`}>
@@ -135,15 +149,17 @@ export function HomeReviews({ section }: { section: ContentSection }) {
                       </div>
                     )}
                   </div>
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="tj-review-source-link"
-                    aria-label={`Read ${label}'s review on Google Maps`}
-                  >
-                    <ArrowUpRight size={18} aria-hidden="true" />
-                  </a>
+                  {details && (
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="tj-review-source-link"
+                      aria-label={`Read ${label}'s review on Google Maps`}
+                    >
+                      <ArrowUpRight size={18} aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
                 {details ? (
                   <blockquote>{details.comment}</blockquote>

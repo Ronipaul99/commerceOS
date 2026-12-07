@@ -64,11 +64,11 @@ Fastify requires a saved billing profile before a product can become active or a
 ## Feature Google reviews on the homepage
 
 1. In Google Maps, open an individual review and choose **Share review**, then copy its link. [Google review sharing instructions](https://support.google.com/business/answer/3474050)
-2. Open **Content (CMS) → Homepage → Customer Reviews**. Add the link, reviewer name, original review text, star rating, and optional date and reviewer-approved photo. Use **Edit** to fill in details for a previously added link, then select **Update review**.
-3. Enter the Google Maps business listing link, overall rating, and total review count in **Google rating**, then select **Update Google rating**. The optional five star-level counts must add up to the Google total. Ratings and counts are maintained in the CMS.
+2. Open **Content (CMS) → Homepage → Customer Reviews**. Paste the individual review link and choose **Add review link**. If you already have approved details, open **Review details (optional)** or use **Edit** on the existing link.
+3. Enter the Google business share link and total review count in **Google listing**, then choose **Update Google listing**. The overall rating is optional. The five star-level counts, if provided, must add up to the total.
 4. Enable the section, check **Preview**, and choose **Publish Changes**. The storefront shows the published entries and links back to the original reviews and listing.
 
-The Google Maps share URL does not fill the fields automatically. Photos use the existing CMS media upload. Reviews without a photo show initials when the review details are present. Existing links continue to work before their details are entered. No Google Cloud API key is required for this workflow.
+The Google Maps share URL does not fill the fields automatically. New links saved without a reviewer name stay in the CMS selection until their details are available. Existing labeled links continue to open in Google Maps. Photos use the CMS media upload. Reviews with details and no photo show initials. No Google Cloud API key is required for this workflow.
 
 ## Link separate products by colour or finish
 

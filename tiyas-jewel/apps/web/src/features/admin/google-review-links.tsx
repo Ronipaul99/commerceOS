@@ -4,9 +4,9 @@ import { useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
   adminAssetSchema,
+  googleBusinessListingUrlSchema,
   googleReviewLinkSchema,
   googleReviewSummarySchema,
-  googleReviewUrlSchema,
   type GoogleReviewLink,
   type GoogleReviewSummary,
 } from "@tiyas/shared";
@@ -123,26 +123,26 @@ export function GoogleReviewLinks({
       );
       return;
     }
-    const listing = googleReviewUrlSchema
+    const listing = googleBusinessListingUrlSchema
       .optional()
       .safeParse(url || undefined);
-    const result = googleReviewSummarySchema
-      .optional()
-      .safeParse(
-        rating || count || hasCounts
-          ? {
-              rating: Number(rating),
-              count: Number(count),
-              starCounts: hasCounts ? counts.map(Number) : undefined,
-            }
-          : undefined,
-      );
+    const result = googleReviewSummarySchema.optional().safeParse(
+      rating || count || hasCounts
+        ? {
+            rating: rating ? Number(rating) : undefined,
+            count: Number(count),
+            starCounts: hasCounts ? counts.map(Number) : undefined,
+          }
+        : undefined,
+    );
     if (!listing.success) {
       setSummaryError("Enter the Google Maps link for your business listing.");
       return;
     }
     if (!result.success) {
-      setSummaryError(result.error.issues[0]?.message ?? "Check the rating details.");
+      setSummaryError(
+        result.error.issues[0]?.message ?? "Check the rating details.",
+      );
       return;
     }
     setSummaryError("");
@@ -155,13 +155,9 @@ export function GoogleReviewLinks({
   return (
     <div className="cms-google-reviews">
       <form className="cms-google-review-fields" onSubmit={saveSummary}>
-        <h3>Google rating</h3>
-        <p>
-          Use the rating and total shown on your Google listing. Add a breakdown
-          only if you have the counts for every star level.
-        </p>
+        <h3>Google listing</h3>
         <label>
-          Google Maps business listing link
+          Google business listing link
           <input
             name="listingUrl"
             type="url"
@@ -171,17 +167,6 @@ export function GoogleReviewLinks({
         </label>
         <div className="cms-google-review-grid">
           <label>
-            Overall rating out of 5
-            <input
-              name="rating"
-              type="number"
-              min="1"
-              max="5"
-              step="0.1"
-              defaultValue={summary?.rating}
-            />
-          </label>
-          <label>
             Total Google reviews
             <input
               name="count"
@@ -189,6 +174,17 @@ export function GoogleReviewLinks({
               min="1"
               max="100000000"
               defaultValue={summary?.count}
+            />
+          </label>
+          <label>
+            Overall rating out of 5 (optional)
+            <input
+              name="rating"
+              type="number"
+              min="1"
+              max="5"
+              step="0.1"
+              defaultValue={summary?.rating}
             />
           </label>
         </div>
@@ -216,19 +212,31 @@ export function GoogleReviewLinks({
         )}
         <div>
           <button className="admin-button admin-button-light" type="submit">
-            Update Google rating
+            Update Google listing
           </button>
         </div>
       </form>
 
       <h3>Featured Google reviews</h3>
       {links.map((review) => (
-        <div className="cms-google-review" key={review.url}>
+        <div
+          className="cms-google-review"
+          key={review.url}
+          role="group"
+          aria-label={review.label || review.url}
+        >
           <div>
-            <strong>{review.label}</strong>
+            <strong>{review.label || "Google review"}</strong>
             <small>
-              {review.details ? `${review.details.stars} / 5` : "Link only"}
+              {review.details
+                ? `${review.details.stars} / 5`
+                : review.label
+                  ? "Link only"
+                  : "Waiting for review details"}
             </small>
+            {!review.label && (
+              <small className="cms-google-review-url">{review.url}</small>
+            )}
           </div>
           <div className="admin-actions">
             <a
@@ -244,7 +252,9 @@ export function GoogleReviewLinks({
               type="button"
               disabled={uploading}
               onClick={() => editReview(review)}
-              aria-label={`Edit ${review.label}`}
+              aria-label={
+                review.label ? `Edit ${review.label}` : "Edit review link"
+              }
             >
               Edit
             </button>
@@ -260,7 +270,9 @@ export function GoogleReviewLinks({
                   ),
                 });
               }}
-              aria-label={`Remove ${review.label}`}
+              aria-label={
+                review.label ? `Remove ${review.label}` : "Remove review link"
+              }
             >
               Remove
             </button>
@@ -273,21 +285,15 @@ export function GoogleReviewLinks({
           key={editing?.url ?? "new"}
           onSubmit={saveReview}
         >
-          <h3>{editing ? `Edit ${editing.label}` : "Add a Google review"}</h3>
+          <h3>
+            {editing
+              ? `Edit ${editing.label || "review link"}`
+              : "Add a Google review"}
+          </h3>
           <p>
             Copy the individual link using <strong>Share review</strong> on
-            Google Maps. Add the original review and a photo the reviewer has
-            approved for your website.
+            Google Maps.
           </p>
-          <label>
-            Reviewer name
-            <input
-              name="name"
-              defaultValue={editing?.label}
-              maxLength={80}
-              required
-            />
-          </label>
           <label>
             Google review link
             <input
@@ -298,68 +304,88 @@ export function GoogleReviewLinks({
               required
             />
           </label>
-          <label>
-            Original review
-            <textarea
-              name="comment"
-              rows={4}
-              maxLength={4000}
-              defaultValue={editing?.details?.comment}
-            />
-          </label>
-          <div className="cms-google-review-grid">
-            <label>
-              Review rating
-              <select name="stars" defaultValue={editing?.details?.stars ?? ""}>
-                <option value="">Select stars</option>
-                {ratings.map((stars) => (
-                  <option key={stars} value={stars}>
-                    {stars} / 5
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Review date (optional)
-              <input
-                name="date"
-                type="date"
-                defaultValue={editing?.details?.date}
-              />
-            </label>
-          </div>
-          <label>
-            Reviewer photo (optional)
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={uploading}
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                void uploadPhoto(file);
-              }}
-            />
-          </label>
-          {photo && (
-            <div className="admin-actions">
-              <AdminImage
-                className="cms-google-review-avatar"
-                src={photo}
-                alt="Reviewer photo preview"
-                width={48}
-                height={48}
-              />
-              <button
-                className="admin-link"
-                type="button"
-                disabled={uploading}
-                onClick={() => setPhoto("")}
-              >
-                Remove photo
-              </button>
+          <details
+            className="cms-google-review-details"
+            open={Boolean(editing?.details || editing?.label || reviewError)}
+          >
+            <summary>Review details (optional)</summary>
+            <div>
+              <label>
+                Reviewer name
+                <input
+                  name="name"
+                  defaultValue={editing?.label}
+                  maxLength={80}
+                />
+              </label>
+              <label>
+                Original review
+                <textarea
+                  name="comment"
+                  rows={4}
+                  maxLength={4000}
+                  defaultValue={editing?.details?.comment}
+                />
+              </label>
+              <div className="cms-google-review-grid">
+                <label>
+                  Review rating
+                  <select
+                    name="stars"
+                    defaultValue={editing?.details?.stars ?? ""}
+                  >
+                    <option value="">Select stars</option>
+                    {ratings.map((stars) => (
+                      <option key={stars} value={stars}>
+                        {stars} / 5
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Review date (optional)
+                  <input
+                    name="date"
+                    type="date"
+                    defaultValue={editing?.details?.date}
+                  />
+                </label>
+              </div>
+              <label>
+                Reviewer photo (optional)
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={uploading}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    void uploadPhoto(file);
+                  }}
+                />
+              </label>
+              {photo && (
+                <div className="admin-actions">
+                  <AdminImage
+                    className="cms-google-review-avatar"
+                    src={photo}
+                    alt="Reviewer photo preview"
+                    width={48}
+                    height={48}
+                    unoptimized
+                  />
+                  <button
+                    className="admin-link"
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => setPhoto("")}
+                  >
+                    Remove photo
+                  </button>
+                </div>
+              )}
             </div>
-          )}
+          </details>
           {reviewError && (
             <p role="alert" className="admin-error">
               {reviewError}
@@ -375,7 +401,7 @@ export function GoogleReviewLinks({
                 ? "Uploading photo…"
                 : editing
                   ? "Update review"
-                  : "Add review"}
+                  : "Add review link"}
             </button>
             {editing && (
               <button

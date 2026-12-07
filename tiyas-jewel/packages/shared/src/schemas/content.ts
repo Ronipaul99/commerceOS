@@ -29,6 +29,22 @@ export const googleReviewUrlSchema = z
     );
   }, "Enter a Google Maps link copied with Share review.");
 
+export const googleBusinessListingUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((value) => {
+    if (googleReviewUrlSchema.safeParse(value).success) return true;
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return (
+      url.origin === "https://share.google" &&
+      !url.username &&
+      !url.password &&
+      /^\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)
+    );
+  }, "Enter the Google share link for the business listing.");
+
 /** Only storefront paths. No protocols, escapes, admin/API routes or script URLs. */
 export const storefrontHrefSchema = z
   .string()
@@ -53,7 +69,7 @@ export const contentImageSchema = z
   );
 export const googleReviewLinkSchema = z
   .object({
-    label: z.string().trim().min(1, "Enter the reviewer's name.").max(80),
+    label: z.string().trim().max(80).default(""),
     url: googleReviewUrlSchema,
     details: z
       .object({
@@ -69,14 +85,18 @@ export const googleReviewLinkSchema = z
       .strict()
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine(({ label, details }) => !details || label.length > 0, {
+    path: ["label"],
+    message: "Enter the reviewer's name when adding review details.",
+  });
 export type GoogleReviewLink = z.infer<typeof googleReviewLinkSchema>;
 
 const ratingCount = z.number().int().min(0).max(100_000_000);
 export const googleReviewSummarySchema = z
   .object({
-    rating: z.number().min(1).max(5).multipleOf(0.1),
-    count: ratingCount.min(1),
+    rating: z.number().min(1).max(5).multipleOf(0.1).optional(),
+    count: ratingCount.min(1, "Enter the total Google review count."),
     starCounts: z
       .tuple([ratingCount, ratingCount, ratingCount, ratingCount, ratingCount])
       .optional(),
@@ -140,7 +160,7 @@ export const contentSectionSchema = contentItemSchema
       .optional(),
     googleReviewLinks: z.array(googleReviewLinkSchema).max(24).optional(),
     googleReviewSummary: googleReviewSummarySchema.optional(),
-    googleReviewsUrl: googleReviewUrlSchema.optional(),
+    googleReviewsUrl: googleBusinessListingUrlSchema.optional(),
     items: z.array(contentItemSchema).max(24).default([]),
   })
   .strict();

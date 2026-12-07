@@ -408,3 +408,20 @@ Verification passed for type checks, lint, 129 unit tests and 24 experience inte
 
 
 Deployed the ARM64 API and web images to the existing `tiyas-jewel-dev` project. Both containers reported healthy. Public HTTPS checks passed for the homepage, admin login, API health and the 66-product catalog. The retired Google review feed returned HTTP 404. BusinessOS and WBS container IDs matched the pre-release snapshot. No homepage content was published on the live database during verification.
+
+
+### Homepage Google review showcase (7 December 2026)
+
+Customer Reviews now has an editorial layout with review cards, a responsive carousel, overall Google rating and review count, an optional star breakdown, and a link to the Google Maps listing. The CMS supports editing existing Google share links to add the original review, reviewer name, stars, date and an approved uploaded photo. The CMS requires all five star counts to sum to the stated total. The storefront uses published content only. Existing link-only entries remain readable, and no database migration or Google API key is required.
+
+Type checks, lint, 129 unit tests and 24 experience integration tests passed. An isolated Chromium walkthrough verified count validation, editing an existing review, photo upload and rendering, draft privacy, private preview, publication, and carousel navigation. The rendered showcase was inspected at 1440px, 768px and 390px. Test content was used only with the disposable database.
+
+
+The two native ARM64 containers were deployed to dev.tiyasjewels.com. HTTPS checks passed for the homepage, CMS login, public homepage content, API health and the 66-product catalog. BusinessOS and WBS container IDs matched their pre-release values. The supplied Google link was matched to the Tiyas Jewel Maps listing and the visible 3.7-star rating was verified. The accessible Google view did not expose the review count or individual review entries. No new review content was published to the dev database.
+
+
+### Google review link selection and count (7 December 2026)
+
+The homepage CMS can save individual review URLs without reviewer information and can save the Google business share URL with a total count by itself. Review details sit behind an optional form section. New selections without details stay pending in the CMS. If only the count is published, the storefront shows the count and listing link when configured. The review card and average stars need their corresponding data. Existing complete and labeled entries remain compatible.
+
+Type checks, lint, 129 unit tests and 24 experience integration tests passed. The browser walkthrough verified saving the sample links and count without entering a reviewer name or average rating, draft privacy, publication, and the pending-card behavior at 1440px and 390px. This change is local. Automatic enrichment is pending a provider with an exact Google review match and public display permissions.
