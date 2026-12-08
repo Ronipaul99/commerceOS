@@ -6,7 +6,7 @@
 
 ## Recorded work-item evidence
 
-These results come from prior runs. The initial closeout checked the evidence and tracker on `businessos/m02-01-mod` at base `a4292e22f88e255553e83c483587c7ae7d15da99` with local implementation changes present. PR #4 supplied the first integrated candidate at `6cdf555de489b38fa10ab558ec00d911c5df7efa`. An updated candidate with passing hosted results remains pending. [PR #4](https://github.com/Ronipaul99/commerceOS/pull/4)
+These results come from prior runs. The initial closeout checked the evidence and tracker on `businessos/m02-01-mod` at base `a4292e22f88e255553e83c483587c7ae7d15da99` with local implementation changes present. PR #4 supplied the first integrated candidate at `6cdf555de489b38fa10ab558ec00d911c5df7efa` and moved to `afcbb9e07d4a73c9b7d1795fb5f8b873998079b7` after the first pipeline fixes. [PR #4](https://github.com/Ronipaul99/commerceOS/pull/4)
 
 | Item | Evidence available | Outstanding release evidence |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ These results come from prior runs. The initial closeout checked the evidence an
 
 ## PR #4 pipeline fixes
 
-The GitHub run for `6cdf555` passed native integration, lint and unit checks. Web typecheck, migration preflight, the supply-chain job and independent review failed. Staging and rollback were skipped. The working-tree fixes below are ready for a new candidate commit. [GitHub run](https://github.com/Ronipaul99/commerceOS/actions/runs/48112333110)
+The GitHub run for `6cdf555` passed native integration, lint and unit checks. Web typecheck, migration preflight, the supply-chain job and independent review failed. Staging and rollback were skipped. The first fixes below were committed in `afcbb9e`. [GitHub run](https://github.com/Ronipaul99/commerceOS/actions/runs/48112333110)
 
 | Failure | Local resolution |
 | --- | --- |
@@ -35,6 +35,14 @@ The GitHub run for `6cdf555` passed native integration, lint and unit checks. We
 | Independent review and rehearsal | Pending on the updated PR commit. The required review, rehearsal and aggregate checks continue to enforce the existing merge criteria. |
 
 Local verification passed 14 typecheck tasks, lint, static analysis, generated contracts, migration preflight, 24 release/HTTP/smoke tests, six native PostgreSQL checks, and the M02.11 upgrade test. The upgrade preserved the existing audit export. Hosted results for the updated candidate are pending.
+
+## Manual two-workspace verification and signoff
+
+On 8 December 2026 IST, Roni paul reported testing with two test workspaces and approved M02 signoff. The reported checks covered tenant and branch isolation, Owner passkey verification, Staff access and revocation, onboarding through opening-stock import, audit logging and migration rollback. The report did not identify the tested revision, environment, or an artifact link. This records the manual acceptance alongside the recorded feature evidence.
+
+On `afcbb9e`, GitHub passed typecheck, contracts and migration preflight, lint, unit tests and native integration. The supply-chain and authentication workflows reported a source scan finding. Local redacted diagnostics identified two SQL file checksums in the migration rehearsal manifest as false positives. No independent PR review was present, and the hosted rehearsal was skipped. The manual approval forms part of the RG1 evidence. Hosted CI, independent review and the Security and QA gate decision remain pending. [Release run](https://github.com/Ronipaul99/commerceOS/actions/runs/48116640330) · [Authentication workflow](https://github.com/Ronipaul99/commerceOS/actions/runs/48116640409)
+
+The follow-up manifest stores each migration name beside an explicit `sha256` field. All 13 checksum values are unchanged. Gitleaks 8.30.1 scanned 1,062 files and detected the redacted positive control. Migration preflight and all 11 release-control tests passed. The follow-up is in the working tree for commit and hosted verification.
 
 ## Exit checks and remaining evidence
 

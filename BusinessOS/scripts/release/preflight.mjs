@@ -8,7 +8,8 @@ import { loadRolloutHistory } from "../../apps/api/dist/release/flags.js";
 
 export const migrationPath = "packages/database/fixtures/migrations";
 const flagPath = "infra/release/rollout.json";
-const rehearsalDigests = JSON.parse(readFileSync(new URL("../../infra/release/m02-migration-rehearsal.json", import.meta.url), "utf8"));
+const rehearsalEntries = JSON.parse(readFileSync(new URL("../../infra/release/m02-migration-rehearsal.json", import.meta.url), "utf8"));
+const rehearsalDigests = Object.fromEntries(rehearsalEntries.map(({ migration, sha256 }) => [migration, sha256]));
 const validSha = /^[0-9a-f]{40}$/;
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const normalized = (text) => text.replaceAll("\r\n", "\n");
