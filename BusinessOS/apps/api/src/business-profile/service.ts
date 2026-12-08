@@ -2,6 +2,8 @@ import { ConflictException, ForbiddenException, HttpException, NotFoundException
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { RequestContext } from "@businessos/execution-context";
+import { delta } from "../audit-history/capture.js";
+import type { AuditCapture } from "../audit-history/capture.js";
 import { invalid, requireCurrentVersion } from "../http/contract.js";
 import { apiTelemetry } from "../observability.js";
 import { equal, mac, seal } from "../owner-auth/crypto.js";
@@ -89,7 +91,8 @@ const unavailableCodes = new Set(["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "55
 
 export class BusinessProfileService {
   private readonly secret: Buffer;
-  constructor(private readonly identity: OwnerIdentity, private readonly workspaces: WorkspaceService, private readonly policy: BusinessProfilePolicy) {
+  constructor(private readonly identity: OwnerIdentity, private readonly workspaces: WorkspaceService, private readonly policy: BusinessProfilePolicy,
+    private readonly auditHistory?: AuditCapture) {
     this.secret = mac(identity.options.keys.sealing, "business-profile-fixture");
   }
 
@@ -292,9 +295,15 @@ export class BusinessProfileService {
 
   private async audit(context: Context, proposal: string, requestId: string, action: "SUBMITTED" | Exclude<ProposalStatus, "PENDING">,
     reason?: Decision["reason"], version?: number) {
+    const sourceId = randomUUID();
     await context.tx.query(`INSERT INTO business_profile_audit(id,tenant_id,proposal_id,version,actor_membership_id,actor_user_id,action,reason,request_id)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [randomUUID(), context.tenantId, proposal, version ?? null, context.membershipId,
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [sourceId, context.tenantId, proposal, version ?? null, context.membershipId,
       context.userId, action, reason ?? null, requestId]);
+    await this.auditHistory?.append(context.tx, { tenantId: context.tenantId, branchId: null, action: `PROFILE_${action}`,
+      actor: { kind: "MEMBER", memberId: context.membershipId, userId: context.userId }, resourceId: proposal, sourceId,
+      sourceVersion: version ?? 1, requestId, reason: "PROFILE_DECISION",
+      changes: [...delta("status", action === "SUBMITTED" ? null : "PENDING", action === "SUBMITTED" ? "PENDING" : action),
+        ...delta("version", null, version ?? null)] });
   }
 
   private async run<T>(scope: Scope, write: boolean, operation: (context: Context) => Promise<T>) {

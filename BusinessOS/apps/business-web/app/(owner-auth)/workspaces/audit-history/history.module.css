@@ -1,0 +1,68 @@
+.layout {
+  display: grid;
+  gap: var(--ads-space-4);
+  max-inline-size: var(--ads-content-width);
+  margin-inline: auto;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--ads-space-3);
+}
+.field { display: grid; gap: var(--ads-space-1); min-inline-size: 0; }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ads-space-2);
+}
+.meta { color: var(--ads-text-secondary); }
+.timeline { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.timeline th, .timeline td { text-align: start; padding: var(--ads-space-3); vertical-align: middle; }
+.timeline th {
+  color: var(--ads-text-secondary);
+  background: var(--ads-surface-subtle);
+  font-weight: 600;
+}
+.timeline td { border-block-end: 1px solid var(--ads-border); overflow-wrap: anywhere; }
+.timeline th:last-child, .timeline td:last-child { inline-size: 8rem; }
+.timeline tbody small { display: block; color: var(--ads-text-secondary); }
+.mobile { display: none; }
+.data {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: var(--ads-space-3);
+  margin: 0;
+}
+.data dt { color: var(--ads-text-secondary); }
+.data dd { margin: var(--ads-space-1) 0 0; }
+.details { display: grid; gap: var(--ads-space-3); padding: 0; margin: 0; list-style: none; }
+.details li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) repeat(2,minmax(0, 1.5fr));
+  gap: var(--ads-space-2);
+  border-block-start: 1px solid var(--ads-border);
+  padding-block: var(--ads-space-3);
+}
+.confirm { display: flex; align-items: center; gap: var(--ads-space-2); min-block-size: var(--ads-control-target); }
+.confirm input { inline-size: var(--ads-type-panel); block-size: var(--ads-type-panel); flex: none; }
+@media (max-width: 63.99rem) {
+  .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 47.99rem) {
+  .filters, .data { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters > :nth-last-child(-n+2) { grid-column: 1 / -1; }
+  .timeline { display: none; }
+  .mobile { display: grid; margin: 0; padding: 0; list-style: none; }
+  .mobile li {
+    display: grid;
+    gap: var(--ads-space-1);
+    border-block-end: 1px solid var(--ads-border);
+    padding-block: var(--ads-space-3);
+  }
+  .mobile button { justify-self: start; }
+  .details li { grid-template-columns: 1fr; }
+}
+@media (max-width: 24rem) {
+  .filters, .data { grid-template-columns: 1fr; }
+}

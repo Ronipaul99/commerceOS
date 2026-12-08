@@ -265,6 +265,8 @@ model OwnerSession {
   workspaceContexts SessionWorkspaceContext[]
   workspaceAudit WorkspaceAccessAudit[]
 
+  audit_exports     audit_exports[]
+  report_jobs report_jobs[]
   @@unique([id, userId])
   @@index([userId, revokedAt])
   @@map("sessions")
@@ -367,6 +369,10 @@ model WorkspaceTenant {
   profileProposals BusinessProfileProposal[]
   onboarding OnboardingFlow?
 
+  fixture_import_entities fixture_import_entities[]
+  employees               employees[]
+  audit_branch_refs       audit_branch_refs[]
+  audit_logs              audit_logs[]
   @@map("tenants")
 }
 
@@ -400,7 +406,21 @@ model WorkspaceMembership {
   onboardingSteps OnboardingStep[]
   onboardingCommands OnboardingCommand[]
   onboardingActivations OnboardingActivationAudit[]
+  importJobs ImportJob[]
 
+  fixture_opening_movements fixture_opening_movements[]
+  import_commit_audit       import_commit_audit[]
+  import_commit_commands    import_commit_commands[]
+  import_commits            import_commits[]
+  employee_access_audit                                                                                       employee_access_audit[]
+  employee_commands                                                                                           employee_commands[]
+  employee_invitations_employee_invitations_tenant_id_accepted_member_id_accepted_user_idTotenant_memberships employee_invitations[]       @relation("employee_invitations_tenant_id_accepted_member_id_accepted_user_idTotenant_memberships")
+  employee_invitations_employee_invitations_tenant_id_issuer_member_id_issuer_user_idTotenant_memberships     employee_invitations[]       @relation("employee_invitations_tenant_id_issuer_member_id_issuer_user_idTotenant_memberships")
+  employees                                                                                                   employees[]
+  audit_exports                                                                                               audit_exports[]
+  audit_logs                                                                                                  audit_logs[]
+  report_jobs report_jobs[]
+  privacy_requests privacy_requests[]
   @@unique([tenantId, userId])
   @@unique([tenantId, id, userId])
   @@index([userId, id])
@@ -469,7 +489,10 @@ model ConfiguredBranch {
   locations ConfiguredStockLocation[] @relation("branchLocations")
   registers ConfiguredRegister[]
   roleAssignments RoleAssignment[]
+  importJobs ImportJob[]
 
+  import_commits      import_commits[]
+  employee_invitations employee_invitations[]
   @@unique([tenantId, id])
   @@unique([tenantId, code])
   @@map("branches")
@@ -489,6 +512,8 @@ model ConfiguredStockLocation {
   originFor ConfiguredBranch[] @relation("fulfillmentOrigin")
   registers ConfiguredRegister[]
 
+  fixture_opening_movements fixture_opening_movements[]
+  fixture_stock_balances    fixture_stock_balances[]
   @@unique([tenantId, branchId, id])
   @@unique([tenantId, branchId, code])
   @@map("stock_locations")
@@ -551,6 +576,7 @@ model RoleTemplate {
   permissions RoleTemplatePermission[]
   assignments RoleAssignment[]
 
+  employee_invitations employee_invitations[]
   @@id([code, revision])
   @@map("role_templates")
 }
@@ -597,6 +623,7 @@ model RoleAssignment {
   commands RoleAssignmentCommand[]
   audit RoleAssignmentAudit[]
 
+  expires_at            DateTime?               @db.Timestamptz(6)
   @@unique([tenantId, id])
   @@index([tenantId, membershipId, id], map: "role_assignments_history_idx")
   @@map("role_assignments")
@@ -801,4 +828,502 @@ model OnboardingActivationAudit {
   occurredAt DateTime @map("occurred_at") @db.Timestamptz(6)
 
   @@map("onboarding_activation_audit")
+}
+
+model ImportJob {
+  tenantId String @map("tenant_id") @db.Uuid
+  id String @db.Uuid
+  actorMembershipId String @map("actor_membership_id") @db.Uuid
+  actorUserId String @map("actor_user_id") @db.Uuid
+  branchId String? @map("branch_id") @db.Uuid
+  kind String @db.VarChar(16)
+  format String @db.VarChar(4)
+  sizeBytes Int @map("size_bytes")
+  digest String? @db.Char(64)
+  status String @db.VarChar(16)
+  version Int @default(1)
+  columns Json @default("[]")
+  mappingVersion Int? @map("mapping_version")
+  counts Json?
+  errorCode String? @map("error_code") @db.VarChar(32)
+  generation Int @default(0)
+  attempts Int @default(0)
+  dueAt DateTime @default(now()) @map("due_at") @db.Timestamptz(6)
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  actor WorkspaceMembership @relation(fields: [tenantId, actorMembershipId, actorUserId], references: [tenantId, id, userId], onDelete: Restrict, onUpdate: Restrict)
+  branch ConfiguredBranch? @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  mappings ImportMapping[]
+  commands ImportCommand[]
+
+  @@id([tenantId, id])
+  @@index([status, dueAt, tenantId, id], map: "import_jobs_dispatch_idx")
+  @@index([status, leaseUntil], map: "import_jobs_lease_idx")
+  @@index([tenantId, expiresAt], map: "import_jobs_quota_idx")
+  @@map("import_jobs")
+}
+
+model ImportMapping {
+  tenantId String @map("tenant_id") @db.Uuid
+  jobId String @map("job_id") @db.Uuid
+  version Int
+  mapping Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  job ImportJob @relation(fields: [tenantId, jobId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  rows ImportRow[]
+
+  @@id([tenantId, jobId, version])
+  @@map("import_mappings")
+}
+
+model ImportRow {
+  tenantId String @map("tenant_id") @db.Uuid
+  jobId String @map("job_id") @db.Uuid
+  mappingVersion Int @map("mapping_version")
+  rowNumber Int @map("row_number")
+  status String @db.VarChar(8)
+  values Json @map("display_values")
+  issues Json
+  mapping ImportMapping @relation(fields: [tenantId, jobId, mappingVersion], references: [tenantId, jobId, version], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([tenantId, jobId, mappingVersion, rowNumber])
+  @@index([tenantId, jobId, mappingVersion, status, rowNumber], map: "import_rows_status_idx")
+  @@map("import_rows")
+}
+
+model ImportCommand {
+  tenantId String @map("tenant_id") @db.Uuid
+  actorMembershipId String @map("actor_membership_id") @db.Uuid
+  idempotencyKey String @map("idempotency_key") @db.VarChar(128)
+  fingerprint String @db.Char(64)
+  jobId String @map("job_id") @db.Uuid
+  job ImportJob @relation(fields: [tenantId, jobId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([tenantId, actorMembershipId, idempotencyKey])
+  @@map("import_commands")
+}
+
+model fixture_import_entities {
+  tenant_id                     String                      @db.Uuid
+  id                            String                      @db.Uuid
+  namespace                     String                      @db.VarChar(9)
+  normal_key                    String                      @db.VarChar(80)
+  kind                          String                      @db.VarChar(9)
+  parent_id                     String?                     @db.Uuid
+  unit                          String?                     @db.VarChar(32)
+  quantity_scale                Int?
+  details                       Bytes
+  source_commit_id              String?                     @db.Uuid
+  source_row                    Int?
+  archived                      Boolean                     @default(false)
+  referenced                    Boolean                     @default(false)
+  tenants                       WorkspaceTenant             @relation(fields: [tenant_id], references: [id], onUpdate: Restrict)
+  fixture_import_entities       fixture_import_entities?    @relation("fixture_import_entitiesTofixture_import_entities", fields: [tenant_id, parent_id], references: [tenant_id, id], onUpdate: Restrict)
+  other_fixture_import_entities fixture_import_entities[]   @relation("fixture_import_entitiesTofixture_import_entities")
+  import_commit_rows            import_commit_rows?         @relation(fields: [tenant_id, source_commit_id, source_row], references: [tenant_id, commit_id, row_number], onUpdate: Restrict)
+  fixture_opening_movements     fixture_opening_movements[]
+  fixture_stock_balances        fixture_stock_balances[]
+
+  @@id([tenant_id, id])
+  @@unique([tenant_id, namespace, normal_key])
+  @@unique([tenant_id, source_commit_id, source_row])
+  @@index([tenant_id, namespace, id], map: "fixture_import_entities_export_idx")
+}
+
+model fixture_opening_movements {
+  tenant_id                       String                     @db.Uuid
+  id                              String                     @db.Uuid
+  branch_id                       String                     @db.Uuid
+  location_id                     String                     @db.Uuid
+  sku_id                          String                     @db.Uuid
+  commit_id                       String                     @db.Uuid
+  row_number                      Int
+  kind                            String                     @db.VarChar(8)
+  quantity                        Decimal                    @db.Decimal(24, 8)
+  unit                            String                     @db.VarChar(32)
+  cost_minor                      BigInt?
+  currency                        String?                    @db.Char(3)
+  effective_at                    DateTime                   @db.Timestamptz(6)
+  posted_at                       DateTime                   @default(now()) @db.Timestamptz(6)
+  actor_membership_id             String                     @db.Uuid
+  actor_user_id                   String                     @db.Uuid
+  reason                          String                     @db.VarChar(24)
+  reverses_id                     String?                    @db.Uuid
+  tenant_memberships              WorkspaceMembership        @relation(fields: [tenant_id, actor_membership_id, actor_user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+  stock_locations                 ConfiguredStockLocation    @relation(fields: [tenant_id, branch_id, location_id], references: [tenantId, branchId, id], onUpdate: Restrict)
+  import_commit_rows              import_commit_rows         @relation(fields: [tenant_id, commit_id, row_number], references: [tenant_id, commit_id, row_number], onUpdate: Restrict)
+  fixture_opening_movements       fixture_opening_movements? @relation("fixture_opening_movementsTofixture_opening_movements", fields: [tenant_id, reverses_id], references: [tenant_id, id], onUpdate: Restrict)
+  other_fixture_opening_movements fixture_opening_movements? @relation("fixture_opening_movementsTofixture_opening_movements")
+  fixture_import_entities         fixture_import_entities    @relation(fields: [tenant_id, sku_id], references: [tenant_id, id], onUpdate: Restrict)
+
+  @@id([tenant_id, id])
+  // The migration enforces the partial unique index for opening movements.
+  @@unique([tenant_id, commit_id, row_number, kind])
+  @@unique([tenant_id, reverses_id])
+  @@index([tenant_id, branch_id, id], map: "fixture_opening_movements_export_idx")
+}
+
+model fixture_stock_balances {
+  tenant_id               String                  @db.Uuid
+  branch_id               String                  @db.Uuid
+  location_id             String                  @db.Uuid
+  sku_id                  String                  @db.Uuid
+  quantity                Decimal                 @db.Decimal(24, 8)
+  reserved                Decimal                 @default(0) @db.Decimal(24, 8)
+  version                 Int                     @default(1)
+  referenced              Boolean                 @default(false)
+  stock_locations         ConfiguredStockLocation @relation(fields: [tenant_id, branch_id, location_id], references: [tenantId, branchId, id], onUpdate: Restrict)
+  fixture_import_entities fixture_import_entities @relation(fields: [tenant_id, sku_id], references: [tenant_id, id], onUpdate: Restrict)
+
+  @@id([tenant_id, branch_id, location_id, sku_id])
+}
+
+model import_commit_audit {
+  tenant_id           String              @db.Uuid
+  commit_id           String              @db.Uuid
+  version             Int
+  action              String              @db.VarChar(12)
+  actor_membership_id String              @db.Uuid
+  actor_user_id       String              @db.Uuid
+  reason_code         String?             @db.VarChar(40)
+  occurred_at         DateTime            @default(now()) @db.Timestamptz(6)
+  tenant_memberships  WorkspaceMembership @relation(fields: [tenant_id, actor_membership_id, actor_user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+  import_commits      import_commits      @relation(fields: [tenant_id, commit_id], references: [tenant_id, id], onUpdate: Restrict)
+
+  @@id([tenant_id, commit_id, version])
+}
+
+model import_commit_commands {
+  tenant_id           String              @db.Uuid
+  actor_membership_id String              @db.Uuid
+  actor_user_id       String              @db.Uuid
+  action              String              @db.VarChar(8)
+  idempotency_key     String              @db.VarChar(128)
+  fingerprint         String              @db.Char(64)
+  commit_id           String              @db.Uuid
+  tenant_memberships  WorkspaceMembership @relation(fields: [tenant_id, actor_membership_id, actor_user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+  import_commits      import_commits      @relation(fields: [tenant_id, commit_id], references: [tenant_id, id], onUpdate: Restrict)
+
+  @@id([tenant_id, actor_membership_id, action, idempotency_key])
+}
+
+model import_commit_rows {
+  tenant_id                 String                      @db.Uuid
+  commit_id                 String                      @db.Uuid
+  row_number                Int
+  status                    String                      @db.VarChar(8)
+  row_hash                  String?                     @db.Char(64)
+  payload                   Bytes?
+  issues                    Json
+  destination_id            String?                     @db.Uuid
+  movement_id               String?                     @db.Uuid
+  fixture_import_entities   fixture_import_entities?
+  fixture_opening_movements fixture_opening_movements[]
+  import_commits            import_commits              @relation(fields: [tenant_id, commit_id], references: [tenant_id, id], onUpdate: Restrict)
+
+  @@id([tenant_id, commit_id, row_number])
+  @@index([tenant_id, commit_id, status, row_number], map: "import_commit_rows_status_idx")
+}
+
+model import_commits {
+  tenant_id              String                   @db.Uuid
+  id                     String                   @db.Uuid
+  source_job_id          String                   @db.Uuid
+  branch_id              String?                  @db.Uuid
+  kind                   String                   @db.VarChar(16)
+  actor_membership_id    String                   @db.Uuid
+  actor_user_id          String                   @db.Uuid
+  preview_version        Int
+  mapping_version        Int
+  source_digest          String                   @db.Char(64)
+  review_version         String                   @db.Char(64)
+  policy                 String                   @db.VarChar(18)
+  status                 String                   @db.VarChar(26)
+  version                Int                      @default(1)
+  generation             Int                      @default(0)
+  attempts               Int                      @default(0)
+  approved_count         Int
+  excluded_count         Int
+  prepared_count         Int                      @default(0)
+  posted_count           Int                      @default(0)
+  reversed_count         Int                      @default(0)
+  error_code             String?                  @db.VarChar(40)
+  approved_at            DateTime                 @default(now()) @db.Timestamptz(6)
+  expires_at             DateTime                 @db.Timestamptz(6)
+  due_at                 DateTime                 @default(now()) @db.Timestamptz(6)
+  lease_until            DateTime?                @db.Timestamptz(6)
+  completed_at           DateTime?                @db.Timestamptz(6)
+  import_commit_audit    import_commit_audit[]
+  import_commit_commands import_commit_commands[]
+  import_commit_rows     import_commit_rows[]
+  tenant_memberships     WorkspaceMembership      @relation(fields: [tenant_id, actor_membership_id, actor_user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+  branches               ConfiguredBranch?        @relation(fields: [tenant_id, branch_id], references: [tenantId, id], onUpdate: Restrict)
+
+  @@id([tenant_id, id])
+  @@unique([tenant_id, source_job_id])
+  @@index([status, due_at, tenant_id, id], map: "import_commits_due_idx")
+  @@index([status, lease_until], map: "import_commits_lease_idx")
+}
+
+model employee_access_audit {
+  tenant_id            String                @db.Uuid
+  id                   String                @db.Uuid
+  employee_id          String                @db.Uuid
+  invitation_id        String?               @db.Uuid
+  actor_membership_id  String                @db.Uuid
+  actor_user_id        String                @db.Uuid
+  action               String                @db.VarChar(18)
+  reason               String?               @db.VarChar(20)
+  request_id           String                @db.VarChar(64)
+  occurred_at          DateTime              @default(now()) @db.Timestamptz(6)
+  tenant_memberships   WorkspaceMembership   @relation(fields: [tenant_id, actor_membership_id, actor_user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+  employees            employees             @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onUpdate: Restrict)
+  employee_invitations employee_invitations? @relation(fields: [tenant_id, invitation_id], references: [tenant_id, id], onUpdate: Restrict)
+
+  @@id([tenant_id, id])
+  @@index([tenant_id, employee_id, occurred_at, id], map: "employee_access_audit_timeline_idx")
+}
+
+model employee_commands {
+  tenant_id            String                @db.Uuid
+  actor_membership_id  String                @db.Uuid
+  actor_user_id        String                @db.Uuid
+  idempotency_key      String                @db.VarChar(128)
+  fingerprint          String                @db.Char(64)
+  employee_id          String                @db.Uuid
+  invitation_id        String?               @db.Uuid
+  tenant_memberships   WorkspaceMembership   @relation(fields: [tenant_id, actor_membership_id, actor_user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+  employees            employees             @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onUpdate: Restrict)
+  employee_invitations employee_invitations? @relation(fields: [tenant_id, invitation_id], references: [tenant_id, id], onUpdate: Restrict)
+
+  @@id([tenant_id, actor_membership_id, idempotency_key])
+}
+
+model employee_invitations {
+  tenant_id                                                                                                 String                    @db.Uuid
+  id                                                                                                        String                    @db.Uuid
+  employee_id                                                                                               String                    @db.Uuid
+  issuer_member_id                                                                                          String                    @db.Uuid
+  issuer_user_id                                                                                            String                    @db.Uuid
+  branch_id                                                                                                 String                    @db.Uuid
+  role_code                                                                                                 String
+  role_revision                                                                                             Int
+  max_approval_quantity                                                                                     Decimal?                  @db.Decimal(20, 6)
+  approval_unit_code                                                                                        String?                   @db.VarChar(32)
+  recipient_digest                                                                                          Bytes
+  proof_digest                                                                                              Bytes
+  status                                                                                                    String                    @default("PENDING") @db.VarChar(8)
+  version                                                                                                   Int                       @default(1)
+  created_at                                                                                                DateTime                  @default(now()) @db.Timestamptz(6)
+  expires_at                                                                                                DateTime                  @db.Timestamptz(6)
+  assignment_expires_at                                                                                     DateTime                  @db.Timestamptz(6)
+  accepted_at                                                                                               DateTime?                 @db.Timestamptz(6)
+  accepted_member_id                                                                                        String?                   @db.Uuid
+  accepted_user_id                                                                                          String?                   @db.Uuid
+  accept_key                                                                                                Bytes?
+  employee_access_audit                                                                                     employee_access_audit[]
+  employee_commands                                                                                         employee_commands[]
+  role_templates                                                                                            RoleTemplate              @relation(fields: [role_code, role_revision], references: [code, revision], onUpdate: Restrict)
+  tenant_memberships_employee_invitations_tenant_id_accepted_member_id_accepted_user_idTotenant_memberships WorkspaceMembership?      @relation("employee_invitations_tenant_id_accepted_member_id_accepted_user_idTotenant_memberships", fields: [tenant_id, accepted_member_id, accepted_user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+  branches                                                                                                  ConfiguredBranch          @relation(fields: [tenant_id, branch_id], references: [tenantId, id], onUpdate: Restrict)
+  employees                                                                                                 employees                 @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onUpdate: Restrict)
+  tenant_memberships_employee_invitations_tenant_id_issuer_member_id_issuer_user_idTotenant_memberships     WorkspaceMembership       @relation("employee_invitations_tenant_id_issuer_member_id_issuer_user_idTotenant_memberships", fields: [tenant_id, issuer_member_id, issuer_user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+  employee_invite_delivery                                                                                  employee_invite_delivery?
+
+  @@id([tenant_id, id])
+  @@unique([tenant_id, proof_digest])
+  @@index([tenant_id, status, expires_at], map: "employee_invitations_expiry_idx")
+  @@index([tenant_id, employee_id, created_at(sort: Desc), id(sort: Desc)], map: "employee_invitations_history_idx")
+}
+
+model employee_invite_delivery {
+  tenant_id            String               @db.Uuid
+  invite_id            String               @db.Uuid
+  payload              Bytes?
+  status               String               @default("QUEUED") @db.VarChar(12)
+  generation           Int                  @default(0)
+  attempts             Int                  @default(0)
+  due_at               DateTime             @default(now()) @db.Timestamptz(6)
+  lease_until          DateTime?            @db.Timestamptz(6)
+  employee_invitations employee_invitations @relation(fields: [tenant_id, invite_id], references: [tenant_id, id], onUpdate: Restrict)
+
+  @@id([tenant_id, invite_id])
+  @@index([status, due_at, tenant_id, invite_id], map: "employee_invite_delivery_due_idx")
+}
+
+model employees {
+  tenant_id             String                  @db.Uuid
+  id                    String                  @db.Uuid
+  display_name          String                  @db.VarChar(120)
+  employment_status     String                  @default("ACTIVE") @db.VarChar(10)
+  membership_id         String?                 @db.Uuid
+  user_id               String?                 @db.Uuid
+  version               Int                     @default(1)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  terminated_at         DateTime?               @db.Timestamptz(6)
+  termination_reason    String?                 @db.VarChar(20)
+  employee_access_audit employee_access_audit[]
+  employee_commands     employee_commands[]
+  employee_invitations  employee_invitations[]
+  tenants               WorkspaceTenant         @relation(fields: [tenant_id], references: [id], onUpdate: Restrict)
+  tenant_memberships    WorkspaceMembership?    @relation(fields: [tenant_id, membership_id, user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+
+  @@id([tenant_id, id])
+  @@unique([tenant_id, membership_id])
+}
+
+model audit_branch_refs {
+  tenant_id     String          @db.Uuid
+  branch_id     String          @db.Uuid
+  tenants       WorkspaceTenant @relation(fields: [tenant_id], references: [id], onUpdate: Restrict)
+  audit_exports audit_exports[]
+  audit_logs    audit_logs[]
+  report_jobs report_jobs[]
+
+  @@id([tenant_id, branch_id])
+}
+
+model audit_exports {
+  tenant_id          String              @db.Uuid
+  id                 String              @db.Uuid
+  member_id          String              @db.Uuid
+  user_id            String              @db.Uuid
+  session_id         String              @db.Uuid
+  workspace_revision String              @db.VarChar(64)
+  idempotency_key    String              @db.VarChar(128)
+  filter_digest      String              @db.Char(64)
+  branch_id          String?             @db.Uuid
+  row_count          Int
+  payload            Bytes?
+  created_at         DateTime            @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  expires_at         DateTime            @db.Timestamptz(6)
+  redeemed_at        DateTime?           @db.Timestamptz(6)
+  sessions           OwnerSession        @relation(fields: [session_id, user_id], references: [id, userId], onUpdate: Restrict)
+  audit_branch_refs  audit_branch_refs?  @relation(fields: [tenant_id, branch_id], references: [tenant_id, branch_id], onUpdate: Restrict)
+  tenant_memberships WorkspaceMembership @relation(fields: [tenant_id, member_id, user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+
+  @@id([tenant_id, id])
+  @@unique([tenant_id, member_id, session_id, idempotency_key])
+  @@index([tenant_id, expires_at], map: "audit_exports_expiry_idx")
+}
+
+model audit_logs {
+  tenant_id          String               @db.Uuid
+  id                 String               @db.Uuid
+  branch_id          String?              @db.Uuid
+  category           String               @db.VarChar(12)
+  action             String               @db.VarChar(40)
+  resource_kind      String               @db.VarChar(24)
+  resource_id        String               @db.Uuid
+  related_kind       String?              @db.VarChar(24)
+  related_id         String?              @db.Uuid
+  actor_kind         String               @db.VarChar(12)
+  actor_member_id    String?              @db.Uuid
+  actor_user_id      String?              @db.Uuid
+  operator_ref       String?              @db.Uuid
+  support_case_ref   String?              @db.Uuid
+  reason_code        String               @db.VarChar(32)
+  request_id         String               @db.VarChar(64)
+  occurred_at        DateTime             @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  schema_version     Int                  @default(1) @db.SmallInt
+  changes            Json
+  source_domain      String               @db.VarChar(20)
+  source_id          String               @db.Uuid
+  source_version     Int
+  source_ordinal     Int                  @default(0) @db.SmallInt
+  fingerprint        String               @db.Char(64)
+  tenant_memberships WorkspaceMembership? @relation(fields: [tenant_id, actor_member_id, actor_user_id], references: [tenantId, id, userId], onUpdate: Restrict)
+  audit_branch_refs  audit_branch_refs?   @relation(fields: [tenant_id, branch_id], references: [tenant_id, branch_id], onUpdate: Restrict)
+  tenants            WorkspaceTenant      @relation(fields: [tenant_id], references: [id], onUpdate: Restrict)
+
+  @@id([tenant_id, id])
+  @@unique([tenant_id, source_domain, source_id, source_version, source_ordinal])
+  @@index([tenant_id, branch_id, occurred_at(sort: Desc), id(sort: Desc)], map: "audit_logs_branch_timeline_idx")
+  @@index([tenant_id, category, occurred_at(sort: Desc), id(sort: Desc)], map: "audit_logs_category_timeline_idx")
+  @@index([tenant_id, occurred_at(sort: Desc), id(sort: Desc)], map: "audit_logs_tenant_timeline_idx")
+}
+
+model privacy_requests {
+  tenant_id               String              @db.Uuid
+  id                      String              @db.Uuid
+  requester_membership_id String              @db.Uuid
+  requester_user_id       String              @db.Uuid
+  type                    String              @db.VarChar(20)
+  customer_id             String?             @db.Uuid
+  status                  String              @default("AWAITING_VERIFICATION") @db.VarChar(24)
+  version                 Int                 @default(1)
+  idempotency_key         String              @db.VarChar(128)
+  fingerprint             String              @db.Char(64)
+  decision_code           String?             @db.VarChar(24)
+  policy_revision         Int?
+  assessed_at             DateTime?           @db.Timestamptz(6)
+  created_at              DateTime            @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  updated_at              DateTime            @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  tenant_memberships      WorkspaceMembership @relation(fields: [tenant_id, requester_membership_id, requester_user_id], references: [tenantId, id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenant_id, id])
+  @@unique([tenant_id, requester_membership_id, idempotency_key])
+  @@index([tenant_id, status, created_at], map: "privacy_requests_open_idx")
+  @@index([tenant_id, requester_membership_id, created_at(sort: Desc), id(sort: Desc)], map: "privacy_requests_timeline_idx")
+}
+
+model report_download_grants {
+  tenant_id          String      @db.Uuid
+  job_id             String      @db.Uuid
+  generation         Int         @db.SmallInt
+  nonce              String      @db.Uuid
+  key_digest         String      @db.Char(64)
+  workspace_revision String      @db.VarChar(64)
+  issued_at          DateTime    @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  expires_at         DateTime    @db.Timestamptz(6)
+  consumed_at        DateTime?   @db.Timestamptz(6)
+  report_jobs        report_jobs @relation(fields: [tenant_id, job_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenant_id, job_id, generation])
+  @@unique([tenant_id, job_id, key_digest])
+}
+
+model report_jobs {
+  tenant_id               String                   @db.Uuid
+  id                      String                   @db.Uuid
+  requester_membership_id String                   @db.Uuid
+  requester_user_id       String                   @db.Uuid
+  requester_session_id    String                   @db.Uuid
+  workspace_revision      String                   @db.VarChar(64)
+  dataset                 String                   @db.VarChar(16)
+  format                  String                   @db.VarChar(4)
+  branch_id               String?                  @db.Uuid
+  idempotency_key         String                   @db.VarChar(128)
+  fingerprint             String                   @db.Char(64)
+  request_id              String                   @db.Uuid
+  schema_version          Int                      @default(1) @db.SmallInt
+  status                  String                   @default("QUEUED") @db.VarChar(12)
+  version                 Int                      @default(1)
+  generation              Int                      @default(0)
+  attempts                Int                      @default(0)
+  due_at                  DateTime                 @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  lease_until             DateTime?                @db.Timestamptz(6)
+  started_at              DateTime?                @db.Timestamptz(6)
+  finished_at             DateTime?                @db.Timestamptz(6)
+  snapshot_at             DateTime?                @db.Timestamptz(6)
+  expires_at              DateTime?                @db.Timestamptz(6)
+  row_count               Int?
+  byte_count              Int?
+  payload                 Bytes?
+  key_version             Int?                     @db.SmallInt
+  error_code              String?                  @db.VarChar(32)
+  created_at              DateTime                 @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  updated_at              DateTime                 @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  report_download_grants  report_download_grants[]
+  sessions                OwnerSession             @relation(fields: [requester_session_id, requester_user_id], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  audit_branch_refs       audit_branch_refs?       @relation(fields: [tenant_id, branch_id], references: [tenant_id, branch_id], onDelete: Restrict, onUpdate: Restrict)
+  tenant_memberships      WorkspaceMembership      @relation(fields: [tenant_id, requester_membership_id, requester_user_id], references: [tenantId, id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenant_id, id])
+  @@unique([tenant_id, requester_membership_id, requester_session_id, idempotency_key])
+  @@index([status, due_at, tenant_id, id], map: "report_jobs_due_idx")
+  @@index([status, expires_at], map: "report_jobs_expiry_idx")
+  @@index([status, lease_until], map: "report_jobs_lease_idx")
+  @@index([tenant_id, requester_membership_id, created_at(sort: Desc), id(sort: Desc)], map: "report_jobs_timeline_idx")
 }

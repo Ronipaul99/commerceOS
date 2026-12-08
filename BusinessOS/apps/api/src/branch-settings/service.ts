@@ -1,6 +1,8 @@
 import { ConflictException, ForbiddenException, HttpException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import type { RequestContext } from "@businessos/execution-context";
+import { delta, isAction } from "../audit-history/capture.js";
+import type { Action as AuditAction, AuditCapture, Reason, Value } from "../audit-history/capture.js";
 import { apiTelemetry } from "../observability.js";
 import { invalid, requireCurrentVersion } from "../http/contract.js";
 import type { OwnerIdentity } from "../owner-auth/service.js";
@@ -24,7 +26,7 @@ type Query = { limit: number; cursor?: string };
 type Action = "CREATED" | "UPDATED" | "REMOVED" | "DEFAULT_CHANGED";
 type Transaction = { tx: Sql; tenantId: string; membershipId: string; canManage: boolean; owner: boolean;
   branchIds: readonly string[]; registerBranchIds?: readonly string[] };
-type Change = { result: View; branchId: string; action: string };
+type Change = { result: View; branchId: string; action: string; before?: View; previousDefault?: View[] };
 
 const branchFields = 'id,code,name,status,is_default AS "isDefault",primary_location_id AS "primaryLocationId",'
   + 'fulfillment_origin_id AS "fulfillmentOriginId",operating_hours AS "operatingHours",hours_timezone AS "hoursTimezone",'
@@ -37,7 +39,7 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
 export class BranchSettingsService {
   constructor(private readonly identity: OwnerIdentity, private readonly workspaces: WorkspaceService,
-    private readonly policy: BranchPolicy) {}
+    private readonly policy: BranchPolicy, private readonly auditHistory?: AuditCapture) {}
 
   async list(scope: Scope, query: Query, branchId?: string, resource?: Resource) {
     return this.withAuthority(scope, false, async context => {
@@ -111,18 +113,20 @@ export class BranchSettingsService {
       requireCurrentVersion(match, old.version);
       if (command === "remove") {
         if (old.isDefault) throw conflict("DEFAULT_BRANCH_REQUIRED", "Choose a different default branch first.");
+        await this.auditHistory?.retainBranch(tx, tenantId, id);
         await tx.query("DELETE FROM stock_locations WHERE tenant_id=$1 AND branch_id=$2", [tenantId, id]);
         await tx.query("DELETE FROM branches WHERE tenant_id=$1 AND id=$2", [tenantId, id]);
-        return { result: { id, version: old.version }, branchId: id, action: "BRANCH_REMOVED" };
+        return { result: { id, version: old.version }, before: old, branchId: id, action: "BRANCH_REMOVED" };
       }
       if (command === "set-default") {
         if (old.status !== "ACTIVE") throw conflict("BRANCH_ARCHIVED", "Choose an active branch.");
-        await tx.query("UPDATE branches SET is_default=false,version=version+1,updated_at=now() WHERE tenant_id=$1 AND is_default AND id<>$2",
-          [tenantId, id]);
+        const { rows: previousDefault } = await tx.query<View>(
+          `UPDATE branches SET is_default=false,version=version+1,updated_at=now()
+           WHERE tenant_id=$1 AND is_default AND id<>$2 RETURNING ${branchFields}`, [tenantId, id]);
         const { rows: [result] } = await tx.query<View>(
           `UPDATE branches SET is_default=true,version=version+1,updated_at=now() WHERE tenant_id=$1 AND id=$2 RETURNING ${branchFields}`,
           [tenantId, id]);
-        return { result: result!, branchId: id, action: "DEFAULT_CHANGED" };
+        return { result: result!, before: old, previousDefault, branchId: id, action: "DEFAULT_CHANGED" };
       }
       if (command.status === "ARCHIVED" && old.isDefault) {
         throw conflict("DEFAULT_BRANCH_REQUIRED", "Choose a different default branch first.");
@@ -138,7 +142,7 @@ export class BranchSettingsService {
          hours_timezone=$8,version=version+1,updated_at=now() WHERE tenant_id=$1 AND id=$2 RETURNING ${branchFields}`,
         [tenantId, id, command.name, command.status, command.primaryLocationId, command.fulfillmentOriginId,
           command.operatingHours === null ? null : JSON.stringify(command.operatingHours), command.hoursTimezone]);
-      return { result: result!, branchId: id, action: "BRANCH_UPDATED" };
+      return { result: result!, before: old, branchId: id, action: "BRANCH_UPDATED" };
     });
   }
 
@@ -154,12 +158,14 @@ export class BranchSettingsService {
       const resourceName = resource === "locations" ? "LOCATION" : "REGISTER";
       if (input?.stockLocationId) await this.child(context, branchId, "locations", input.stockLocationId);
       let result: View | undefined;
+      let before: View | undefined;
       if (action === "CREATED" && input) {
         ({ rows: [result] } = await tx.query<View>(
           `INSERT INTO ${table}(id,tenant_id,branch_id,code,name,${writableColumn}) VALUES($1,$2,$3,$4,$5,$6)
            RETURNING ${childFields(resource)}`, [target, tenantId, branchId, input.code, input.name, input.kind ?? input.stockLocationId]));
       } else {
         const old = await this.child(context, branchId, resource, target);
+        before = old;
         requireCurrentVersion(match, old.version);
         if (action === "REMOVED") {
           if (resource === "locations" && [branch.primaryLocationId, branch.fulfillmentOriginId].includes(target)) {
@@ -174,7 +180,7 @@ export class BranchSettingsService {
             [tenantId, branchId, target, input.name, input.kind ?? input.stockLocationId]));
         }
       }
-      return { result: result!, branchId, action: `${resourceName}_${action}` };
+      return { result: result!, before, branchId, action: `${resourceName}_${action}` };
     });
   }
 
@@ -207,17 +213,50 @@ export class BranchSettingsService {
         return previous.response;
       }
       const change = await action(context);
+      const sourceId = randomUUID();
       await tx.query(
         `INSERT INTO branch_settings_audit(id,tenant_id,membership_id,user_id,branch_id,resource_id,action,resource_version,request_id)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [randomUUID(), tenantId, membershipId, scope.principal.id, change.branchId, change.result.id, change.action,
+        [sourceId, tenantId, membershipId, scope.principal.id, change.branchId, change.result.id, change.action,
           change.result.version, requestId]);
+      if (this.auditHistory && isAction(change.action)) {
+        await this.captureChange(context, scope.principal.id, change, change.action, requestId, sourceId);
+      }
       await tx.query(
         `INSERT INTO branch_configuration_commands(tenant_id,membership_id,user_id,idempotency_key,fingerprint,response)
          VALUES($1,$2,$3,$4,$5,$6)`,
         [tenantId, membershipId, scope.principal.id, key, fingerprint, JSON.stringify(change.result)]);
       return change.result;
     });
+  }
+
+  private async captureChange(context: Transaction, userId: string, change: Change, action: AuditAction, requestId: string, sourceId: string) {
+    const { tx, tenantId, membershipId } = context;
+    const after = action.endsWith("_REMOVED") ? undefined : change.result;
+    const before = change.before;
+    const field = (row: View | undefined, key: string): Value => (row?.[key] ?? null) as Value;
+    const changes = delta("version", before?.version ?? null, after?.version ?? null);
+    const reason: Reason = action === "DEFAULT_CHANGED" ? action : action.endsWith("_CREATED") ? "CREATED"
+      : action.endsWith("_REMOVED") ? "REMOVED" : "UPDATED";
+    if (action.startsWith("BRANCH_") || action === "DEFAULT_CHANGED") changes.push(
+      ...delta("status", field(before, "status"), field(after, "status")),
+      ...delta("isDefault", field(before, "isDefault"), field(after, "isDefault")),
+      ...delta("primaryLocation", field(before, "primaryLocationId"), field(after, "primaryLocationId")),
+      ...delta("fulfillmentLocation", field(before, "fulfillmentOriginId"), field(after, "fulfillmentOriginId")),
+      ...delta("hoursConfigured", before ? !!before.operatingHours : null, after ? !!after.operatingHours : null),
+    );
+    if (action.startsWith("LOCATION_")) changes.push(...delta("locationKind", field(before, "kind"), field(after, "kind")));
+    if (action.startsWith("REGISTER_")) changes.push(...delta("stockLocation", field(before, "stockLocationId"), field(after, "stockLocationId")));
+    if (before && after && before.name !== after.name) changes.push(...delta("labelChanged", false, true));
+    const actor = { kind: "MEMBER" as const, memberId: membershipId, userId };
+    await this.auditHistory!.append(tx, { tenantId, branchId: change.branchId, actor, action, resourceId: change.result.id, sourceId,
+      sourceVersion: change.result.version, requestId, reason, changes,
+      ...(change.result.id === change.branchId ? {} : { related: { kind: "BRANCH" as const, id: change.branchId } }) });
+    for (const [index, row] of (change.previousDefault ?? []).entries()) {
+      await this.auditHistory!.append(tx, { tenantId, branchId: row.id, actor, action: "DEFAULT_CHANGED", resourceId: row.id,
+        sourceId, sourceVersion: change.result.version, ordinal: index + 1, requestId, reason: "DEFAULT_CHANGED",
+        changes: [...delta("isDefault", true, false), ...delta("version", row.version - 1, row.version)] });
+    }
   }
 
   private async withAuthority<T>(scope: Scope, writing: boolean, action: (context: Transaction) => Promise<T>) {

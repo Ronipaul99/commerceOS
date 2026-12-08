@@ -555,18 +555,51 @@
         "description": "Staging browser redirect for the Google-only allowlisted profile.",
         "security": [],
         "parameters": [
-          { "name": "state", "in": "query", "required": true, "schema": { "type": "string" } },
-          { "name": "code", "in": "query", "schema": { "type": "string" } },
-          { "name": "error", "in": "query", "schema": { "type": "string" } }
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
-          "303": { "description": "Continue through a fixed BusinessOS route" },
-          "400": { "$ref": "#/components/responses/OwnerAuthRejected" },
-          "401": { "$ref": "#/components/responses/OwnerAuthRejected" },
-          "403": { "$ref": "#/components/responses/OwnerAuthRejected" },
-          "404": { "$ref": "#/components/responses/OwnerAuthRejected" },
-          "429": { "$ref": "#/components/responses/OwnerAuthRejected" },
-          "503": { "$ref": "#/components/responses/OwnerAuthRejected" }
+          "303": {
+            "description": "Continue through a fixed BusinessOS route"
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
         }
       },
       "post": {
@@ -652,14 +685,24 @@
             "description": "Verified address for email-and-password sign-in",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/OwnerGoogleOutcome" }
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerGoogleOutcome"
+                }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/OwnerAuthRejected" },
-          "401": { "$ref": "#/components/responses/OwnerAuthRejected" },
-          "403": { "$ref": "#/components/responses/OwnerAuthRejected" },
-          "404": { "$ref": "#/components/responses/OwnerAuthRejected" }
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
         }
       }
     },
@@ -4129,6 +4172,3537 @@
           }
         }
       }
+    },
+    "/api/v1/imports/templates/{kind}": {
+      "get": {
+        "operationId": "getImportTemplate",
+        "description": "Download a template for the selected dataset.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PRODUCTS",
+                "VARIANTS",
+                "OPENING_STOCK",
+                "CUSTOMERS",
+                "SUPPLIERS"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "413": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/uploads": {
+      "post": {
+        "operationId": "createImportUpload",
+        "description": "Reserve an upload in the selected workspace.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIntentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "413": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{id}/content": {
+      "put": {
+        "operationId": "uploadImportContent",
+        "description": "Upload immutable bytes into quarantine.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,8}\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "413": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/preview": {
+      "post": {
+        "operationId": "startImportPreview",
+        "description": "Queue a dry run using an inspected file and its mapping.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,8}\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportPreviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "413": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{id}": {
+      "get": {
+        "operationId": "getImportJob",
+        "description": "Read a scoped import job.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "413": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{id}/rows": {
+      "get": {
+        "operationId": "listImportRows",
+        "description": "Read a page of completed dry-run results.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACCEPTED",
+                "WARNING",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRowPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "413": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{id}/errors": {
+      "get": {
+        "operationId": "downloadImportErrors",
+        "description": "Download a privacy-filtered rejected-row CSV.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "413": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{id}/cancel": {
+      "post": {
+        "operationId": "cancelImport",
+        "description": "Cancel a pending import.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,8}\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "413": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{id}/commit-review": {
+      "get": {
+        "operationId": "getImportCommitReview",
+        "description": "Review a ready preview and its exact eligible set.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCommitReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{id}/commit": {
+      "post": {
+        "operationId": "commitImport",
+        "description": "Approve a synthetic import for atomic publication.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,8}\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportCommitInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCommitReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/import-commits/{id}": {
+      "get": {
+        "operationId": "getImportCommit",
+        "description": "Read the durable synthetic import receipt.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCommitReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/import-commits/{id}/rows": {
+      "get": {
+        "operationId": "listImportCommitRows",
+        "description": "Read redacted source row provenance.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "PREPARED",
+                "EXCLUDED",
+                "POSTED",
+                "REVERSED"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,4}\\.[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCommitRowPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/import-commits/{id}/cancel": {
+      "post": {
+        "operationId": "cancelImportCommit",
+        "description": "Cancel an unpublished receipt.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,8}\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCommitReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/import-commits/{id}/retry": {
+      "post": {
+        "operationId": "retryImportCommit",
+        "description": "Retry the same approved row set.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,8}\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyAuthBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCommitReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/import-commits/{id}/reverse": {
+      "post": {
+        "operationId": "reverseImportCommit",
+        "description": "Reverse an unreferenced result with explicit confirmation.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,8}\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportCommitReverseInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCommitReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/employees": {
+      "get": {
+        "operationId": "listEmployees",
+        "description": "Read the selected workspace employee directory.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createEmployee",
+        "description": "Create an unlinked employee record.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeCreateInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/employees/{id}": {
+      "get": {
+        "operationId": "getEmployee",
+        "description": "Read an employee and latest invitation.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/employees/{id}/invitations": {
+      "post": {
+        "operationId": "inviteEmployee",
+        "description": "Queue a verified-recipient branch invitation.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,8}\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInvitationView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffInvitationInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-invitations/{id}": {
+      "get": {
+        "operationId": "getStaffInvitation",
+        "description": "Read a scoped invitation status.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInvitationView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/staff-invitations/{id}/revoke": {
+      "post": {
+        "operationId": "revokeStaffInvitation",
+        "description": "Revoke an outstanding invitation.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,8}\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInvitationView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffInvitationRevokeInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-invitations/accept": {
+      "post": {
+        "operationId": "acceptStaffInvitation",
+        "description": "Accept a tenant-bound invitation with the intended signed-in identity.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInvitationAcceptance"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffInvitationAcceptInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/employees/{id}/offboard": {
+      "post": {
+        "operationId": "offboardEmployee",
+        "description": "Terminate the employee and revoke scoped workspace access.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,8}\"$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeOffboardInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit-logs": {
+      "get": {
+        "operationId": "listAuditHistory",
+        "description": "Read redacted audit summaries for the selected workspace.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SETTINGS",
+                "ACCESS",
+                "INVENTORY",
+                "AUDIT"
+              ]
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BRANCH_CREATED",
+                "BRANCH_UPDATED",
+                "BRANCH_REMOVED",
+                "DEFAULT_CHANGED",
+                "LOCATION_CREATED",
+                "LOCATION_UPDATED",
+                "LOCATION_REMOVED",
+                "REGISTER_CREATED",
+                "REGISTER_UPDATED",
+                "REGISTER_REMOVED",
+                "ROLE_GRANTED",
+                "ROLE_REVOKED",
+                "PROFILE_SUBMITTED",
+                "PROFILE_PUBLISHED",
+                "PROFILE_REJECTED",
+                "PROFILE_WITHDRAWN",
+                "WORKSPACE_ACTIVATED",
+                "EMPLOYEE_CREATED",
+                "EMPLOYEE_INVITED",
+                "EMPLOYEE_INVITATION_REVOKED",
+                "EMPLOYEE_ACCEPTED",
+                "EMPLOYEE_OFFBOARDED",
+                "IMPORT_APPROVED",
+                "IMPORT_POSTED",
+                "IMPORT_REVERSED",
+                "IMPORT_CANCELLED",
+                "IMPORT_RETRIED",
+                "IMPORT_FAILED",
+                "STOCK_OPENED",
+                "STOCK_REVERSED",
+                "AUDIT_EXPORT_CREATED",
+                "AUDIT_EXPORT_REDEEMED",
+                "SUPPORT_HISTORY_READ",
+                "REPORT_JOB_CHANGED",
+                "REPORT_DOWNLOAD_ISSUED",
+                "REPORT_DOWNLOAD_REDEEMED",
+                "PRIVACY_REQUEST_CHANGED",
+                "PRIVACY_REQUEST_ASSESSED"
+              ]
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditHistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/audit-logs/{id}": {
+      "get": {
+        "operationId": "getAuditEvent",
+        "description": "Read one authorized audit event and its allowed changes.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/audit-logs/exports": {
+      "post": {
+        "operationId": "createAuditExport",
+        "description": "Prepare a bounded private CSV of the permitted results.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditExportView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditExportInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit-logs/exports/{id}/download": {
+      "get": {
+        "operationId": "downloadAuditExport",
+        "description": "Redeem a session-bound audit CSV grant once.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "grant",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/exports": {
+      "get": {
+        "operationId": "listMerchantExports",
+        "description": "List requests for the current Owner and workspace.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantReportPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMerchantExport",
+        "description": "Queue a single dataset export.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantExportInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantReportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/exports/{id}": {
+      "get": {
+        "operationId": "getMerchantExport",
+        "description": "Get the current report status.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantReportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/exports/{id}/cancel": {
+      "post": {
+        "operationId": "cancelMerchantExport",
+        "description": "Cancel an export that has not finished.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantReportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantEmptyInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exports/{id}/download-grants": {
+      "post": {
+        "operationId": "issueMerchantExportGrant",
+        "description": "Issue a private current-session download grant.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantExportGrant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantEmptyInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exports/{id}/download": {
+      "post": {
+        "operationId": "downloadMerchantExport",
+        "description": "Redeem a current single-use download grant.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Export-Grant",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-Schema-Version": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "X-Export-Snapshot-At": {
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantEmptyInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/privacy-requests": {
+      "get": {
+        "operationId": "listMerchantPrivacyRequests",
+        "description": "List the Owner's requests in the selected workspace.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantPrivacyPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMerchantPrivacyRequest",
+        "description": "Open a request for privacy review.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantPrivacyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantPrivacyRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        }
+      }
+    },
+    "/api/v1/privacy-requests/{id}/withdraw": {
+      "post": {
+        "operationId": "withdrawMerchantPrivacyRequest",
+        "description": "Withdraw an open review request.",
+        "x-businessos-browser": true,
+        "security": [
+          {
+            "OwnerSessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Workspace-Context-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantPrivacyRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "401": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "403": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "404": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "409": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "415": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "422": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "429": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          },
+          "503": {
+            "$ref": "#/components/responses/OwnerAuthRejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantEmptyInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4496,8 +8070,15 @@
       "OwnerGoogleOutcome": {
         "type": "object",
         "additionalProperties": false,
-        "properties": { "email": { "type": "string", "format": "email" } },
-        "required": ["email"]
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "email"
+        ]
       },
       "OwnerPasswordStart": {
         "type": "object",
@@ -7863,6 +11444,1881 @@
           "activatedAt"
         ],
         "additionalProperties": false
+      },
+      "ImportKind": {
+        "type": "string",
+        "enum": [
+          "PRODUCTS",
+          "VARIANTS",
+          "OPENING_STOCK",
+          "CUSTOMERS",
+          "SUPPLIERS"
+        ]
+      },
+      "ImportFormat": {
+        "type": "string",
+        "enum": [
+          "CSV",
+          "XLSX"
+        ]
+      },
+      "ImportState": {
+        "type": "string",
+        "enum": [
+          "AWAITING_UPLOAD",
+          "QUARANTINED",
+          "MAPPING_READY",
+          "QUEUED",
+          "RUNNING",
+          "READY",
+          "REJECTED",
+          "FAILED",
+          "CANCELLED",
+          "EXPIRED"
+        ]
+      },
+      "ImportIntentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "format",
+          "filename",
+          "sizeBytes"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ImportKind"
+          },
+          "format": {
+            "$ref": "#/components/schemas/ImportFormat"
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 101
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4194304
+          },
+          "branchReference": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ImportMappingEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "columnIndex",
+          "field"
+        ],
+        "properties": {
+          "columnIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
+          },
+          "field": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportPreviewInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "importId",
+          "mapping"
+        ],
+        "properties": {
+          "importId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mapping": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportMappingEntry"
+            },
+            "minItems": 1,
+            "maxItems": 32
+          }
+        }
+      },
+      "ImportColumn": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "label"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportCounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accepted",
+          "warnings",
+          "rejected"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "warnings": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        }
+      },
+      "ImportJobView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "version",
+          "kind",
+          "format",
+          "columns",
+          "mapping",
+          "mappingVersion",
+          "counts",
+          "errorCode",
+          "expiresAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportState"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ImportKind"
+          },
+          "format": {
+            "$ref": "#/components/schemas/ImportFormat"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportColumn"
+            }
+          },
+          "mapping": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportMappingEntry"
+            }
+          },
+          "mappingVersion": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999999
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ImportCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errorCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ImportRowStatus": {
+        "type": "string",
+        "enum": [
+          "ACCEPTED",
+          "WARNING",
+          "REJECTED"
+        ]
+      },
+      "ImportIssue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "code",
+          "severity"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "ERROR",
+              "WARNING"
+            ]
+          }
+        }
+      },
+      "ImportPreviewRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rowNumber",
+          "status",
+          "values",
+          "issues"
+        ],
+        "properties": {
+          "rowNumber": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 10001
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportRowStatus"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportIssue"
+            }
+          }
+        }
+      },
+      "ImportRowPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportPreviewRow"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ImportCommitPolicy": {
+        "type": "string",
+        "enum": [
+          "ALL_ROWS",
+          "ELIGIBLE_ROWS_ONLY"
+        ]
+      },
+      "ImportCommitState": {
+        "type": "string",
+        "enum": [
+          "QUEUED",
+          "PREPARING",
+          "FAILED_RETRYABLE",
+          "FAILED_NEEDS_REVIEW",
+          "COMMITTED",
+          "COMMITTED_WITH_EXCLUSIONS",
+          "CANCELLED",
+          "REVERSED"
+        ]
+      },
+      "ImportCommitRowState": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "PREPARED",
+          "EXCLUDED",
+          "POSTED",
+          "REVERSED"
+        ]
+      },
+      "ImportCommitReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "importId",
+          "version",
+          "previewVersion",
+          "mappingVersion",
+          "reviewVersion",
+          "eligibleCount",
+          "warningCount",
+          "rejectedCount",
+          "allowedPolicies",
+          "expiresAt",
+          "kind",
+          "branchReference",
+          "existingCommitId"
+        ],
+        "properties": {
+          "importId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "previewVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mappingVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reviewVersion": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "eligibleCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "warningCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "rejectedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "allowedPolicies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportCommitPolicy"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ImportKind"
+          },
+          "branchReference": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "existingCommitId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ImportCommitInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reviewVersion",
+          "policy",
+          "excludedCount",
+          "acknowledged"
+        ],
+        "properties": {
+          "reviewVersion": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/ImportCommitPolicy"
+          },
+          "excludedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "acknowledged": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "ImportCommitReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commitId",
+          "sourceImportId",
+          "kind",
+          "branchReference",
+          "status",
+          "version",
+          "approvedCount",
+          "excludedCount",
+          "preparedCount",
+          "postedCount",
+          "reversedCount",
+          "approvedAt",
+          "completedAt",
+          "errorCode",
+          "canCancel",
+          "canRetry",
+          "canReverse"
+        ],
+        "properties": {
+          "commitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceImportId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ImportKind"
+          },
+          "branchReference": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportCommitState"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "approvedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "excludedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "preparedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "postedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "reversedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errorCode": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canCancel": {
+            "type": "boolean"
+          },
+          "canRetry": {
+            "type": "boolean"
+          },
+          "canReverse": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ImportCommitRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rowNumber",
+          "status",
+          "issues",
+          "destinationId",
+          "movementId"
+        ],
+        "properties": {
+          "rowNumber": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 10001
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportCommitRowState"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportIssue"
+            }
+          },
+          "destinationId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "movementId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ImportCommitRowPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportCommitRow"
+            }
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,4}\\.[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ImportCommitReverseInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reasonCode",
+          "acknowledged"
+        ],
+        "properties": {
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "IMPORT_ERROR"
+            ]
+          },
+          "acknowledged": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "StaffInvitationView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleCode": {
+            "type": "string",
+            "enum": [
+              "CASHIER_SALES",
+              "BRANCH_MANAGER_STOCK"
+            ]
+          },
+          "roleRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "REVOKED",
+              "EXPIRED"
+            ]
+          },
+          "deliveryStatus": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "SENDING",
+              "DELAYED",
+              "DELIVERED",
+              "FAILED",
+              "CANCELLED"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "assignmentExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "branchId",
+          "roleCode",
+          "roleRevision",
+          "status",
+          "deliveryStatus",
+          "expiresAt",
+          "assignmentExpiresAt",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "EmployeeView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "employmentStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "TERMINATED"
+            ]
+          },
+          "memberId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "invitation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StaffInvitationView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "terminatedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "employmentStatus",
+          "memberId",
+          "invitation",
+          "version",
+          "createdAt",
+          "terminatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "EmployeePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeView"
+            }
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "EmployeeCreateInput": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "displayName"
+        ],
+        "additionalProperties": false
+      },
+      "StaffInvitationInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleCode": {
+            "type": "string",
+            "enum": [
+              "CASHIER_SALES",
+              "BRANCH_MANAGER_STOCK"
+            ]
+          },
+          "roleRevision": {
+            "type": "integer",
+            "const": 1
+          },
+          "assignmentExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "maxApprovalQuantity": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+(\\.[0-9]{1,6})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvalUnitCode": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "branchId",
+          "roleCode",
+          "roleRevision",
+          "assignmentExpiresAt",
+          "maxApprovalQuantity",
+          "approvalUnitCode"
+        ],
+        "additionalProperties": false
+      },
+      "StaffInvitationRevokeInput": {
+        "type": "object",
+        "properties": {
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "INVITE_REPLACED",
+              "ACCESS_REMOVED"
+            ]
+          }
+        },
+        "required": [
+          "reasonCode"
+        ],
+        "additionalProperties": false
+      },
+      "StaffInvitationAcceptInput": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proof": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "proof"
+        ],
+        "additionalProperties": false
+      },
+      "StaffInvitationAcceptance": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "employeeId",
+          "membershipId",
+          "acceptedAt"
+        ],
+        "additionalProperties": false
+      },
+      "EmployeeOffboardInput": {
+        "type": "object",
+        "properties": {
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "EMPLOYMENT_ENDED",
+              "ACCESS_REMOVED"
+            ]
+          },
+          "acknowledged": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "reasonCode",
+          "acknowledged"
+        ],
+        "additionalProperties": false
+      },
+      "AuditResourceReference": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "BRANCH",
+              "LOCATION",
+              "REGISTER",
+              "ROLE_ASSIGNMENT",
+              "PROFILE_PROPOSAL",
+              "ONBOARDING",
+              "EMPLOYEE",
+              "IMPORT_COMMIT",
+              "STOCK_MOVEMENT",
+              "AUDIT_EXPORT",
+              "SUPPORT_CASE",
+              "MEMBERSHIP",
+              "INVITATION",
+              "REPORT_JOB",
+              "PRIVACY_REQUEST"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "AuditActorReference": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "SUPPORT",
+              "SYSTEM"
+            ]
+          },
+          "reference": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "reference"
+        ],
+        "additionalProperties": false
+      },
+      "AuditEventSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "SETTINGS",
+              "ACCESS",
+              "INVENTORY",
+              "AUDIT"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "BRANCH_CREATED",
+              "BRANCH_UPDATED",
+              "BRANCH_REMOVED",
+              "DEFAULT_CHANGED",
+              "LOCATION_CREATED",
+              "LOCATION_UPDATED",
+              "LOCATION_REMOVED",
+              "REGISTER_CREATED",
+              "REGISTER_UPDATED",
+              "REGISTER_REMOVED",
+              "ROLE_GRANTED",
+              "ROLE_REVOKED",
+              "PROFILE_SUBMITTED",
+              "PROFILE_PUBLISHED",
+              "PROFILE_REJECTED",
+              "PROFILE_WITHDRAWN",
+              "WORKSPACE_ACTIVATED",
+              "EMPLOYEE_CREATED",
+              "EMPLOYEE_INVITED",
+              "EMPLOYEE_INVITATION_REVOKED",
+              "EMPLOYEE_ACCEPTED",
+              "EMPLOYEE_OFFBOARDED",
+              "IMPORT_APPROVED",
+              "IMPORT_POSTED",
+              "IMPORT_REVERSED",
+              "IMPORT_CANCELLED",
+              "IMPORT_RETRIED",
+              "IMPORT_FAILED",
+              "STOCK_OPENED",
+              "STOCK_REVERSED",
+              "AUDIT_EXPORT_CREATED",
+              "AUDIT_EXPORT_REDEEMED",
+              "SUPPORT_HISTORY_READ",
+              "REPORT_JOB_CHANGED",
+              "REPORT_DOWNLOAD_ISSUED",
+              "REPORT_DOWNLOAD_REDEEMED",
+              "PRIVACY_REQUEST_CHANGED",
+              "PRIVACY_REQUEST_ASSESSED"
+            ]
+          },
+          "branchId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resource": {
+            "$ref": "#/components/schemas/AuditResourceReference"
+          },
+          "relatedDocument": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuditResourceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditActorReference"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "category",
+          "action",
+          "branchId",
+          "resource",
+          "relatedDocument",
+          "actor",
+          "reasonCode",
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "AuditEventDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "SETTINGS",
+              "ACCESS",
+              "INVENTORY",
+              "AUDIT"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "BRANCH_CREATED",
+              "BRANCH_UPDATED",
+              "BRANCH_REMOVED",
+              "DEFAULT_CHANGED",
+              "LOCATION_CREATED",
+              "LOCATION_UPDATED",
+              "LOCATION_REMOVED",
+              "REGISTER_CREATED",
+              "REGISTER_UPDATED",
+              "REGISTER_REMOVED",
+              "ROLE_GRANTED",
+              "ROLE_REVOKED",
+              "PROFILE_SUBMITTED",
+              "PROFILE_PUBLISHED",
+              "PROFILE_REJECTED",
+              "PROFILE_WITHDRAWN",
+              "WORKSPACE_ACTIVATED",
+              "EMPLOYEE_CREATED",
+              "EMPLOYEE_INVITED",
+              "EMPLOYEE_INVITATION_REVOKED",
+              "EMPLOYEE_ACCEPTED",
+              "EMPLOYEE_OFFBOARDED",
+              "IMPORT_APPROVED",
+              "IMPORT_POSTED",
+              "IMPORT_REVERSED",
+              "IMPORT_CANCELLED",
+              "IMPORT_RETRIED",
+              "IMPORT_FAILED",
+              "STOCK_OPENED",
+              "STOCK_REVERSED",
+              "AUDIT_EXPORT_CREATED",
+              "AUDIT_EXPORT_REDEEMED",
+              "SUPPORT_HISTORY_READ",
+              "REPORT_JOB_CHANGED",
+              "REPORT_DOWNLOAD_ISSUED",
+              "REPORT_DOWNLOAD_REDEEMED",
+              "PRIVACY_REQUEST_CHANGED",
+              "PRIVACY_REQUEST_ASSESSED"
+            ]
+          },
+          "branchId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resource": {
+            "$ref": "#/components/schemas/AuditResourceReference"
+          },
+          "relatedDocument": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuditResourceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditActorReference"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "enum": [
+                    "version",
+                    "status",
+                    "isDefault",
+                    "hoursConfigured",
+                    "labelChanged",
+                    "expiresConfigured",
+                    "locationKind",
+                    "role",
+                    "quantity",
+                    "unit",
+                    "movementKind",
+                    "primaryLocation",
+                    "fulfillmentLocation",
+                    "stockLocation"
+                  ]
+                },
+                "before": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "after": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "before",
+                "after"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "category",
+          "action",
+          "branchId",
+          "resource",
+          "relatedDocument",
+          "actor",
+          "reasonCode",
+          "requestId",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "AuditHistoryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEventSummary"
+            }
+          },
+          "canExport": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "canExport"
+        ],
+        "additionalProperties": false
+      },
+      "AuditExportInput": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "CSV"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "SETTINGS",
+              "ACCESS",
+              "INVENTORY",
+              "AUDIT"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "BRANCH_CREATED",
+              "BRANCH_UPDATED",
+              "BRANCH_REMOVED",
+              "DEFAULT_CHANGED",
+              "LOCATION_CREATED",
+              "LOCATION_UPDATED",
+              "LOCATION_REMOVED",
+              "REGISTER_CREATED",
+              "REGISTER_UPDATED",
+              "REGISTER_REMOVED",
+              "ROLE_GRANTED",
+              "ROLE_REVOKED",
+              "PROFILE_SUBMITTED",
+              "PROFILE_PUBLISHED",
+              "PROFILE_REJECTED",
+              "PROFILE_WITHDRAWN",
+              "WORKSPACE_ACTIVATED",
+              "EMPLOYEE_CREATED",
+              "EMPLOYEE_INVITED",
+              "EMPLOYEE_INVITATION_REVOKED",
+              "EMPLOYEE_ACCEPTED",
+              "EMPLOYEE_OFFBOARDED",
+              "IMPORT_APPROVED",
+              "IMPORT_POSTED",
+              "IMPORT_REVERSED",
+              "IMPORT_CANCELLED",
+              "IMPORT_RETRIED",
+              "IMPORT_FAILED",
+              "STOCK_OPENED",
+              "STOCK_REVERSED",
+              "AUDIT_EXPORT_CREATED",
+              "AUDIT_EXPORT_REDEEMED",
+              "SUPPORT_HISTORY_READ",
+              "REPORT_JOB_CHANGED",
+              "REPORT_DOWNLOAD_ISSUED",
+              "REPORT_DOWNLOAD_REDEEMED",
+              "PRIVACY_REQUEST_CHANGED",
+              "PRIVACY_REQUEST_ASSESSED"
+            ]
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "format",
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "AuditExportView": {
+        "type": "object",
+        "properties": {
+          "exportId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "CSV"
+            ]
+          },
+          "rowCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "downloadUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "exportId",
+          "format",
+          "rowCount",
+          "downloadUrl",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "MerchantExportInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "dataset",
+              "format"
+            ],
+            "properties": {
+              "dataset": {
+                "type": "string",
+                "enum": [
+                  "CATALOG",
+                  "CUSTOMERS"
+                ]
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "CSV",
+                  "JSON"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "dataset",
+              "format",
+              "branchId"
+            ],
+            "properties": {
+              "dataset": {
+                "const": "OPENING_STOCK"
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "CSV",
+                  "JSON"
+                ]
+              },
+              "branchId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ]
+      },
+      "MerchantReportJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "dataset",
+          "format",
+          "branchId",
+          "status",
+          "version",
+          "schemaVersion",
+          "createdAt",
+          "updatedAt",
+          "snapshotAt",
+          "expiresAt",
+          "rowCount",
+          "errorCode"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dataset": {
+            "type": "string",
+            "enum": [
+              "CATALOG",
+              "CUSTOMERS",
+              "OPENING_STOCK"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "CSV",
+              "JSON"
+            ]
+          },
+          "branchId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "READY",
+              "FAILED",
+              "CANCELLED",
+              "EXPIRED"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshotAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiresAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rowCount": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errorCode": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "EXPORT_LIMIT_EXCEEDED",
+                  "EXPORT_ACCESS_CHANGED",
+                  "EXPORT_UNAVAILABLE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MerchantReportPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MerchantReportJob"
+            }
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MerchantExportGrant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "proof",
+          "expiresAt"
+        ],
+        "properties": {
+          "proof": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MerchantPrivacyInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "customerId"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "ACCESS",
+                  "CORRECTION",
+                  "ERASURE"
+                ]
+              },
+              "customerId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "WORKSPACE_CLOSURE"
+              }
+            }
+          }
+        ]
+      },
+      "MerchantPrivacyRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "status",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "decisionCode",
+          "assessedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ACCESS",
+              "CORRECTION",
+              "ERASURE",
+              "WORKSPACE_CLOSURE"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AWAITING_VERIFICATION",
+              "AWAITING_POLICY",
+              "RETENTION_HOLD",
+              "WITHDRAWN",
+              "CLOSED_NO_ACTION"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decisionCode": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "VERIFICATION_REQUIRED",
+                  "POLICY_REQUIRED",
+                  "ACTIVE_RETENTION_HOLD",
+                  "NO_ACTION"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assessedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MerchantPrivacyPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MerchantPrivacyRequest"
+            }
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MerchantEmptyInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
       }
     },
     "parameters": {

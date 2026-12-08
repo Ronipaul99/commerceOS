@@ -191,6 +191,37 @@ export class WorkspaceService {
     };
   }
 
+  async lockStaffInviteTenant(tx: Sql, tenantId: string) {
+    const { rows } = await tx.query("SELECT id FROM tenants WHERE id=$1 AND status<>'SUSPENDED' FOR UPDATE", [tenantId]);
+    return rows.length === 1;
+  }
+
+  async activeStaffInviter(tx: Sql, tenantId: string, membershipId: string, userId: string) {
+    const { rows } = await tx.query("SELECT m.id FROM tenant_memberships m JOIN users u ON u.id=m.user_id"
+      + " WHERE m.tenant_id=$1 AND m.id=$2 AND m.user_id=$3 AND m.kind='OWNER' AND m.status='ACTIVE' AND u.status='ACTIVE' FOR SHARE OF m",
+    [tenantId, membershipId, userId]);
+    return rows.length === 1;
+  }
+
+  async addInvitedMember(tx: Sql, tenantId: string, userId: string) {
+    const id = randomUUID();
+    const { rows } = await tx.query("INSERT INTO tenant_memberships(id,tenant_id,user_id,kind,verified_at)"
+      + " VALUES($1,$2,$3,'MEMBER',clock_timestamp()) ON CONFLICT (tenant_id,user_id) DO NOTHING RETURNING id", [id, tenantId, userId]);
+    return rows.length ? id : undefined;
+  }
+
+  async activeInvitedMember(tx: Sql, tenantId: string, memberId: string | null, userId: string) {
+    const { rows } = await tx.query("SELECT id FROM tenant_memberships WHERE tenant_id=$1 AND id=$2 AND user_id=$3"
+      + " AND kind='MEMBER' AND status='ACTIVE' FOR SHARE", [tenantId, memberId, userId]);
+    return rows.length === 1;
+  }
+
+  async suspendInvitedMember(tx: Sql, tenantId: string, memberId: string) {
+    const { rows } = await tx.query("UPDATE tenant_memberships SET status='SUSPENDED',version=version+1"
+      + " WHERE tenant_id=$1 AND id=$2 AND kind='MEMBER' RETURNING id", [tenantId, memberId]);
+    if (!rows.length) throw new ForbiddenException();
+  }
+
   async activateOnboarding(tx: Sql, scope: Awaited<ReturnType<WorkspaceService["lockOnboarding"]>>, at: Date) {
     if (!scope.elevated || scope.tenantStatus !== "DRAFT") throw new ForbiddenException();
     const result = await tx.query(

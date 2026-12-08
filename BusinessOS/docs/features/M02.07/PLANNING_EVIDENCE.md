@@ -11,3 +11,7 @@
 | Authoritative data | The inspected API and fixture schema do not define catalog SKU, inventory ledger, CRM or supplier import authorities. The design uses scoped synthetic readers to qualify the dry-run pipeline. Hosted validation and commitment require evidence owned by the relevant features. |
 
 The requested predecessor acceptance concerns M02.06 local evidence only. Human staging signoff and milestone `RG1` remain separate. No approval, deployment, researcher signoff or external validation is inferred.
+
+## Approval recorded
+
+On 8 December 2026 IST, Roni paul explicitly accepted the tested M02.06 local wizard as the prerequisite for M02.07 and approved `csv-parse`, `yauzl`, and `saxes` under G-18 for local synthetic CSV/XLSX dry runs. The exact installed pins are `csv-parse@7.0.3`, `yauzl@3.4.0`, and `saxes@6.0.0`. This approval covers the local synthetic slice. Hosted scanner, storage, and data authorities remain separate decisions.

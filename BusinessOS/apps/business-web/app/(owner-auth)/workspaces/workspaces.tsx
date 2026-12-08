@@ -13,8 +13,10 @@ type View = { session: ActiveSession; page: WorkspacePage };
 const client = () => new BusinessOSApiClient(window.location.origin, () => "");
 const channelName = "businessos-workspace-context";
 
-export function Workspaces({ branchSettings = false, roleAdministration = false, businessProfile = false, onboarding = false, stagePilot = false }:
-  { branchSettings?: boolean; roleAdministration?: boolean; businessProfile?: boolean; onboarding?: boolean; stagePilot?: boolean }) {
+export function Workspaces({ branchSettings = false, roleAdministration = false, businessProfile = false, onboarding = false, importCenter = false,
+  employees = false, auditHistory = false, merchantData = false, stagePilot = false }:
+  { branchSettings?: boolean; roleAdministration?: boolean; businessProfile?: boolean; onboarding?: boolean; importCenter?: boolean;
+    employees?: boolean; auditHistory?: boolean; merchantData?: boolean; stagePilot?: boolean }) {
   const [view, setView] = useState<View>();
   const [summary, setSummary] = useState<WorkspaceSummary>();
   const [loading, setLoading] = useState(true);
@@ -240,8 +242,12 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
                 : <p>{view.page.activeContext ? "Workspace details are updating." : "Select a workspace from the list."}</p>}
               {branchSettings && summary && <Link href="/workspaces/branches">Branches and locations</Link>}
               {roleAdministration && summary && <Link href="/workspaces/roles">Roles and permissions</Link>}
+              {employees && summary?.membership.kind === "OWNER" && <Link href="/workspaces/team">Team</Link>}
+              {auditHistory && summary?.membership.kind === "OWNER" && <Link href="/workspaces/audit-history">Audit history</Link>}
+              {merchantData && summary?.membership.kind === "OWNER" && <Link href="/workspaces/data-and-privacy">Data and privacy</Link>}
               {businessProfile && summary && <Link href="/workspaces/profile">Business profile</Link>}
               {onboarding && summary?.membership.kind === "OWNER" && <Link href="/workspaces/onboarding">Workspace onboarding</Link>}
+              {importCenter && summary?.membership.kind === "OWNER" && <Link href="/workspaces/imports">Import Center</Link>}
             </section>
           </div>
         </div>

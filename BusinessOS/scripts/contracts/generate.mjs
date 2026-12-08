@@ -80,7 +80,7 @@ function renderClient(spec) {
       if (!/^[a-z][a-zA-Z0-9]+$/.test(operation.operationId)) throw new Error("Invalid operation ID");
       if (operation["x-businessos-callback"] === true) continue;
       const response = operation.responses["200"] ?? operation.responses["201"] ?? operation.responses["202"];
-      const binary = Boolean(response?.content?.["application/octet-stream"]);
+      const binary = Boolean(response?.content?.["application/octet-stream"] || response?.content?.["text/csv"]);
       const responseType = response && !binary ? typeOf(response.content["application/json"].schema) : undefined;
       const output = binary ? "ArrayBuffer" : [responseType, operation.responses["204"] ? "void" : undefined].filter(Boolean).join(" | ");
       if (responseType) responseTypes.add(responseType);
@@ -93,6 +93,7 @@ function renderClient(spec) {
       const pathParams = parameters.filter((parameter) => parameter.in === "path");
       const queries = parameters.filter((parameter) => parameter.in === "query");
       const bodySchema = operation.requestBody?.content?.["application/json"]?.schema;
+      const raw = Boolean(operation.requestBody?.content?.["application/octet-stream"]);
       const input = bodySchema ? typeOf(bodySchema) : undefined;
       if (input) responseTypes.add(input);
       const queryType = queries.length === 0 ? "" : "query: " + typeOf({
@@ -111,17 +112,20 @@ function renderClient(spec) {
       const requestKey = parameters.some((parameter) => parameter.name === "Idempotency-Key");
       const version = parameters.some((parameter) => parameter.name === "If-Match");
       const workspaceVersion = parameters.some((parameter) => parameter.name === "X-Workspace-Context-Version");
+      const exportGrant = parameters.some((parameter) => parameter.name === "X-Export-Grant");
       const requiredOptions = [
         ...(requestKey ? ["idempotencyKey: string"] : []),
         ...(version ? ["ifMatch: string"] : []),
         ...(workspaceVersion ? ["workspaceContextVersion: number"] : []),
+        ...(exportGrant ? ["exportGrant: string"] : []),
       ];
       const options = "options: RequestOptions" + (requiredOptions.length
         ? " & { " + requiredOptions.join("; ") + " }" : " = {}");
-      operations.push("  " + operation.operationId + "(" + args + (input ? "body: " + input + ", " : "")
+      operations.push("  " + operation.operationId + "(" + args + (raw ? "body: Blob | ArrayBuffer, " : input ? "body: " + input + ", " : "")
         + queryType + options + "): Promise<" + output + "> {\n    return this.request("
-        + [JSON.stringify(method.toUpperCase()), target, query, "options", input ? "body" : "undefined", String(binary),
-          ...(operation["x-businessos-browser"] === true ? ["true"] : [])].join(", ")
+        + [JSON.stringify(method.toUpperCase()), target, query, "options", input || raw ? "body" : "undefined", String(binary),
+          ...(operation["x-businessos-browser"] === true || raw || exportGrant ? [String(operation["x-businessos-browser"] === true)] : []),
+          ...(raw || exportGrant ? [String(raw)] : []), ...(exportGrant ? ["true"] : [])].join(", ")
         + ");\n  }");
     }
   }

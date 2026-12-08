@@ -701,3 +701,328 @@ export type OnboardingActivation = {
   "revision": number;
   "activatedAt": string;
 };
+
+export type ImportKind = "PRODUCTS" | "VARIANTS" | "OPENING_STOCK" | "CUSTOMERS" | "SUPPLIERS";
+
+export type ImportFormat = "CSV" | "XLSX";
+
+export type ImportState = "AWAITING_UPLOAD" | "QUARANTINED" | "MAPPING_READY" | "QUEUED" | "RUNNING" | "READY" | "REJECTED" | "FAILED" | "CANCELLED" | "EXPIRED";
+
+export type ImportIntentInput = {
+  "kind": ImportKind;
+  "format": ImportFormat;
+  "filename": string;
+  "sizeBytes": number;
+  "branchReference"?: string;
+};
+
+export type ImportMappingEntry = {
+  "columnIndex": number;
+  "field": string;
+};
+
+export type ImportPreviewInput = {
+  "importId": string;
+  "mapping": Array<ImportMappingEntry>;
+};
+
+export type ImportColumn = {
+  "index": number;
+  "label": string;
+};
+
+export type ImportCounts = {
+  "accepted": number;
+  "warnings": number;
+  "rejected": number;
+};
+
+export type ImportJobView = {
+  "id": string;
+  "status": ImportState;
+  "version": number;
+  "kind": ImportKind;
+  "format": ImportFormat;
+  "columns": Array<ImportColumn>;
+  "mapping": Array<ImportMappingEntry>;
+  "mappingVersion": number | null;
+  "counts": ImportCounts | null;
+  "errorCode": string | null;
+  "expiresAt": string;
+  "updatedAt": string;
+};
+
+export type ImportRowStatus = "ACCEPTED" | "WARNING" | "REJECTED";
+
+export type ImportIssue = {
+  "field": string;
+  "code": string;
+  "severity": "ERROR" | "WARNING";
+};
+
+export type ImportPreviewRow = {
+  "rowNumber": number;
+  "status": ImportRowStatus;
+  "values": Record<string, unknown>;
+  "issues": Array<ImportIssue>;
+};
+
+export type ImportRowPage = {
+  "items": Array<ImportPreviewRow>;
+  "nextCursor": string | null;
+};
+
+export type ImportCommitPolicy = "ALL_ROWS" | "ELIGIBLE_ROWS_ONLY";
+
+export type ImportCommitState = "QUEUED" | "PREPARING" | "FAILED_RETRYABLE" | "FAILED_NEEDS_REVIEW" | "COMMITTED" | "COMMITTED_WITH_EXCLUSIONS" | "CANCELLED" | "REVERSED";
+
+export type ImportCommitRowState = "PENDING" | "PREPARED" | "EXCLUDED" | "POSTED" | "REVERSED";
+
+export type ImportCommitReview = {
+  "importId": string;
+  "version": number;
+  "previewVersion": number;
+  "mappingVersion": number;
+  "reviewVersion": string;
+  "eligibleCount": number;
+  "warningCount": number;
+  "rejectedCount": number;
+  "allowedPolicies": Array<ImportCommitPolicy>;
+  "expiresAt": string;
+  "kind": ImportKind;
+  "branchReference": string | null;
+  "existingCommitId": string | null;
+};
+
+export type ImportCommitInput = {
+  "reviewVersion": string;
+  "policy": ImportCommitPolicy;
+  "excludedCount": number;
+  "acknowledged": true;
+};
+
+export type ImportCommitReceipt = {
+  "commitId": string;
+  "sourceImportId": string;
+  "kind": ImportKind;
+  "branchReference": string | null;
+  "status": ImportCommitState;
+  "version": number;
+  "approvedCount": number;
+  "excludedCount": number;
+  "preparedCount": number;
+  "postedCount": number;
+  "reversedCount": number;
+  "approvedAt": string;
+  "completedAt": string | null;
+  "errorCode": string | null;
+  "canCancel": boolean;
+  "canRetry": boolean;
+  "canReverse": boolean;
+};
+
+export type ImportCommitRow = {
+  "rowNumber": number;
+  "status": ImportCommitRowState;
+  "issues": Array<ImportIssue>;
+  "destinationId": string | null;
+  "movementId": string | null;
+};
+
+export type ImportCommitRowPage = {
+  "items": Array<ImportCommitRow>;
+  "nextCursor": string | null;
+};
+
+export type ImportCommitReverseInput = {
+  "reasonCode": "IMPORT_ERROR";
+  "acknowledged": true;
+};
+
+export type StaffInvitationView = {
+  "id": string;
+  "employeeId": string;
+  "branchId": string;
+  "roleCode": "CASHIER_SALES" | "BRANCH_MANAGER_STOCK";
+  "roleRevision": number;
+  "status": "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
+  "deliveryStatus": "QUEUED" | "SENDING" | "DELAYED" | "DELIVERED" | "FAILED" | "CANCELLED";
+  "expiresAt": string;
+  "assignmentExpiresAt": string;
+  "version": number;
+};
+
+export type EmployeeView = {
+  "id": string;
+  "displayName": string;
+  "employmentStatus": "ACTIVE" | "TERMINATED";
+  "memberId": string | null;
+  "invitation": StaffInvitationView | null;
+  "version": number;
+  "createdAt": string;
+  "terminatedAt": string | null;
+};
+
+export type EmployeePage = {
+  "items": Array<EmployeeView>;
+  "nextCursor": string | null;
+};
+
+export type EmployeeCreateInput = {
+  "displayName": string;
+};
+
+export type StaffInvitationInput = {
+  "email": string;
+  "branchId": string;
+  "roleCode": "CASHIER_SALES" | "BRANCH_MANAGER_STOCK";
+  "roleRevision": 1;
+  "assignmentExpiresAt": string;
+  "maxApprovalQuantity": string | null;
+  "approvalUnitCode": string | null;
+};
+
+export type StaffInvitationRevokeInput = {
+  "reasonCode": "INVITE_REPLACED" | "ACCESS_REMOVED";
+};
+
+export type StaffInvitationAcceptInput = {
+  "workspaceId": string;
+  "proof": string;
+};
+
+export type StaffInvitationAcceptance = {
+  "workspaceId": string;
+  "employeeId": string;
+  "membershipId": string;
+  "acceptedAt": string;
+};
+
+export type EmployeeOffboardInput = {
+  "reasonCode": "EMPLOYMENT_ENDED" | "ACCESS_REMOVED";
+  "acknowledged": true;
+};
+
+export type AuditResourceReference = {
+  "kind": "BRANCH" | "LOCATION" | "REGISTER" | "ROLE_ASSIGNMENT" | "PROFILE_PROPOSAL" | "ONBOARDING" | "EMPLOYEE" | "IMPORT_COMMIT" | "STOCK_MOVEMENT" | "AUDIT_EXPORT" | "SUPPORT_CASE" | "MEMBERSHIP" | "INVITATION" | "REPORT_JOB" | "PRIVACY_REQUEST";
+  "id": string;
+};
+
+export type AuditActorReference = {
+  "kind": "MEMBER" | "SUPPORT" | "SYSTEM";
+  "reference": string | null;
+};
+
+export type AuditEventSummary = {
+  "id": string;
+  "occurredAt": string;
+  "category": "SETTINGS" | "ACCESS" | "INVENTORY" | "AUDIT";
+  "action": "BRANCH_CREATED" | "BRANCH_UPDATED" | "BRANCH_REMOVED" | "DEFAULT_CHANGED" | "LOCATION_CREATED" | "LOCATION_UPDATED" | "LOCATION_REMOVED" | "REGISTER_CREATED" | "REGISTER_UPDATED" | "REGISTER_REMOVED" | "ROLE_GRANTED" | "ROLE_REVOKED" | "PROFILE_SUBMITTED" | "PROFILE_PUBLISHED" | "PROFILE_REJECTED" | "PROFILE_WITHDRAWN" | "WORKSPACE_ACTIVATED" | "EMPLOYEE_CREATED" | "EMPLOYEE_INVITED" | "EMPLOYEE_INVITATION_REVOKED" | "EMPLOYEE_ACCEPTED" | "EMPLOYEE_OFFBOARDED" | "IMPORT_APPROVED" | "IMPORT_POSTED" | "IMPORT_REVERSED" | "IMPORT_CANCELLED" | "IMPORT_RETRIED" | "IMPORT_FAILED" | "STOCK_OPENED" | "STOCK_REVERSED" | "AUDIT_EXPORT_CREATED" | "AUDIT_EXPORT_REDEEMED" | "SUPPORT_HISTORY_READ" | "REPORT_JOB_CHANGED" | "REPORT_DOWNLOAD_ISSUED" | "REPORT_DOWNLOAD_REDEEMED" | "PRIVACY_REQUEST_CHANGED" | "PRIVACY_REQUEST_ASSESSED";
+  "branchId": string | null;
+  "resource": AuditResourceReference;
+  "relatedDocument": AuditResourceReference | null;
+  "actor": AuditActorReference;
+  "reasonCode": string;
+  "requestId": string;
+};
+
+export type AuditEventDetail = {
+  "id": string;
+  "occurredAt": string;
+  "category": "SETTINGS" | "ACCESS" | "INVENTORY" | "AUDIT";
+  "action": "BRANCH_CREATED" | "BRANCH_UPDATED" | "BRANCH_REMOVED" | "DEFAULT_CHANGED" | "LOCATION_CREATED" | "LOCATION_UPDATED" | "LOCATION_REMOVED" | "REGISTER_CREATED" | "REGISTER_UPDATED" | "REGISTER_REMOVED" | "ROLE_GRANTED" | "ROLE_REVOKED" | "PROFILE_SUBMITTED" | "PROFILE_PUBLISHED" | "PROFILE_REJECTED" | "PROFILE_WITHDRAWN" | "WORKSPACE_ACTIVATED" | "EMPLOYEE_CREATED" | "EMPLOYEE_INVITED" | "EMPLOYEE_INVITATION_REVOKED" | "EMPLOYEE_ACCEPTED" | "EMPLOYEE_OFFBOARDED" | "IMPORT_APPROVED" | "IMPORT_POSTED" | "IMPORT_REVERSED" | "IMPORT_CANCELLED" | "IMPORT_RETRIED" | "IMPORT_FAILED" | "STOCK_OPENED" | "STOCK_REVERSED" | "AUDIT_EXPORT_CREATED" | "AUDIT_EXPORT_REDEEMED" | "SUPPORT_HISTORY_READ" | "REPORT_JOB_CHANGED" | "REPORT_DOWNLOAD_ISSUED" | "REPORT_DOWNLOAD_REDEEMED" | "PRIVACY_REQUEST_CHANGED" | "PRIVACY_REQUEST_ASSESSED";
+  "branchId": string | null;
+  "resource": AuditResourceReference;
+  "relatedDocument": AuditResourceReference | null;
+  "actor": AuditActorReference;
+  "reasonCode": string;
+  "requestId": string;
+  "changes": Array<{
+  "field": "version" | "status" | "isDefault" | "hoursConfigured" | "labelChanged" | "expiresConfigured" | "locationKind" | "role" | "quantity" | "unit" | "movementKind" | "primaryLocation" | "fulfillmentLocation" | "stockLocation";
+  "before": string | boolean | number | null;
+  "after": string | boolean | number | null;
+}>;
+};
+
+export type AuditHistoryPage = {
+  "items": Array<AuditEventSummary>;
+  "canExport": boolean;
+  "nextCursor": string | null;
+};
+
+export type AuditExportInput = {
+  "format": "CSV";
+  "from": string;
+  "to": string;
+  "category"?: "SETTINGS" | "ACCESS" | "INVENTORY" | "AUDIT";
+  "action"?: "BRANCH_CREATED" | "BRANCH_UPDATED" | "BRANCH_REMOVED" | "DEFAULT_CHANGED" | "LOCATION_CREATED" | "LOCATION_UPDATED" | "LOCATION_REMOVED" | "REGISTER_CREATED" | "REGISTER_UPDATED" | "REGISTER_REMOVED" | "ROLE_GRANTED" | "ROLE_REVOKED" | "PROFILE_SUBMITTED" | "PROFILE_PUBLISHED" | "PROFILE_REJECTED" | "PROFILE_WITHDRAWN" | "WORKSPACE_ACTIVATED" | "EMPLOYEE_CREATED" | "EMPLOYEE_INVITED" | "EMPLOYEE_INVITATION_REVOKED" | "EMPLOYEE_ACCEPTED" | "EMPLOYEE_OFFBOARDED" | "IMPORT_APPROVED" | "IMPORT_POSTED" | "IMPORT_REVERSED" | "IMPORT_CANCELLED" | "IMPORT_RETRIED" | "IMPORT_FAILED" | "STOCK_OPENED" | "STOCK_REVERSED" | "AUDIT_EXPORT_CREATED" | "AUDIT_EXPORT_REDEEMED" | "SUPPORT_HISTORY_READ" | "REPORT_JOB_CHANGED" | "REPORT_DOWNLOAD_ISSUED" | "REPORT_DOWNLOAD_REDEEMED" | "PRIVACY_REQUEST_CHANGED" | "PRIVACY_REQUEST_ASSESSED";
+  "branchId"?: string;
+};
+
+export type AuditExportView = {
+  "exportId": string;
+  "format": "CSV";
+  "rowCount": number;
+  "downloadUrl": string;
+  "expiresAt": string;
+};
+
+export type MerchantExportInput = {
+  "dataset": "CATALOG" | "CUSTOMERS";
+  "format": "CSV" | "JSON";
+} | {
+  "dataset": "OPENING_STOCK";
+  "format": "CSV" | "JSON";
+  "branchId": string;
+};
+
+export type MerchantReportJob = {
+  "id": string;
+  "dataset": "CATALOG" | "CUSTOMERS" | "OPENING_STOCK";
+  "format": "CSV" | "JSON";
+  "branchId": string | null;
+  "status": "QUEUED" | "RUNNING" | "READY" | "FAILED" | "CANCELLED" | "EXPIRED";
+  "version": number;
+  "schemaVersion": number;
+  "createdAt": string;
+  "updatedAt": string;
+  "snapshotAt": string | null;
+  "expiresAt": string | null;
+  "rowCount": number | null;
+  "errorCode": "EXPORT_LIMIT_EXCEEDED" | "EXPORT_ACCESS_CHANGED" | "EXPORT_UNAVAILABLE" | null;
+};
+
+export type MerchantReportPage = {
+  "items": Array<MerchantReportJob>;
+  "nextCursor": string | null;
+};
+
+export type MerchantExportGrant = {
+  "proof": string;
+  "expiresAt": string;
+};
+
+export type MerchantPrivacyInput = {
+  "type": "ACCESS" | "CORRECTION" | "ERASURE";
+  "customerId": string;
+} | {
+  "type": "WORKSPACE_CLOSURE";
+};
+
+export type MerchantPrivacyRequest = {
+  "id": string;
+  "type": "ACCESS" | "CORRECTION" | "ERASURE" | "WORKSPACE_CLOSURE";
+  "status": "AWAITING_VERIFICATION" | "AWAITING_POLICY" | "RETENTION_HOLD" | "WITHDRAWN" | "CLOSED_NO_ACTION";
+  "version": number;
+  "createdAt": string;
+  "updatedAt": string;
+  "decisionCode": "VERIFICATION_REQUIRED" | "POLICY_REQUIRED" | "ACTIVE_RETENTION_HOLD" | "NO_ACTION" | null;
+  "assessedAt": string | null;
+};
+
+export type MerchantPrivacyPage = {
+  "items": Array<MerchantPrivacyRequest>;
+  "nextCursor": string | null;
+};
+
+export type MerchantEmptyInput = Record<string, never>;

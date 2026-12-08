@@ -17,6 +17,10 @@ const operations = [
   "permissions.read", "permissions.write",
   "profile.read", "profile.write",
   "onboarding.read", "onboarding.save", "onboarding.validate", "onboarding.activate",
+  "imports.process", "imports.dispatch", "imports.commit",
+  "employees.read", "employees.write", "employees.accept", "employees.delivery",
+  "audit-history.read", "audit-history.export",
+  "merchant-export.process", "merchant-export.dispatch",
 ] as const;
 export type Operation = typeof operations[number];
 type Outcome = "ok" | "denied" | "error";

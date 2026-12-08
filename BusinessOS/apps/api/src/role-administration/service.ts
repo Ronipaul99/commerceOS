@@ -1,6 +1,8 @@
 import { ConflictException, ForbiddenException, HttpException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import type { RequestContext } from "@businessos/execution-context";
+import { delta } from "../audit-history/capture.js";
+import type { AuditCapture } from "../audit-history/capture.js";
 import { apiTelemetry } from "../observability.js";
 import { invalid, requireCurrentVersion } from "../http/contract.js";
 import type { OwnerIdentity } from "../owner-auth/service.js";
@@ -15,6 +17,8 @@ export type AssignRole = {
   membershipId: string; branchId: string; roleCode: RoleCode; roleRevision: number;
   maxApprovalQuantity: string | null; approvalUnitCode: string | null;
 };
+export type InviteRole = Omit<AssignRole, "membershipId">;
+type StaffRoleActor = { tenantId: string; membershipId: string; userId: string };
 export type RevokeReason = "RESPONSIBILITY_CHANGED" | "INCORRECT_ASSIGNMENT" | "ACCESS_REMOVED";
 export type RoleAdministrationPolicy = (tx: Sql, tenantId: string) => Promise<{
   administerRoles: boolean; manageBranches: boolean; useOperationalPermissions: boolean; approvalUnitCodes: readonly string[];
@@ -63,7 +67,7 @@ function uuidCursor(key: string | undefined) {
 
 export class RoleAdministrationService {
   constructor(private readonly identity: OwnerIdentity, private readonly workspaces: WorkspaceService,
-    private readonly policy: RoleAdministrationPolicy) {}
+    private readonly policy: RoleAdministrationPolicy, private readonly auditHistory?: AuditCapture) {}
 
   permissions(scope: Scope, query: PageQuery) {
     return this.run(scope, false, async context => {
@@ -142,25 +146,62 @@ export class RoleAdministrationService {
         const { tx, tenantId, membershipId, actorId } = context;
         const target = await this.member(context, input.membershipId, true);
         requireCurrentVersion(match, Number(target.version));
-        const { rows } = await tx.query("SELECT 1 FROM branches WHERE tenant_id=$1 AND id=$2 AND status='ACTIVE' FOR KEY SHARE",
-          [tenantId, input.branchId]);
-        if (!rows.length) throw new NotFoundException();
-        if (!(await tx.query("SELECT 1 FROM role_templates WHERE code=$1 AND revision=$2",
-          [input.roleCode, input.roleRevision])).rows.length) throw new NotFoundException();
-        if (input.approvalUnitCode && !context.policy.approvalUnitCodes.includes(input.approvalUnitCode)) {
-          throw new HttpException({ code: "INVALID_APPROVAL_LIMIT", message: "Choose a configured approval unit." }, 422);
-        }
-        const { rows: [assignment] } = await tx.query<Assignment>(
-          `INSERT INTO role_assignments(id,tenant_id,membership_id,user_id,branch_id,role_code,role_revision,
-           max_approval_quantity,approval_unit_code,created_by_membership_id,created_by_user_id)
-           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING ${assignmentFields}`,
-          [randomUUID(), tenantId, input.membershipId, target.user_id, input.branchId, input.roleCode, input.roleRevision,
-            input.maxApprovalQuantity, input.approvalUnitCode, membershipId, actorId]);
-        return { result: assignment!, action: "GRANTED" };
+        await this.validateRole(tx, tenantId, input, context.policy);
+        await this.revokeStaffRoles(tx, { tenantId, membershipId, userId: actorId }, input.membershipId, requestId, input);
+        const assignment = await this.insertAssignment(tx, { tenantId, membershipId, userId: actorId }, input, target.user_id, null);
+        return { result: assignment, action: "GRANTED" };
       });
     });
     if (!result) throw new ForbiddenException({ code: "SELF_ELEVATION_DENIED", message: "You cannot assign a role to yourself." });
     return result;
+  }
+
+  private async validateRole(tx: Sql, tenant: string, input: InviteRole, policy: Policy) {
+    const branch = await tx.query("SELECT 1 FROM branches WHERE tenant_id=$1 AND id=$2 AND status='ACTIVE' FOR KEY SHARE", [tenant, input.branchId]);
+    const role = await tx.query("SELECT 1 FROM role_templates WHERE code=$1 AND revision=$2", [input.roleCode, input.roleRevision]);
+    if (!branch.rows.length || !role.rows.length) throw new NotFoundException();
+    if (input.approvalUnitCode && !policy.approvalUnitCodes.includes(input.approvalUnitCode)) {
+      throw new HttpException({ code: "INVALID_APPROVAL_LIMIT", message: "Choose a configured approval unit." }, 422);
+    }
+  }
+
+  async validateStaffRole(tx: Sql, tenant: string, input: InviteRole) {
+    const policy = await this.policy(tx, tenant);
+    if (!policy.administerRoles || !policy.useOperationalPermissions) throw new ForbiddenException();
+    await this.validateRole(tx, tenant, input, policy);
+  }
+
+  private async insertAssignment(tx: Sql, actor: StaffRoleActor, input: AssignRole, userId: string, expiresAt: Date | null) {
+    const { rows: [assignment] } = await tx.query<Assignment>(
+      `INSERT INTO role_assignments(id,tenant_id,membership_id,user_id,branch_id,role_code,role_revision,max_approval_quantity,
+       approval_unit_code,created_by_membership_id,created_by_user_id,expires_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING ${assignmentFields}`,
+      [randomUUID(), actor.tenantId, input.membershipId, userId, input.branchId, input.roleCode, input.roleRevision,
+        input.maxApprovalQuantity, input.approvalUnitCode, actor.membershipId, actor.userId, expiresAt]);
+    return assignment!;
+  }
+
+  async assignInvitedRole(tx: Sql, actor: StaffRoleActor, input: AssignRole, userId: string, expiresAt: Date, requestId: string) {
+    const assignment = await this.insertAssignment(tx, actor, input, userId, expiresAt);
+    await this.staffRoleAudit(tx, actor, assignment, "GRANTED", requestId, true);
+  }
+
+  async revokeStaffRoles(tx: Sql, actor: StaffRoleActor, target: string, requestId: string, expiredOnly?: InviteRole) {
+    const { rows } = await tx.query<Assignment>(`UPDATE role_assignments SET status='REVOKED',version=version+1,
+       revoked_at=clock_timestamp(),revoke_reason='ACCESS_REMOVED',revoked_by_membership_id=$3,revoked_by_user_id=$4
+       WHERE tenant_id=$1 AND membership_id=$2 AND status='ACTIVE'
+         AND ($5::uuid IS NULL OR (branch_id=$5 AND role_code=$6 AND expires_at<=clock_timestamp())) RETURNING ${assignmentFields}`,
+    [actor.tenantId, target, actor.membershipId, actor.userId, expiredOnly?.branchId ?? null, expiredOnly?.roleCode ?? null]);
+    for (const row of rows) await this.staffRoleAudit(tx, actor, row, "REVOKED", requestId);
+  }
+
+  private async staffRoleAudit(tx: Sql, actor: StaffRoleActor, row: Assignment, action: "GRANTED" | "REVOKED", requestId: string, timed = false) {
+    await tx.query("INSERT INTO role_assignment_audit(id,tenant_id,actor_membership_id,actor_user_id,target_membership_id,"
+      + "assignment_id,branch_id,action,before_version,after_version,reason_code,request_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+    [randomUUID(), actor.tenantId, actor.membershipId, actor.userId, row.membershipId, row.id, row.branchId, action,
+      action === "REVOKED" ? row.version - 1 : null, row.version, action === "REVOKED" ? "ACCESS_REMOVED" : null, requestId]);
+    await this.captureAssignment(tx, actor, { result: row, action, ...(action === "REVOKED"
+      ? { before: row.version - 1, reason: "ACCESS_REMOVED" as const } : {}) }, requestId, timed);
   }
 
   revoke(scope: Scope, key: string, match: string | undefined, requestId: string, id: string, reason: RevokeReason) {
@@ -208,6 +249,7 @@ export class RoleAdministrationService {
        JOIN role_template_permissions p ON p.template_code=a.role_code AND p.template_revision=a.role_revision
        JOIN branches b ON b.tenant_id=a.tenant_id AND b.id=a.branch_id
        WHERE a.tenant_id=$1 AND a.membership_id=$2 AND a.status='ACTIVE' AND b.status='ACTIVE'
+         AND (a.expires_at IS NULL OR a.expires_at>clock_timestamp())
          AND (p.limit_kind='NONE' OR a.approval_unit_code=ANY($3::text[]))
          AND ($4::text IS NULL OR ${sort}>$4) ORDER BY ${sort} LIMIT $5`,
       [tenantId, membershipId, unitCodes, page?.cursor ?? null, page ? page.limit + 1 : null]);
@@ -255,6 +297,18 @@ export class RoleAdministrationService {
       [randomUUID(), context.tenantId, context.membershipId, context.actorId, change?.result.membershipId ?? null,
         change?.result.id ?? null, change?.result.branchId ?? null, action,
         change?.before ?? null, change?.result.version ?? null, change?.reason ?? null, requestId]);
+    if (change) await this.captureAssignment(context.tx, { tenantId: context.tenantId, membershipId: context.membershipId,
+      userId: context.actorId }, change, requestId);
+  }
+
+  private async captureAssignment(tx: Sql, actor: StaffRoleActor, change: Change, requestId: string, timed = false) {
+    const row = change.result;
+    await this.auditHistory?.append(tx, { tenantId: actor.tenantId, branchId: row.branchId, action: `ROLE_${change.action}`,
+      actor: { kind: "MEMBER", memberId: actor.membershipId, userId: actor.userId }, resourceId: row.id, sourceVersion: row.version,
+      requestId, reason: change.reason ?? `ROLE_${change.action}`, related: { kind: "MEMBERSHIP", id: row.membershipId },
+      changes: [...delta("status", change.action === "GRANTED" ? null : "ACTIVE", row.status),
+        ...delta("version", change.before ?? null, row.version),
+        ...(change.action === "GRANTED" ? [...delta("role", null, row.roleCode), ...delta("expiresConfigured", null, timed)] : [])] });
   }
 
   private async current(tx: Sql, scope: Scope): Promise<Authority> {

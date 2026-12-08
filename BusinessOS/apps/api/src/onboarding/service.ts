@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, HttpException, ServiceUnavailableException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import type { RequestContext } from "@businessos/execution-context";
+import type { AuditCapture } from "../audit-history/capture.js";
 import type { BranchSettingsService } from "../branch-settings/service.js";
 import type { BusinessProfileService } from "../business-profile/service.js";
 import { requireMatchingFingerprint } from "../http/contract.js";
@@ -49,7 +50,7 @@ const iso = (date?: Date | null) => date?.toISOString() ?? null;
 export class OnboardingService {
   constructor(private readonly identity: OwnerIdentity, private readonly workspaces: WorkspaceService,
     private readonly policy: OnboardingFixturePolicy, private readonly branches?: BranchSettingsService,
-    private readonly profile?: BusinessProfileService) {}
+    private readonly profile?: BusinessProfileService, private readonly auditHistory?: AuditCapture) {}
 
   get(scope: Scope) {
     return this.run(scope, "read", async context => this.progress(context, await this.assess(context)));
@@ -106,6 +107,10 @@ export class OnboardingService {
         + "(tenant_id,actor_membership_id,actor_user_id,flow_revision,evidence_version,request_id,occurred_at)"
         + " VALUES ($1,$2,$3,$4,$5,$6,$7)",
       [owner.tenantId, owner.membershipId, owner.userId, version(context.flow), evidenceVersion, write.requestId, now]);
+      await this.auditHistory?.append(tx, { tenantId: owner.tenantId, branchId: null, action: "WORKSPACE_ACTIVATED",
+        actor: { kind: "MEMBER", memberId: owner.membershipId, userId: owner.userId }, resourceId: owner.tenantId,
+        sourceVersion: version(context.flow), requestId: write.requestId, reason: "WORKSPACE_ACTIVATED",
+        changes: [{ field: "status", before: "DRAFT", after: "ACTIVE" }] });
       return assessment;
     }, context => ({
       status: "ACTIVE" as const, tenantStatus: "ACTIVE" as const, revision: version(context.flow),

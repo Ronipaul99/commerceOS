@@ -66,6 +66,13 @@ export class OwnerIdentity {
   }
 
   private emailDigest(email: string) { return mac(this.keys.lookup, email); }
+  staffRecipientDigest(address: string) { return this.emailDigest(emailAddress(address)); }
+
+  async matchesStaffRecipient(tx: Sql, userId: string, expected: Buffer) {
+    const contact = single(await tx.query<{ address_digest: Buffer }>(
+      "SELECT address_digest FROM user_verified_emails WHERE user_id=$1 FOR SHARE", [userId]));
+    return !!contact && equal(contact.address_digest, expected);
+  }
   async onboardingContact(tx: Sql, userId: string) {
     const row = single(await tx.query<Pick<KnownEmail, "id" | "sealed_address">>(
       "SELECT id,sealed_address FROM user_verified_emails WHERE user_id=$1 FOR SHARE", [userId]));
