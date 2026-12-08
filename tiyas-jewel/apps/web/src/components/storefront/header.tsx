@@ -31,7 +31,9 @@ function HeaderActions({ mobile = false }: { mobile?: boolean }) {
         aria-label={`Open wishlist, ${saved.length} saved items`}
       >
         <Heart size={21} strokeWidth={1.4} aria-hidden="true" />
-        {saved.length > 0 && <span className="count">{saved.length}</span>}
+        {saved.length > 0 && (
+          <span className="header-count" aria-hidden="true">{saved.length}</span>
+        )}
       </Link>
       <CartButton />
     </div>

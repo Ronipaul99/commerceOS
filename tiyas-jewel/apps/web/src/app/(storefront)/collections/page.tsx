@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CatalogPage } from "@/features/shopping/catalog-page";
+import { CatalogPageSkeleton } from "@/components/storefront/storefront-skeletons";
 export const metadata: Metadata = {
   title: "All Collections",
   description:
@@ -8,11 +9,7 @@ export const metadata: Metadata = {
 };
 export default function CollectionsPage() {
   return (
-    <Suspense
-      fallback={
-        <p className="shell shopping-loading">Preparing the collections...</p>
-      }
-    >
+    <Suspense fallback={<CatalogPageSkeleton />}>
       <CatalogPage />
     </Suspense>
   );

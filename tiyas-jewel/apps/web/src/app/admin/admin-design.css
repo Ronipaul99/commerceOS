@@ -788,6 +788,26 @@
 .admin-product-form .admin-form-grid > label:has(textarea) {
   grid-column: 1/-1;
 }
+.admin-billing-form {
+  max-width: 760px;
+}
+.admin-billing-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.admin-billing-form legend {
+  font-size: 19px;
+  font-weight: 650;
+  padding: 0;
+}
+.admin-billing-fields {
+  margin-block: 20px;
+}
+.admin-billing-fields label span[aria-hidden="true"] {
+  color: var(--admin-accent);
+}
 .admin-image-dropzone {
   position: relative;
   display: flex !important;
@@ -955,6 +975,59 @@
 }
 .admin-product-price-fields h3 {
   margin: 0 0 20px;
+}
+.admin-linked-versions {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--admin-line);
+}
+.admin-linked-versions :is(h3, p, ul) {
+  margin: 0;
+}
+.admin-linked-versions button {
+  justify-self: start;
+  white-space: normal;
+}
+.admin-version-search,
+.admin-version-colour {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+.admin-version-search > label {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.admin-version-fields,
+.admin-version-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.admin-version-fields legend {
+  overflow-wrap: anywhere;
+}
+.admin-version-colour input[type="color"] {
+  width: 52px;
+}
+.admin-version-list {
+  padding: 0;
+  list-style: none;
+}
+.admin-version-list li {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--admin-line);
+  overflow-wrap: anywhere;
+}
+.admin-version-list a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .admin-product-publish .admin-toggles {
   padding-top: 0;
@@ -1186,6 +1259,19 @@
   background: #fbe5ed;
   border-bottom-color: var(--admin-accent);
   border-radius: 12px 12px 0 0;
+}
+.cms-google-reviews {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cms-google-review {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  padding: 12px;
 }
 .cms-workspace {
   display: grid;
@@ -2246,3 +2332,23 @@
     gap: 10px;
   }
 }
+
+.cms-google-review-fields {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #eadbd4;
+  border-radius: 10px;
+}
+.cms-google-review-fields h3,
+.cms-google-review-fields p { margin: 0; }
+.cms-google-review-fields summary { cursor: pointer; }
+.cms-google-review-fields details > div { margin-top: 10px; }
+.cms-google-review-details > div { display: grid; gap: 12px; }
+.cms-google-review-url { overflow-wrap: anywhere; }
+.cms-google-review-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr)); }
+.cms-google-review small { display: block; margin-top: 3px; }
+.cms-google-review-avatar { flex: none; border-radius: 50%; object-fit: cover; }
+.cms-reel-fields { padding: 12px; border: 1px solid var(--admin-line, #e5d6d5); border-radius: 8px; }
+.cms-reel-fields legend { padding: 0 4px; font-weight: 600; }
+.cms-reel-fields .admin-link { margin-top: 10px; }

@@ -20,12 +20,14 @@ import {
   adminAssetSchema,
   adminOptionsSchema,
   type AdminProduct,
+  type AdminLinkedVersionInput,
   type ProductTransfer,
 } from "@tiyas/shared";
 import { adminOkSchema } from "@/lib/admin-client";
 import { useAdmin } from "./shell";
 import { ProductJsonTools } from "./product-json-tools";
 import { ImagePromptHelper } from "./image-prompt-helper";
+import { LinkedProductVersions } from "./linked-product-versions";
 import { useAdminActivity } from "./activity";
 type Options = z.infer<typeof adminOptionsSchema>["data"];
 type FormImage = {
@@ -86,6 +88,7 @@ export function AdminProductForm({
     size: product?.details?.size ?? "",
   });
   const [colors, setColors] = useState(product?.details?.colors ?? []);
+  const [linkedVersion, setLinkedVersion] = useState<AdminLinkedVersionInput | null | undefined>(product?.linkedVersion ?? undefined);
   const [images, setImages] = useState<FormImage[]>(
     product?.images.map((i) => ({
       id: i.id,
@@ -112,6 +115,22 @@ export function AdminProductForm({
     [uploading, setUploading] = useState(false),
     [error, setError] = useState("");
   const [saveIntent, setSaveIntent] = useState("save");
+  const billingMissing = options.billingConfigured !== true;
+  const publishingBlocked =
+    billingMissing &&
+    form.active &&
+    (!product?.active ||
+      product.sku !== form.sku.trim() ||
+      variants.some(
+        (variant) =>
+          variant.active &&
+          !product.variants.some(
+            (saved) =>
+              saved.id === variant.id &&
+              saved.active &&
+              saved.sku === variant.sku.trim(),
+          ),
+      ));
   useAdminActivity(
     busy || uploading,
     uploading ? "Uploading and optimizing images…" : "Saving product…",
@@ -445,6 +464,7 @@ export function AdminProductForm({
                   ? false
                   : form.active,
               featured: form.featured,
+              linkedVersion,
               details: {
                 ...(form.subtitle.trim()
                   ? { subtitle: form.subtitle.trim() }
@@ -657,8 +677,7 @@ export function AdminProductForm({
           <section className="admin-panel admin-product-facts">
             <h2>Card &amp; jewellery details</h2>
             <p className="admin-muted">
-              Use confirmed specifications. Empty fields are hidden. Colours
-              describe the product; purchasable options still use variants.
+              Use confirmed specifications. Empty fields are hidden.
             </p>
             <div className="admin-form-grid">
               <label>
@@ -753,12 +772,22 @@ export function AdminProductForm({
                 </button>
               </div>
             ))}
+            <LinkedProductVersions product={product} productName={form.name} colours={colors} value={linkedVersion} onChange={setLinkedVersion} />
           </section>
           <section className="admin-panel admin-product-publish">
             <h2>
               <Layers size={24} />
               Publish Settings
             </h2>
+            {billingMissing && (!product?.active || publishingBlocked) && (
+              <p className="admin-notice">
+                Save{" "}
+                <Link href="/admin/content?tab=billing" className="admin-link">
+                  Billing Details
+                </Link>{" "}
+                before publishing a product or variant SKU. You can still save a draft.
+              </p>
+            )}
             <div className="admin-toggles">
               <label className="admin-check">
                 <input
@@ -1127,7 +1156,10 @@ export function AdminProductForm({
               "Save as Draft"
             )}
           </button>
-          <button className="admin-button" disabled={busy || uploading}>
+          <button
+            className="admin-button"
+            disabled={busy || uploading || publishingBlocked}
+          >
             {busy && saveIntent === "save" ? (
               <>Saving…</>
             ) : product ? (

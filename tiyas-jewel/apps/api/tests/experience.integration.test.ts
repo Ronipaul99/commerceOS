@@ -12,11 +12,16 @@ import sharp from "sharp";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
 import { parseEnv } from "../src/config/env.js";
+import { Prisma } from "../src/generated/prisma/client.js";
 import { hashPassword } from "../src/modules/admin/auth.js";
 import { checkoutService } from "../src/modules/checkout/service.js";
 import { adminCatalog } from "../src/modules/admin/catalog.js";
 import { couponAdmin } from "../src/modules/coupons/service.js";
-import { checkoutRequestSchema, couponInputSchema } from "@tiyas/shared";
+import {
+  checkoutRequestSchema,
+  couponInputSchema,
+  orderReviewSubmitSchema,
+} from "@tiyas/shared";
 const url = process.env.TEST_DATABASE_URL;
 if (
   !url ||
@@ -90,10 +95,12 @@ beforeEach(async () => {
   const category = await app.db.category.findFirstOrThrow({
     where: { active: true },
   });
+  const slug = `cx-${randomUUID()}`;
   product = await app.db.product.create({
     data: {
       name: "Experience integration piece",
-      slug: `cx-${randomUUID()}`,
+      slug,
+      sku: slug.toUpperCase(),
       description: "Isolated fixture",
       pricePaise: 100001,
       stockQuantity: 20,
@@ -242,6 +249,119 @@ async function feedback(kind: "PRODUCT" | "STORE" = "PRODUCT", expected = 200) {
   return { id, payload, error: response.json().error?.code };
 }
 describe("customer experience and commerce guarantees", () => {
+  it("validates Google review links and exposes only published homepage selections", async () => {
+    const legacy = { label: "Earlier review link", url: "https://maps.app.goo.gl/LegacyReview" };
+    const link = {
+      label: "Test reviewer",
+      url: "https://maps.app.goo.gl/ExampleReview",
+      details: { comment: "Test review text.", stars: 5, date: "2026-11-13", photo: "", photoUrl: "https://lh3.googleusercontent.com/a-/test-photo=w72-h72" },
+    };
+    const summary = { rating: 4.8, count: 10, starCounts: [8, 2, 0, 0, 0] };
+    const value = {
+      type: "homepage",
+      content: { sections: [{
+        id: "google-fixture-reviews",
+        kind: "reviews",
+        title: "Google reviews",
+        googleReviewLinks: [link, legacy],
+        googleReviewSummary: summary,
+        googleReviewsUrl: "https://www.google.com/maps/place/Tiyas",
+      }] },
+    };
+    const document = await app.db.contentDocument.findUnique({
+      where: { key: "homepage" },
+      include: { assets: true },
+    });
+    const publicUrl = "/api/v1/content/homepage";
+    const original = (await app.inject(publicUrl)).json().data;
+    const contentWithLinks = (googleReviewLinks: Array<typeof link | typeof legacy>) => ({
+      ...value, content: { sections: [{ ...value.content.sections[0]!, googleReviewLinks }] },
+    });
+    const save = (publish: boolean, version: number, next: unknown = value) => app.inject({
+      method: publish ? "POST" : "PUT",
+      url: publish ? "/api/v1/admin/content/homepage/publish" : "/api/v1/admin/content/homepage",
+      headers: headers(),
+      payload: { version, value: next, ...(publish ? { published: true } : {}) },
+    });
+    try {
+      for (const url of ["javascript:alert(1)", "https://maps.app.goo.gl.example.org/Fake", "https://www.google.com/url?q=https://example.org"]) {
+        const invalid = await save(false, document?.version ?? 0, contentWithLinks([{ ...link, url }]));
+        expect(invalid.statusCode).toBe(400);
+      }
+      expect((await save(false, document?.version ?? 0, contentWithLinks([link, link]))).statusCode).toBe(400);
+      for (const photoUrl of [
+        "https://lh3.googleusercontent.com.example.org/a-/test-photo",
+        "http://lh3.googleusercontent.com/a-/test-photo",
+        "/images/uploads/12345678-1234-1234-1234-123456789abc.webp",
+      ]) {
+        const invalid = await save(false, document?.version ?? 0, contentWithLinks([
+          { ...link, details: { ...link.details, photoUrl } },
+        ]));
+        expect(invalid.statusCode).toBe(400);
+      }
+      const invalidSummary = {
+        ...value,
+        content: { sections: [{ ...value.content.sections[0]!, googleReviewSummary: { ...summary, count: 11 } }] },
+      };
+      expect((await save(false, document?.version ?? 0, invalidSummary)).statusCode).toBe(400);
+      const draft = await save(false, document?.version ?? 0);
+      expect(draft.statusCode, draft.body).toBe(200);
+      expect((await app.inject(publicUrl)).json().data).toEqual(original);
+      const published = await save(true, draft.json().data.version);
+      expect(published.statusCode, published.body).toBe(200);
+      expect((await app.inject(publicUrl)).json().data.content.sections[0]).toMatchObject({
+        googleReviewLinks: [link, legacy],
+        googleReviewSummary: summary,
+        googleReviewsUrl: "https://www.google.com/maps/place/Tiyas",
+      });
+      const removed = await save(false, published.json().data.version, contentWithLinks([]));
+      expect((await app.inject(publicUrl)).json().data.content.sections[0].googleReviewLinks).toEqual([link, legacy]);
+      const emptyPublication = await save(true, removed.json().data.version, contentWithLinks([]));
+      expect(emptyPublication.statusCode).toBe(200);
+      expect((await app.inject(publicUrl)).json().data.content.sections[0].googleReviewLinks).toEqual([]);
+      const listingUrl = "https://share.google/ExampleBusinessLink";
+      const linkAndCountOnly = {
+        ...value,
+        content: {
+          sections: [{
+            ...value.content.sections[0]!,
+            googleReviewLinks: [{ label: "", url: legacy.url }],
+            googleReviewSummary: { count: 10 },
+            googleReviewsUrl: listingUrl,
+          }],
+        },
+      };
+      const selected = await save(false, emptyPublication.json().data.version, linkAndCountOnly);
+      expect(selected.statusCode, selected.body).toBe(200);
+      expect(selected.json().data.draft.content.sections[0]).toMatchObject({
+        googleReviewLinks: [{ label: "", url: legacy.url }],
+        googleReviewSummary: { count: 10 },
+        googleReviewsUrl: listingUrl,
+      });
+      expect((await app.inject(publicUrl)).json().data.content.sections[0].googleReviewLinks).toEqual([]);
+      expect((await save(true, selected.json().data.version, linkAndCountOnly)).statusCode).toBe(200);
+      expect((await app.inject(publicUrl)).json().data.content.sections[0]).toMatchObject(
+        linkAndCountOnly.content.sections[0]!,
+      );
+      expect((await app.inject("/api/v1/homepage/google-reviews/google-fixture-reviews")).statusCode).toBe(404);
+    } finally {
+      if (!document) await app.db.contentDocument.deleteMany({ where: { key: "homepage" } });
+      else await app.db.$transaction(async (tx) => {
+        await tx.contentDocument.update({
+          where: { key: "homepage" },
+          data: {
+            draft: document.draft as Prisma.InputJsonValue,
+            published: document.published === null ? Prisma.DbNull : document.published as Prisma.InputJsonValue,
+            version: document.version,
+            publishedAt: document.publishedAt,
+            updatedAt: document.updatedAt,
+          },
+        });
+        await tx.contentAssetUse.deleteMany({ where: { documentKey: "homepage" } });
+        if (document.assets.length) await tx.contentAssetUse.createMany({ data: document.assets });
+      });
+    }
+  });
   it("persists normalized admin tags and matches exact tags with jewellery type", async () => {
     const original = await app.db.product.findUniqueOrThrow({
       where: { id: product.id },
@@ -387,6 +507,88 @@ describe("customer experience and commerce guarantees", () => {
         .verifiedPurchase,
     ).toBe(true);
   });
+  it.each(["COD", "ONLINE"] as const)(
+    "accepts %s product reviews through the private order link after admin fulfillment without email verification",
+    async (method) => {
+      const pending = await place(undefined, method);
+      const review = orderReviewSubmitSchema.parse({
+        token: pending.token,
+        productId: product.id,
+        variantId: null,
+        displayName: "Asha",
+        text: "A lovely piece with carefully finished details.",
+        rating: 4,
+        consent: true,
+      });
+      const noEmail = await buildApp(
+        { ...config, REVIEW_OTP_SECRET: undefined },
+        { logger: false, background: false },
+      );
+      try {
+        const send = (payload: Partial<typeof review> = {}) =>
+          noEmail.inject({
+            method: "POST",
+            url: "/api/v1/orders/reviews",
+            payload: { ...review, ...payload },
+          });
+        const confirmation = () =>
+          noEmail.inject({
+            method: "POST",
+            url: "/api/v1/orders/confirmation",
+            payload: { token: pending.token },
+          });
+        const settings = await noEmail.inject({
+          url: "/api/v1/experience/settings",
+        });
+        expect(settings.json().data).toMatchObject({
+          reviews: false,
+          orderReviews: true,
+        });
+        expect((await confirmation()).json().data.canReviewItems).toBe(false);
+        expect((await send()).statusCode).toBe(422);
+        if (method === "ONLINE") {
+          await pending.service.developmentPayment(pending.token, "success");
+          expect((await send()).statusCode).toBe(422);
+        }
+
+        const order = await app.db.order.findFirstOrThrow({
+          where: { orderNumber: pending.order.orderNumber },
+          select: { id: true, items: { select: { id: true } } },
+        });
+        const fulfilled = await app.inject({
+          method: "POST",
+          url: `/api/v1/admin/orders/${order.id}/complete`,
+          headers: headers(),
+          payload: {},
+        });
+        expect(fulfilled.statusCode).toBe(200);
+        expect((await confirmation()).json().data.canReviewItems).toBe(true);
+        expect(
+          (await send({ token: randomBytes(32).toString("hex") })).statusCode,
+        ).toBe(422);
+        expect((await send({ productId: "another-product" })).statusCode).toBe(422);
+        expect((await send({ variantId: "another-variant" })).statusCode).toBe(422);
+
+        const [first, retry] = await Promise.all([send(), send()]);
+        expect(first.statusCode).toBe(200);
+        expect(retry.json().data.id).toBe(first.json().data.id);
+        expect(first.headers["cache-control"]).toBe("no-store");
+        expect((await send({ rating: 5 })).statusCode).toBe(409);
+        const saved = await app.db.customerReview.findUniqueOrThrow({
+          where: { id: first.json().data.id },
+        });
+        expect(saved).toMatchObject({
+          status: "PENDING",
+          verifiedPurchase: true,
+          orderItemId: order.items[0]!.id,
+          email: customerEmail,
+          rating: 4,
+        });
+      } finally {
+        await noEmail.close();
+      }
+    },
+  );
   it("hides customer stories when their review is unpublished and keeps consent evidence private", async () => {
     const f = await feedback("STORE");
     await app.inject({
@@ -544,9 +746,18 @@ describe("customer experience and commerce guarantees", () => {
         expect.objectContaining({
           id: reelId,
           instagramUrl: "https://www.instagram.com/reel/Fixture123/",
+          poster: `/images/uploads/${owned.data.id}.webp`,
           productSlugs: [product.slug],
         }),
       );
+      const withoutPoster = await app.inject({
+        method: "PATCH",
+        url: `${path}/${reelId}`,
+        headers: headers(),
+        payload: { ...reel, posterId: null, published: true, version: 2 },
+      });
+      expect(withoutPoster.statusCode, withoutPoster.body).toBe(200);
+      expect(await listing()).toContainEqual(expect.objectContaining({ id: reelId, poster: "" }));
     } finally {
       if (reelId) await app.db.reel.delete({ where: { id: reelId } });
       await app.db.imageAsset.deleteMany({ where: { uploaderId: other.id } });

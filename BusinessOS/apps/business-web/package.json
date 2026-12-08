@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "build": "next build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "dev": "next dev --hostname 127.0.0.1 --port 3000",
     "start": "next start --hostname 127.0.0.1 --port 3000"
   },
   "dependencies": {
+    "@businessos/api-client": "workspace:*",
+    "@businessos/api-contracts": "workspace:*",
     "@businessos/ui-web": "workspace:*",
     "next": "16.4.6",
     "react": "19.3.0",

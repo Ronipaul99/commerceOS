@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { URL } from "node:url";
@@ -81,6 +82,19 @@ test("REL-02 permits narrow additive SQL and rejects altered history and destruc
     "CREATE TABLE file (id UUID DEFAULT gen_random_uuid());",
     "CREATE UNIQUE INDEX tenant_label ON tenant (label);",
   ]) assert.throws(() => requireAdditiveSql(sql), /MIGRATION_SQL_/);
+});
+
+test("REL-02 binds a rehearsed migration to its exact name and SQL", () => {
+  const baseline = { "20261124000001_baseline": "CREATE TABLE tenant (id UUID PRIMARY KEY);" };
+  const name = "20261124000002_expand";
+  const sql = "CREATE TABLE report (id UUID DEFAULT gen_random_uuid());\n";
+  const digests = { [name]: createHash("sha256").update(sql).digest("hex") };
+  const candidate = { ...baseline, [name]: sql.replaceAll("\n", "\r\n") };
+  assert.deepEqual(requireMigrationHistory(baseline, candidate, digests), { baseline: 1, additive: 1 });
+  assert.throws(() => requireMigrationHistory(baseline, { ...candidate, [name]: sql + "DROP TABLE tenant;" }, digests),
+    /MIGRATION_REHEARSAL_DIGEST_MISMATCH/);
+  assert.throws(() => requireMigrationHistory(baseline, { ...baseline, "20261124000002_duplicate": sql }, digests), /MIGRATION_SQL_UNSAFE/);
+  assert.throws(() => requireMigrationHistory(baseline, { ...candidate, "20261124000001_baseline": sql }, digests), /MIGRATION_HISTORY_CHANGED/);
 });
 
 test("REL-02 flags preserve audit history and fail closed on malformed revisions", async () => {

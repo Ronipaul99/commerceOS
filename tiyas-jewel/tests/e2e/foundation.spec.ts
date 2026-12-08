@@ -35,7 +35,7 @@ async function addSimple(page: Page) {
   await page.goto("/products/everyday-hoops");
   await page.getByRole("button", { name: "Add to bag", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Your bag." })).toBeVisible();
-  await expect(page.getByRole("dialog").locator(".cart-line")).toHaveCount(1);
+  await expect(page.getByRole("dialog").locator(".bag-drawer-line")).toHaveCount(1);
   await page.keyboard.press("Escape");
 }
 
@@ -108,8 +108,10 @@ test("updates selected SKU, image, price and stock then persists the variant car
     page.getByRole("button", { name: "Choose an option", exact: true }),
   ).toBeDisabled();
   await page
-    .getByLabel("Size or option")
-    .selectOption({ label: "Size 14 / Out of stock" });
+    .getByRole("group", { name: "Size / option" })
+    .locator("label")
+    .filter({ has: page.getByRole("radio", { name: "Size 14 Out of stock" }) })
+    .click();
   await expect(page.locator(".detail-price")).toContainText("3,350.00");
   await expect(page.locator(".product-information .sku")).toContainText(
     "DEV-RING-14",
@@ -120,7 +122,11 @@ test("updates selected SKU, image, price and stock then persists the variant car
   await expect(
     page.getByRole("button", { name: "Show product image 2" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await page.getByLabel("Size or option").selectOption({ label: "Size 16" });
+  await page
+    .getByRole("group", { name: "Size / option" })
+    .locator("label")
+    .filter({ has: page.getByRole("radio", { name: "Size 16", exact: true }) })
+    .click();
   await expect(page.locator(".detail-price")).toContainText("3,450.00");
   await page
     .getByRole("spinbutton", { name: "Quantity", exact: true })
@@ -128,7 +134,7 @@ test("updates selected SKU, image, price and stock then persists the variant car
   await page.getByRole("button", { name: "Add to bag", exact: true }).click();
   const bag = page.getByRole("dialog", { name: "Your bag." });
   await expect(bag.locator(".cart-summary strong")).toContainText("6,900.00");
-  await bag.getByRole("link", { name: "View your bag" }).click();
+  await bag.getByRole("link", { name: "View Bag" }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await expect(page.locator(".bag-total dd")).toContainText("6,900.00");
   await page.reload();
@@ -157,7 +163,8 @@ test("updates selected SKU, image, price and stock then persists the variant car
 });
 test("persists favourites and moves a selected product to the cart", async ({
   page,
-}) => {
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/wishlist");
   await expect(
     page.getByRole("heading", { name: "A place for your favourites." }),
@@ -180,6 +187,33 @@ test("persists favourites and moves a selected product to the cart", async ({
   ).toBeVisible();
   await page.goto("/cart");
   await expect(page.locator(".cart-line")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Open bag, 1 items" })
+    .filter({ visible: true })
+    .click();
+  const drawer = page.getByRole("dialog", { name: "Your bag." });
+  await expect(drawer.getByText("(1 item)", { exact: true })).toBeVisible();
+  await expect(
+    drawer.getByRole("link", { name: "Proceed to Checkout" }),
+  ).toHaveAttribute("href", "/checkout");
+  expect(await drawer.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  await page.screenshot({
+    path: `output/playwright/bag-drawer-${testInfo.project.name}.png`,
+    scale: "css",
+  });
+  await drawer.getByRole("button", { name: "Move to Wishlist" }).click();
+  await expect(
+    drawer.getByRole("status").filter({ hasText: "moved to your wishlist" }),
+  ).toBeVisible();
+  await expect(
+    drawer.getByRole("heading", { name: "A little room for something lovely." }),
+  ).toBeVisible();
+  await drawer.getByRole("button", { name: "Close dialog" }).click();
+  await page.goto("/wishlist");
+  await expect(page.locator(".product-card")).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "Open bag, 0 items" }).filter({ visible: true }),
+  ).toBeVisible();
 });
 test("uses API search with suggestions, category matches, keyboard and no results", async ({
   page,
@@ -393,7 +427,7 @@ test("handles removed and unavailable saved cart selections without totals from 
       .first(),
   ).toBeVisible();
 });
-test("renders the newly approved homepage and validates newsletter without a subscription", async ({
+test("renders the approved homepage without the newsletter section", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
@@ -408,10 +442,13 @@ test("renders the newly approved homepage and validates newsletter without a sub
     "shop-by-occasion",
     "collection-showcases",
     "our-story",
-    "newsletter",
   ])
     await expect(page.locator(`#${id}`)).toBeVisible();
   await expect(page.locator("#new-arrivals .product-card")).toHaveCount(6);
+  await expect(
+    page.getByRole("heading", { name: "Get Jewellery Updates & Exclusive Offers" }),
+  ).toHaveCount(0);
+  await expect(page.locator(".newsletter-form")).toHaveCount(0);
   await images(page);
   await page.evaluate(async () => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += 650) {
@@ -426,17 +463,6 @@ test("renders the newly approved homepage and validates newsletter without a sub
     fullPage: true,
     scale: "css",
   });
-  const email = page.getByRole("textbox", { name: "Your email address" });
-  await email.fill("invalid");
-  await page.getByRole("button", { name: "Preview newsletter signup" }).click();
-  await expect(
-    page.locator(".newsletter-form").getByRole("alert"),
-  ).toBeVisible();
-  await email.fill("jewel@example.com");
-  await page.getByRole("button", { name: "Preview newsletter signup" }).click();
-  await expect(
-    page.getByText("your email has not been sent or saved", { exact: false }),
-  ).toBeVisible();
 });
 test("captures shopping, product, wishlist and cart screens without overflow or broken images", async ({
   page,

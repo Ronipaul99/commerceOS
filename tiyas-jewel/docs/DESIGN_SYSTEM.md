@@ -25,7 +25,7 @@ All tokens live in `apps/web/src/app/globals.css`. Primitive colors map to seman
 
 Gold and pale borders are decorative; essential control boundaries and focus use darker roles. The focus color is #775521 and field errors use #963A2D. Campaign scrims support readable inverse copy over photography.
 
-Locally hosted Cormorant Garamond supplies editorial headings; DM Sans supplies controls/body. Responsive heading roles cover hero, large section and secondary headings. UI text uses deliberately modest sizes, with readable body copy and 44px interaction targets. Spacing follows a 4px base with 4/8/12/16/24/32/40/48/64/80/96px roles. Responsive gutters and section spacing use bounded clamp values.
+Locally hosted DM Sans is used for headings, body copy and controls. Semibold headings establish the page hierarchy. Bold prices, totals and primary purchase actions emphasize shopping decisions. UI text uses deliberately modest sizes, with readable body copy and 44px interaction targets. Spacing follows a 4px base with 4/8/12/16/24/32/40/48/64/80/96px roles. Responsive gutters and section spacing use bounded clamp values.
 
 ## Shared components
 

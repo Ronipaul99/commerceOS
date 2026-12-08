@@ -8,7 +8,7 @@ This is a redesign of the existing Next.js storefront. Fastify catalog/cart/chec
 
 ## Visual system and components
 
-Burgundy #650F2A, wine #3F0B1B, ivory #FFF9F4, cream #F7EEE8, blush #F3DDD2, champagne #EAC9A8 and gold #C8A06B are centralized semantic roles in homepage.css. Cormorant Garamond/DM Sans remain locally hosted; the editorial italic face is added. Interface/product titles use compact sans-serif; major headings use the serif. Header/footer share the new identity across routes while existing shopping/checkout composition remains intact.
+Burgundy #650F2A, wine #3F0B1B, ivory #FFF9F4, cream #F7EEE8, blush #F3DDD2, champagne #EAC9A8 and gold #C8A06B are centralized semantic roles in homepage.css. Locally hosted DM Sans supplies headings, product titles and controls. Major headings use a larger scale and can use italic emphasis. The header and footer share the same typography across routes.
 
 - AnnouncementBar is retained as an unused component but removed from the shared layout at the user's request. The logo/search/cart header and eight collection links remain.
 - Header / BrandIdentity / LotusMark: compact sticky mobile menu/logo/search/wishlist/bag; desktop search input and eight collection links. Submitting the desktop search carries the typed query into the existing accessible API search dialog. No account icon.

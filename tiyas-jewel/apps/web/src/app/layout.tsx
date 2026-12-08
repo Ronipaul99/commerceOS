@@ -5,6 +5,7 @@ import "@fontsource/dm-sans/600.css";
 import "@fontsource/dm-sans/700.css";
 import "@fontsource/dm-sans/400-italic.css";
 import "@fontsource/dm-sans/500-italic.css";
+import "@fontsource/dm-sans/600-italic.css";
 import "./globals.css";
 import "./shopping.css";
 import "./checkout.css";
@@ -15,6 +16,8 @@ import "./purchase.css";
 import "./wishlist.css";
 import "./order-result.css";
 import "./density.css";
+import "./bag-drawer.css";
+import "./storefront-loading.css";
 
 export const metadata: Metadata = {
   ...(process.env.SITE_PUBLIC_URL

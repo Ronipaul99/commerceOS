@@ -12,6 +12,15 @@ const operations = [
   "outbox.consume", "outbox.dead_letter", "queue.outbox_read", "queue.outbox_enqueue", "queue.outbox_failed",
   "queue.outbox_stalled", "queue.outbox_connection", "queue.files_read", "queue.files_enqueue",
   "queue.files_failed", "queue.files_stalled", "queue.files_connection", "files.process", "files.dispatch",
+  "workspace.create", "workspace.draft_created", "workspace.list", "workspace.select", "workspace.authority",
+  "branch-settings.read", "branch-settings.write",
+  "permissions.read", "permissions.write",
+  "profile.read", "profile.write",
+  "onboarding.read", "onboarding.save", "onboarding.validate", "onboarding.activate",
+  "imports.process", "imports.dispatch", "imports.commit",
+  "employees.read", "employees.write", "employees.accept", "employees.delivery",
+  "audit-history.read", "audit-history.export",
+  "merchant-export.process", "merchant-export.dispatch",
 ] as const;
 export type Operation = typeof operations[number];
 type Outcome = "ok" | "denied" | "error";

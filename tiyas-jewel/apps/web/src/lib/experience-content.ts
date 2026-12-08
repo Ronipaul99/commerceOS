@@ -3,7 +3,7 @@ import {
   type HomepageContent,
   type ContentSection,
 } from "@tiyas/shared";
-/** Add new storefront sections to older CMS documents without rewriting their snapshots. */
+/** Adapt older homepage documents to the current sections without rewriting their snapshots. */
 export function withExperienceSections(
   content: HomepageContent,
 ): HomepageContent {
@@ -28,7 +28,8 @@ export function withExperienceSections(
       }),
     );
   }
-  if (!extra.length && present.has("types")) return content;
+  if (!extra.length && present.has("types") && !present.has("newsletter"))
+    return content;
   const sections = [...content.sections],
     index = sections.findIndex((s) => s.kind === "newsletter");
   sections.splice(index < 0 ? sections.length : index, 0, ...extra);
@@ -44,5 +45,8 @@ export function withExperienceSections(
       href: "/shop",
     }));
   }
-  return { ...content, sections };
+  return {
+    ...content,
+    sections: sections.filter((section) => section.kind !== "newsletter"),
+  };
 }

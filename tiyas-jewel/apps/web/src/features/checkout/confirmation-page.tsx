@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
   ClipboardList,
+  Copy,
   CreditCard,
   Download,
   MapPin,
@@ -12,13 +14,14 @@ import {
   ShoppingBag,
   Sparkles,
 } from "lucide-react";
-import type { Product } from "@tiyas/shared";
+import type { OrderLine, Product } from "@tiyas/shared";
+import { Modal } from "@/components/ui/modal";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { ProductCard } from "@/components/storefront/product-card";
 import { ProductRail } from "@/features/home/product-rail";
+import { ReviewForm } from "@/features/reviews/reviews";
 import { presentProduct } from "@/lib/catalog-presentation";
 import { formatINR } from "@/lib/money";
-import { createOrderReceipt } from "@/lib/order-receipt";
 import { PaymentActions } from "./payment-actions";
 import { OrderSummary } from "./order-summary";
 import { usePrivateOrder } from "./use-private-order";
@@ -40,28 +43,46 @@ export function ConfirmationPage({
 }) {
   const { order, token, setOrder, loading, error, retry } =
     usePrivateOrder("confirmation");
+  const [downloading, setDownloading] = useState(false);
+  const [receiptMessage, setReceiptMessage] = useState("");
+  const [linkMessage, setLinkMessage] = useState("");
   if (loading || !order)
     return <OrderAccessState loading={loading} error={error} retry={retry} />;
   const accepted = order.accepted;
+  const statusPath = order.statusCode ? `/order-status#${order.statusCode}` : "";
   const suggested = recommendations
     .filter(
       (product) => !order.items.some((item) => item.productId === product.id),
     )
     .slice(0, 6);
-  function downloadReceipt() {
+  function getStatusUrl() {
+    return new URL(
+      statusPath,
+      process.env.SITE_PUBLIC_URL || window.location.origin,
+    ).href;
+  }
+  async function downloadReceipt() {
     if (!order?.accepted) return;
-    const url = URL.createObjectURL(
-      new Blob([createOrderReceipt(order)], {
-        type: "text/html;charset=utf-8",
-      }),
-    );
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `Tiyas-Jewel-${order.orderNumber.replace(/[^a-z0-9-]/gi, "")}-receipt.html`;
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setDownloading(true);
+    setReceiptMessage("");
+    try {
+      const { downloadOrderReceipt } = await import("@/lib/order-receipt-download");
+      await downloadOrderReceipt(order, statusPath ? getStatusUrl() : undefined);
+    } catch {
+      setReceiptMessage("The receipt could not be prepared. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+  async function copyStatusLink() {
+    try {
+      await navigator.clipboard.writeText(getStatusUrl());
+      setLinkMessage("Order status link copied.");
+    } catch {
+      setLinkMessage(
+        "Open the order status page to copy the link from your browser.",
+      );
+    }
   }
   return (
     <section className="purchase-page order-result-page order-confirmation-page">
@@ -250,10 +271,8 @@ export function ConfirmationPage({
                           )}
                         </p>
                         {item.concept && <small>Concept image</small>}
-                        {order.operationalStatus === "COMPLETED" && (
-                          <Link className="experience-text-button" href={`/products/${item.slug}#write-product-review`}>
-                            Review this piece
-                          </Link>
+                        {order.canReviewItems && (
+                          <OrderReviewAction item={item} token={token} />
                         )}
                       </div>
                       <strong>{formatINR(item.lineTotalPaise)}</strong>
@@ -280,14 +299,37 @@ export function ConfirmationPage({
                 <button
                   className="purchase-button order-button-secondary"
                   onClick={downloadReceipt}
+                  disabled={downloading}
                 >
                   <Download size={19} aria-hidden="true" />
-                  Download order receipt
+                  {downloading
+                    ? "Preparing receipt…"
+                    : "Download order receipt"}
                 </button>
                 <p className="order-fine-print">
-                  A record of your order, not a tax invoice. You can print or
-                  save it as PDF after opening.
+                  Open the downloaded receipt to print or save it as PDF.
                 </p>
+                {receiptMessage && (
+                  <p role="alert" className="order-fine-print">{receiptMessage}</p>
+                )}
+                {statusPath && (
+                  <>
+                    <button
+                      type="button"
+                      className="purchase-button order-button-secondary"
+                      onClick={copyStatusLink}
+                    >
+                      <Copy size={19} aria-hidden="true" />
+                      Copy order status link
+                    </button>
+                    <a className="order-text-link" href={statusPath}>
+                      Open order status
+                    </a>
+                    {linkMessage && (
+                      <p role="status" className="order-fine-print">{linkMessage}</p>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -338,5 +380,28 @@ export function ConfirmationPage({
         </p>
       </div>
     </section>
+  );
+}
+
+function OrderReviewAction({ item, token }: { item: OrderLine; token: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="experience-text-button"
+        aria-label={`Review ${item.name}${item.variant ? ` (${item.variant})` : ""}`}
+        onClick={() => setOpen(true)}
+      >
+        Review this piece
+      </button>
+      {open && (
+        <Modal title={`Review ${item.name}`} onClose={() => setOpen(false)}>
+          <ReviewForm
+            orderItem={{ token, productId: item.productId, variantId: item.variantId }}
+          />
+        </Modal>
+      )}
+    </>
   );
 }

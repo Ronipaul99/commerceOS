@@ -1,4 +1,4 @@
-import { workspaceColors } from "@businessos/design-tokens";
+import { workspaceColors, workspaceSpacing, workspaceTypography } from "@businessos/design-tokens";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -19,22 +19,26 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     justifyContent: "center",
-    padding: 24,
+    padding: workspaceSpacing.screenInset,
     backgroundColor: workspaceColors.background,
   },
   card: {
     backgroundColor: workspaceColors.surface,
-    borderRadius: 16,
-    padding: 24,
+    borderColor: workspaceColors.border,
+    borderWidth: 1,
+    borderRadius: workspaceSpacing.panelRadius,
+    padding: workspaceSpacing.panelInset,
   },
   title: {
     color: workspaceColors.text,
-    fontSize: 24,
+    fontSize: workspaceTypography.titleSize,
+    lineHeight: workspaceTypography.titleLineHeight,
     fontWeight: "600",
   },
   description: {
-    marginTop: 8,
+    marginTop: workspaceSpacing.captionGap,
     color: workspaceColors.subtleText,
-    fontSize: 16,
+    fontSize: workspaceTypography.bodySize,
+    lineHeight: workspaceTypography.bodyLineHeight,
   },
 });

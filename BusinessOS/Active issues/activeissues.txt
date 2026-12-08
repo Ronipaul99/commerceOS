@@ -1,0 +1,46 @@
+1. forget password step doesnot send otp to the email 
+   Status: Fix deployed to staging. Reset delivery and completion passed with an eligible test account on disposable PostgreSQL. Live inbox receipt was not retested.
+   Root cause: All four recent staging reset requests matched no password account, so no email was queued. Six signup messages were marked sent in the same window. The approved staging password account has a passkey, which makes email-only reset ineligible. The old screen gave neither case clear guidance, and a resend could reuse a browser cookie that expired before the new code.
+   Fix: Match reset delivery eligibility to the existing reset completion rules, refresh the browser binding when requesting a code, and explain how Google and passkey users should recover access. The start response stays the same for all addresses.
+
+2. the otp verification screen is very big make it suitable as othe card .
+   Status: Fixed and deployed to staging. Chromium confirmed matching card widths with no horizontal overflow at 320, 390, 768 and 1440 px.
+   Root cause: Verification styling changed the shared card width from 20.75rem to 32rem and enlarged the padding, header, logo and code boxes.
+   Fix: Use the shared sign-in card dimensions and spacing for signup and reset verification. Keep the six code cells.
+
+3. the otp verification screen doesn't have the counter for the timer 
+   Status: Fixed and deployed to staging. Chromium verified countdown ticks, expiry, disabled continuation and timer restart after resend.
+   Root cause: The screen only rendered static expiry text and tracked no countdown.
+   Fix: Show a live countdown for the existing five-minute validity window. Disable continuation at expiry and offer resend to start a new timer.
+
+4. signin with google is not working 
+   Status: Callback routing fix deployed to staging. Linked and unlinked identities passed the local HTTP tests. The deployed Google start request returned 201 with the expected callback and PKCE and opened Google's sign-in page. Live callback with the approved account is pending.
+   Root cause: Staging has no linked Google identity for the approved Google mailbox, which already has an active password account. The old callback searched only for a linked Google subject on sign-in and used one generic failure screen. Google discovery and signing keys were reachable from the staging API. A live OAuth callback with the approved account still needs verification.
+   Fix: Sign in with the verified linked Google identity when present. Offer explicit signup if the verified address has no account. Guide verified password-account holders to their original sign-in method.
+
+5. if the user have an acount but still try google signup it shoudl automatically signin the user 
+   Status: Fixed and deployed to staging. PostgreSQL HTTP tests confirmed that Google signup for an already-linked subject signs in to the existing account and creates no duplicate user.
+   Root cause: The Google signup callback always attempted account creation, which rejected the already registered Google subject.
+   Fix: Sign in an existing account when the verified Google subject matches its linked identity. Keep account creation and linking separate for different sign-in methods.
+
+6. if there is an acount available but user still tries to signup with different method it should show a diffrent error screen with red ptremium error 
+   showing the acount with that email and clicking on that user shoudl be able to login
+   Status: The Google-to-password path is fixed and deployed to staging. HTTP and Chromium tests verified the protected account hint and prefilled password form. The reverse email signup case still uses the neutral response. Changing that flow requires approval to send a mailbox-verification code to a registered address.
+   Root cause: The Google callback treated an existing password account like any other failed OAuth attempt. There was no verified account hint or route back to the password form with the address filled in.
+   Fix: After successful Google verification, show a red account-conflict screen with the verified email and a button opening password sign-in with that email filled in. The hint expires after two minutes and stays out of the URL. Unverified email signup keeps the same response for existing and unknown addresses.
+
+7. the otp verification screen doesn't show to which email it send the otp , and there shodul be a edit option for the email on that screen as well 
+   Status: Fixed and deployed to staging. Chromium verified recipient display and email edit on signup and reset.
+   Root cause: The challenge screen kept the form email in memory but did not render it or provide a dedicated way to change it.
+   Fix: Display the entered address and provide Edit email on both signup and reset. Return to the email field with the current value and request a fresh code after an edit.
+
+8. 
+   Status: No issue details supplied.
+
+Verification and staging evidence, 4 December 2026 IST
+
+- The final owner-auth run passed 11 tests. Command: node --test --test-concurrency=1 tests/owner-auth/controls.test.mjs tests/owner-auth/google-stage.test.mjs tests/owner-auth/google-stage-http.test.mjs tests/owner-auth/native.test.mjs. Fixture: disposable Docker PostgreSQL 17.9 and Redis 7.4.8 bound to a random loopback port via M0201_REDIS_URL. Earlier native attempts timed out before a Redis fixture was bound.
+- Contract and security tests passed all 10 entries. Command: node --test --test-concurrency=1 tests/contracts/http.test.mjs tests/security/http.test.mjs. OpenAPI compatibility, API and web builds, focused ESLint, git diff --check and the redacted Gitleaks 8.30.1 scan of 929 files passed.
+- Chromium browser smoke used the built web app with synthetic API responses. Command: node .turbo/active-issues-browser.mjs with AUTH_ISSUE_PLAYWRIGHT set to the installed Playwright entry point.
+- Staging revision auth-issues-f0f2ecb2c38f was built from m0204-ef2653d7429b plus the nine auth and contract files in overlay SHA-256 f0f2ecb2c38f81bdee516cba27e99cef8111af7605799838889b48bc6087cca1. Only the BusinessOS stage API and web containers were recreated. The Nginx change added the exact Google outcome path to the existing stage auth route. The previous images and the gateway backup are available for rollback.
+- Final HTTPS smoke: sign-in, signup, account and roles returned 200. The account-hint API returned 401 without its verification cookie. Cross-origin reset returned 403. The two M02.05 profile paths returned 404. WBS returned 200 and kept its container IDs and start times, as did PostgreSQL and Redis. During restart the API initially returned 502, and the new route initially returned 404 during the Nginx reload. Both settled to the expected 401. No schema migration was needed.

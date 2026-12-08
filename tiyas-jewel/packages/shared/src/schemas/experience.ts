@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+
 const plain = (min: number, max: number) =>
   z
     .string()
@@ -24,14 +25,19 @@ export const reviewContextSchema = z
 export const reviewVerifySchema = z
   .object({ challengeId: z.uuid(), code: z.string().regex(/^\d{6}$/) })
   .strict();
-export const reviewSubmitSchema = z
+export const reviewFieldsSchema = z
   .object({
-    grant: z.string().regex(/^[a-f0-9]{64}$/),
     displayName: plain(2, 80),
     title: plain(0, 120).default(""),
     text: plain(20, 3000),
     rating: z.number().int().min(1).max(5).nullable(),
     consent: z.literal(true),
+  })
+  .strict();
+export const reviewSubmitSchema = z
+  .object({
+    grant: z.string().regex(/^[a-f0-9]{64}$/),
+    ...reviewFieldsSchema.shape,
   })
   .strict();
 export const reviewQuerySchema = z
@@ -169,13 +175,18 @@ export const instagramReelUrlSchema = z
     }
     return `https://www.instagram.com/reel/${match[1]}/`;
   });
-export const reelInputSchema = z
+export const reelLinkSchema = z
   .object({
     title: plain(1, 160),
+    instagramUrl: instagramReelUrlSchema,
+  })
+  .strict();
+export type ReelLink = z.infer<typeof reelLinkSchema>;
+export const reelInputSchema = reelLinkSchema
+  .extend({
     caption: plain(0, 2000).default(""),
     transcript: plain(0, 5000).default(""),
-    posterId: z.uuid(),
-    instagramUrl: instagramReelUrlSchema,
+    posterId: z.uuid().nullish(),
     productIds: z.array(z.string().min(1)).max(8).default([]),
     published: z.boolean().default(false),
     rightsConfirmed: z.boolean().default(false),
@@ -198,6 +209,7 @@ export const reelInputSchema = z
 export const experienceSettingsSchema = z.object({
   data: z.object({
     reviews: z.boolean(),
+    orderReviews: z.boolean().optional(),
     homepageReviews: z.boolean(),
     coupons: z.boolean(),
     reels: z.boolean(),
@@ -269,7 +281,7 @@ export const reelsResponseSchema = z.object({
 export const adminReelsSchema = z.object({
   data: z.array(
     publicReelSchema.extend({
-      posterId: z.string(),
+      posterId: z.string().nullable(),
       productIds: z.array(z.string()),
       position: z.number(),
       rightsConfirmed: z.boolean(),

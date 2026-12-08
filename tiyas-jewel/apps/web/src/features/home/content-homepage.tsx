@@ -6,20 +6,24 @@ import {
   Heart,
   UserRound,
   ReceiptText,
-  Mail,
 } from "lucide-react";
 import type { ContentSection, HomepageContent } from "@tiyas/shared";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { LotusMark } from "@/components/storefront/brand-mark";
-import { NewsletterForm } from "@/components/storefront/newsletter-form";
 import { ProductCard } from "@/components/storefront/product-card";
 import { serverApi } from "@/lib/api-server";
 import { presentProduct } from "@/lib/catalog-presentation";
 import { HeroCarousel } from "./hero-carousel";
 import { ProductRail } from "./product-rail";
 import { HomeMotion } from "./home-motion";
-import { HomeProductSkeleton } from "./home-catalog";
+import {
+  HomeProductSkeleton,
+  HomeReelsSkeleton,
+  HomeShowcasesSkeleton,
+  HomeTypesSkeleton,
+} from "./home-skeletons";
 import { previewSections } from "@/lib/content-preview";
+import { showcaseProductLimit } from "@/lib/homepage-config";
 import { withExperienceSections } from "@/lib/experience-content";
 import { HomeReviews } from "@/features/reviews/home-reviews";
 import { HomeReels } from "@/features/reels/home-reels";
@@ -37,17 +41,12 @@ function Heading({ section: s }: { section: ContentSection }) {
     </header>
   );
 }
-async function Products({
-  collection,
-  count = 6,
-}: {
-  collection?: string;
-  count?: number;
-}) {
+async function Products({ section }: { section: ContentSection }) {
+  const { collection } = section;
   const products = await serverApi()
     .catalog({
       sort: "newest",
-      limit: String(count),
+      limit: "6",
       ...(collection ? { collection } : {}),
     })
     .catch(() => null);
@@ -58,7 +57,14 @@ async function Products({
       </p>
     );
   return (
-    <ProductRail label={collection ? `${collection} products` : "New arrivals"}>
+    <ProductRail
+      label={section.title}
+      className="tj-arrivals-rail"
+      viewAll={{
+        href: section.href,
+        label: `View all ${section.title.toLowerCase()}`,
+      }}
+    >
       {products.data.map((p) => (
         <ProductCard
           key={p.id}
@@ -80,7 +86,7 @@ async function Showcases({ section: s }: { section: ContentSection }) {
           .catalog({
             collection: i.collection ?? i.id,
             sort: "newest",
-            limit: "3",
+            limit: String(showcaseProductLimit),
           })
           .catch(() => null),
       ),
@@ -93,7 +99,7 @@ async function Showcases({ section: s }: { section: ContentSection }) {
           const assigned = groups[index]?.data ?? [],
             products = assigned.length
               ? assigned
-              : (fallback?.data ?? []).slice(0, 3);
+              : (fallback?.data ?? []).slice(0, showcaseProductLimit);
           return (
             <section
               key={item.id}
@@ -102,9 +108,10 @@ async function Showcases({ section: s }: { section: ContentSection }) {
               <Link className="tj-showcase-banner" href={item.href}>
                 {item.image && (
                   <ResponsiveImage
+                    skeleton
                     src={item.image}
                     alt={item.alt}
-                    sizes="(max-width:767px) 100vw,48vw"
+                  sizes="(max-width: 767px) 100vw, 42vw"
                   />
                 )}
                 <div className="tj-banner-shade" />
@@ -119,25 +126,35 @@ async function Showcases({ section: s }: { section: ContentSection }) {
                 </div>
               </Link>
               <div className="tj-showcase-products">
-                <h3>
-                  {assigned.length
-                    ? `Discover ${item.title}`
-                    : "More from Tiyas"}
-                </h3>
-                {!assigned.length && (
-                  <p className="tj-curation-note">
-                    This collection is on its way. Explore our current edit.
-                  </p>
+                {products.length ? (
+                  <ProductRail
+                    label={`${item.title} supporting products`}
+                    heading={assigned.length ? `Discover ${item.title}` : "More from Tiyas"}
+                    description={
+                      assigned.length
+                        ? undefined
+                        : "This collection is on its way. Explore our current edit."
+                    }
+                    viewAll={
+                      assigned.length
+                        ? { href: item.href, label: `View all ${item.title} jewellery` }
+                        : { href: "/shop", label: "View all jewellery" }
+                    }
+                  >
+                    {products.map((p) => (
+                      <ProductCard
+                        key={p.id}
+                        product={presentProduct(p)}
+                        variant="campaign"
+                      />
+                    ))}
+                  </ProductRail>
+                ) : (
+                  <div className="tj-catalog-message">
+                    <p>The current edit is taking a moment to load.</p>
+                    <Link href="/shop">Browse the shop</Link>
+                  </div>
                 )}
-                <ProductRail label={`${item.title} supporting products`}>
-                  {products.map((p) => (
-                    <ProductCard
-                      key={p.id}
-                      product={presentProduct(p)}
-                      variant="campaign"
-                    />
-                  ))}
-                </ProductRail>
               </div>
             </section>
           );
@@ -147,18 +164,21 @@ async function Showcases({ section: s }: { section: ContentSection }) {
 }
 function Section({ section: s }: { section: ContentSection }) {
   if (s.kind === "reviews")
-    return (
-      <Suspense fallback={null}>
-        <HomeReviews title={s.title} ids={s.recordIds} />
-      </Suspense>
-    );
+    return <HomeReviews section={s} />;
   if (s.kind === "reels")
     return (
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <HomeReelsSkeleton
+            count={s.reelLinks?.length ?? (s.recordIds.length || undefined)}
+          />
+        }
+      >
         <HomeReels
-          title={s.title}
-          description={s.description}
+          title={s.title || undefined}
+          description={s.description || undefined}
           ids={s.recordIds}
+          links={s.reelLinks}
         />
       </Suspense>
     );
@@ -181,7 +201,7 @@ function Section({ section: s }: { section: ContentSection }) {
   }
   if (s.kind === "showcases")
     return (
-      <Suspense fallback={<HomeProductSkeleton count={3} />}>
+      <Suspense fallback={<HomeShowcasesSkeleton count={items.length} />}>
         <Showcases section={s} />
       </Suspense>
     );
@@ -190,7 +210,7 @@ function Section({ section: s }: { section: ContentSection }) {
       <section className="tj-brace-campaign" aria-labelledby={`cms-${s.id}`}>
         <div className="tj-brace-image">
           {s.image && (
-            <ResponsiveImage src={s.image} alt={s.alt} sizes="100vw" />
+            <ResponsiveImage skeleton src={s.image} alt={s.alt} sizes="100vw" />
           )}
         </div>
         <div className="tj-banner-shade" />
@@ -218,6 +238,7 @@ function Section({ section: s }: { section: ContentSection }) {
           <div className="tj-story-image">
             {s.image && (
               <ResponsiveImage
+                skeleton
                 src={s.image}
                 alt={s.alt}
                 sizes="(max-width:767px) 100vw,65vw"
@@ -242,7 +263,7 @@ function Section({ section: s }: { section: ContentSection }) {
         <Link className="tj-replica-promotion" href={s.href}>
           <div className="tj-replica-promotion-art">
             {s.image && (
-              <ResponsiveImage src={s.image} alt={s.alt} sizes="100vw" />
+              <ResponsiveImage skeleton src={s.image} alt={s.alt} sizes="100vw" />
             )}
           </div>
           <div className="tj-replica-promotion-wash" />
@@ -258,19 +279,6 @@ function Section({ section: s }: { section: ContentSection }) {
             </span>
           </div>
         </Link>
-      </section>
-    );
-  if (s.kind === "newsletter")
-    return (
-      <section className="tj-shell tj-newsletter-wrap">
-        <div className="tj-newsletter">
-          <Mail size={38} />
-          <div>
-            <h2>{s.title}</h2>
-            <p>{s.description}</p>
-          </div>
-          <NewsletterForm />
-        </div>
       </section>
     );
   if (s.kind === "trust")
@@ -296,12 +304,17 @@ function Section({ section: s }: { section: ContentSection }) {
   if (s.kind === "categories")
     return (
       <section className="tj-shell tj-quick-collections" aria-label={s.title}>
-        <ProductRail label={s.title} className="tj-category-rail">
+        <ProductRail
+          label={s.title}
+          className="tj-category-rail"
+          viewAll={{ href: "/collections", label: "View all collections" }}
+        >
           {items.map((i) => (
             <Link key={i.id} href={categoryHref(i.href)} className="tj-quick-category">
               <div>
                 {i.image && (
                   <ResponsiveImage
+                    skeleton
                     src={i.image}
                     alt={i.alt}
                     sizes="(max-width:767px) 96px,150px"
@@ -321,17 +334,13 @@ function Section({ section: s }: { section: ContentSection }) {
     >
       <Heading section={s} />
       {s.kind === "arrivals" ? (
-        <>
-          <Suspense fallback={<HomeProductSkeleton />}>
-            <Products collection={s.collection} />
-          </Suspense>
-          <Link className="tj-text-link" href={s.href}>
-            {s.buttonText}
-            <ArrowRight size={16} />
-          </Link>
-        </>
+        <Suspense fallback={<HomeProductSkeleton arrivals />}>
+          <Products section={s} />
+        </Suspense>
       ) : s.kind === "types" ? (
-        <Suspense fallback={null}><ShopByType /></Suspense>
+        <Suspense fallback={<HomeTypesSkeleton />}>
+          <ShopByType />
+        </Suspense>
       ) : s.kind === "occasions" ? (
         <div className="tj-occasion-grid">
           {items.map((i) => (
@@ -339,6 +348,7 @@ function Section({ section: s }: { section: ContentSection }) {
               <div className="tj-occasion-image">
                 {i.image && (
                   <ResponsiveImage
+                    skeleton
                     src={i.image}
                     alt={i.alt}
                     sizes="(max-width:767px) 30vw,18vw"
@@ -364,6 +374,7 @@ function Section({ section: s }: { section: ContentSection }) {
             >
               {i.image && (
                 <ResponsiveImage
+                  skeleton
                   src={i.image}
                   alt={i.alt}
                   sizes="(max-width:767px) 82vw,33vw"

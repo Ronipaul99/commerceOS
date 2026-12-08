@@ -15,6 +15,9 @@ export interface RequestOptions {
   signal?: AbortSignal;
   idempotencyKey?: string;
   ifMatch?: string;
+  csrfToken?: string;
+  workspaceContextVersion?: number;
+  exportGrant?: string;
 }
 
 export class BusinessOSApiClient {
@@ -25,7 +28,7 @@ export class BusinessOSApiClient {
   constructor(
     origin: string,
     accessToken: () => string | Promise<string>,
-    fetcher: typeof fetch = fetch,
+    fetcher: typeof fetch = (...args) => globalThis.fetch(...args),
   ) {
     this.origin = origin;
     this.accessToken = accessToken;
@@ -34,21 +37,27 @@ export class BusinessOSApiClient {
 
   private async request<T>(
     method: string, path: string, query: Record<string, string | number | undefined>,
-    options: RequestOptions, body: unknown, binary: boolean,
+    options: RequestOptions, body: unknown, binary: boolean, browser = false, raw = false, requiresExportGrant = false,
   ): Promise<T> {
     const url = new URL(path, this.origin);
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
-    const headers = new Headers({
-      Accept: binary ? "application/octet-stream" : "application/json", Authorization: "Bearer " + await this.accessToken(),
-    });
+    const headers = new Headers({ Accept: binary ? "application/octet-stream, text/csv" : "application/json" });
+    if (!browser) headers.set("Authorization", "Bearer " + await this.accessToken());
+    if (browser && options.csrfToken !== undefined) headers.set("X-CSRF-Token", options.csrfToken);
+    if (browser && options.workspaceContextVersion !== undefined) {
+      headers.set("X-Workspace-Context-Version", String(options.workspaceContextVersion));
+    }
     if (options.requestId !== undefined) headers.set("X-Request-Id", options.requestId);
     if (options.idempotencyKey !== undefined) headers.set("Idempotency-Key", options.idempotencyKey);
     if (options.ifMatch !== undefined) headers.set("If-Match", options.ifMatch);
-    if (body !== undefined) headers.set("Content-Type", "application/json");
+    if (requiresExportGrant && options.exportGrant !== undefined) headers.set("X-Export-Grant", options.exportGrant);
+    if (body !== undefined) headers.set("Content-Type", raw ? "application/octet-stream" : "application/json");
     const response = await this.fetcher(url, {
-      method, headers, redirect: "error", signal: options.signal, cache: "no-store", body: JSON.stringify(body),
+      method, headers, redirect: "error", signal: options.signal, cache: "no-store",
+      body: raw ? body as Blob | ArrayBuffer : JSON.stringify(body),
+      ...(browser ? { credentials: "same-origin" as const } : {}),
     });
     if (!response.ok) {
       const data: unknown = await response.json().catch(() => undefined);
@@ -60,6 +69,7 @@ export class BusinessOSApiClient {
       }
       throw new ApiError(response.status, data);
     }
+    if (response.status === 204) return undefined as T;
     return (binary ? response.arrayBuffer() : response.json()) as Promise<T>;
   }
 

@@ -13,9 +13,10 @@ describe("image preparation prompts", () => {
       );
       const prompt = buildImagePrompt(kind, "Silver necklace");
       expect(prompt).toContain("Silver necklace");
-      expect(prompt).toContain("compressed WebP");
+      expect(prompt).toContain("PNG or high-quality JPEG, 5 MB or smaller");
+      expect(prompt).not.toMatch(/webp/i);
       expect(prompt).toContain("Preserve the exact product");
-      expect(prompt).toContain("If this tool cannot export WebP");
+      expect(prompt).toContain("leave enough margin to crop");
     },
   );
   it("gives mobile hero its actual art-directed ratio and safe text area", () => {

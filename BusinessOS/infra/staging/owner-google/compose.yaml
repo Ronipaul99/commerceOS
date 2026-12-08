@@ -1,0 +1,98 @@
+name: businessos-m0201-google
+services:
+  auth-postgres:
+    image: postgres:17.9-bookworm
+    environment:
+      POSTGRES_DB: businessos_owner_stage
+      POSTGRES_USER: m0201_owner
+    env_file: ${OWNER_STAGE_PRIVATE:?required}/postgres.env
+    volumes:
+      - owner-postgres:/var/lib/postgresql/data
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=20"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "m0201_owner", "-d", "businessos_owner_stage"]
+      interval: 2s
+      timeout: 3s
+      retries: 25
+    cpus: 0.20
+    mem_limit: 192m
+    restart: unless-stopped
+    networks: [auth-data]
+    logging: &bounded
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"
+
+  auth-redis:
+    image: redis:7.4.8-alpine
+    command: ["redis-server", "--maxmemory", "24mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    volumes:
+      - owner-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    cpus: 0.10
+    mem_limit: 64m
+    restart: unless-stopped
+    networks: [auth-data]
+    logging: *bounded
+
+  auth-api:
+    image: businessos-owner-stage-api:${OWNER_STAGE_REVISION:?required}
+    user: ${OWNER_STAGE_USER:?required}
+    command: ["node", "dist/owner-auth/staging.js"]
+    environment:
+      NODE_ENV: production
+      BUSINESSOS_STAGE_GOOGLE_AUTH: "1"
+      BUSINESSOS_STAGE_PASSWORD_AUTH: ${BUSINESSOS_STAGE_PASSWORD_AUTH:-0}
+      BUSINESSOS_STAGE_PASSWORD_LINK: ${BUSINESSOS_STAGE_PASSWORD_LINK:-0}
+      BUSINESSOS_STAGE_ROLE_PILOT: ${BUSINESSOS_STAGE_ROLE_PILOT:-0}
+      OWNER_STAGE_PROXY_IP: ${OWNER_STAGE_PROXY_IP:?required}
+    volumes:
+      - ${OWNER_STAGE_PRIVATE:?required}/runtime:/run/businessos-owner-stage:ro
+    depends_on:
+      auth-postgres:
+        condition: service_healthy
+      auth-redis:
+        condition: service_healthy
+    networks:
+      auth-data:
+      gateway:
+        aliases: [businessos-owner-stage-api]
+    cpus: 0.30
+    mem_limit: 256m
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    logging: *bounded
+
+  auth-web:
+    image: businessos-owner-stage-web:${OWNER_STAGE_REVISION:?required}
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      BUSINESSOS_STAGE_GOOGLE_AUTH: "1"
+      BUSINESSOS_STAGE_PASSWORD_AUTH: ${BUSINESSOS_STAGE_PASSWORD_AUTH:-0}
+      BUSINESSOS_STAGE_PASSWORD_LINK: ${BUSINESSOS_STAGE_PASSWORD_LINK:-0}
+      BUSINESSOS_STAGE_ROLE_PILOT: ${BUSINESSOS_STAGE_ROLE_PILOT:-0}
+    networks:
+      gateway:
+        aliases: [businessos-owner-stage-web]
+    cpus: 0.30
+    mem_limit: 384m
+    restart: unless-stopped
+    logging: *bounded
+
+networks:
+  auth-data:
+    internal: true
+  gateway:
+    name: wbs-web_web
+    external: true
+
+volumes:
+  owner-postgres:
+  owner-redis:

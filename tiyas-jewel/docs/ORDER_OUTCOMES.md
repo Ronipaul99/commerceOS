@@ -35,7 +35,14 @@ Verification exposed that the installed Prisma pg adapter normalizes returned `t
 - The failed message does not promise a bank debit did not happen. Existing server verification/reconciliation remains authoritative, following [Razorpay's integration guidance](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/).
 - Reference phone/WhatsApp/support hours, discounts and ratings are not fabricated. Existing contact/delivery pages are linked; an approved configured contact is supported.
 - Accepted delivery snapshots are immutable; there is no nonfunctional Change Address control.
-- **Download order receipt** creates an escaped, self-contained HTML order record with snapshot line prices, totals, address, date and truthful payment wording. It has no access token or external scripts/assets and can be printed/saved as PDF after opening. It is labelled **Not a tax invoice**; GST/merchant invoice information is not invented.
+- **Download order receipt** creates a branded, self-contained HTML receipt with line prices and discounts, totals, the delivery address, exact amount in words, and payment details. Open the file to print or save as PDF. The receipt displays the configured supplier GSTIN and the tax recorded at checkout. It remains an order receipt because checkout does not issue GST invoice serials or record line-level HSN and tax breakdowns.
+- **Copy order status link** shares the same read-only link embedded in the receipt QR. The storefront calls `POST /api/v1/orders/status` with a signed status code from the URL fragment. The response contains the order number, dates, and current fulfillment state. The private confirmation link continues to protect order items, customer details and review access.
+
+### Receipt configuration
+
+Enter the registered business name, address, and GSTIN under **Content (CMS) → Billing Details**. Billing email and phone are optional. Newly downloaded receipts, including for existing orders, show the current saved profile. Before the first save, receipts can use the legacy `RECEIPT_*` environment settings. Publishing requires a saved CMS profile. Deploy the `20261206001000_billing_profile` migration before starting the updated services.
+
+`SITE_PUBLIC_URL` supplies the live storefront origin so printed QR codes work on customer devices. A local preview uses its own origin if `SITE_PUBLIC_URL` is blank.
 
 ## Components
 

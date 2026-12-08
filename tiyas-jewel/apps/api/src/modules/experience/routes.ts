@@ -5,6 +5,7 @@ import {
   reviewContextSchema,
   reviewVerifySchema,
   reviewSubmitSchema,
+  orderReviewSubmitSchema,
   reviewQuerySchema,
   moderationSchema,
   customerStoryInputSchema,
@@ -59,6 +60,7 @@ export async function experienceRoutes(
   app.get("/experience/settings", async () => ({
     data: {
       reviews: options.config.REVIEWS_ENABLED && Boolean(options.config.REVIEW_OTP_SECRET) && email.available !== false,
+      orderReviews: options.config.REVIEWS_ENABLED,
       homepageReviews: options.config.HOMEPAGE_REVIEWS_ENABLED,
       coupons: options.config.COUPONS_ENABLED,
       reels: options.config.REELS_ENABLED,
@@ -85,6 +87,11 @@ export async function experienceRoutes(
   );
   app.post("/store-reviews", (req) =>
     reviews.submit(reviewSubmitSchema.parse(req.body)),
+  );
+  app.post(
+    "/orders/reviews",
+    { config: { rateLimit: { max: 30, timeWindow: "15 minutes" } } },
+    (req) => reviews.submitOrderReview(orderReviewSubmitSchema.parse(req.body)),
   );
   app.get("/products/:slug/reviews", (req) =>
     reviews.list(

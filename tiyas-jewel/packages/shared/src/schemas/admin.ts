@@ -5,6 +5,7 @@ import {
   categorySchema,
   productDetailsSchema,
   productTagsSchema,
+  productVersionPresentationSchema,
 } from "./catalog.js";
 import { addressSchema, orderLineSchema, totalsSchema } from "./checkout.js";
 
@@ -54,6 +55,17 @@ export const adminVariantInputSchema = z
     imageRef: id.nullable(),
   })
   .strict();
+export const adminLinkedVersionInputSchema =
+  productVersionPresentationSchema.extend({
+    target: z
+      .object({
+        productId: id,
+        version,
+        presentation: productVersionPresentationSchema.optional(),
+      })
+      .strict()
+      .optional(),
+  });
 export const adminProductInputSchema = z
   .object({
     version: version.optional(),
@@ -62,6 +74,7 @@ export const adminProductInputSchema = z
     description: z.string().trim().min(1).max(10000),
     tags: productTagsSchema.optional(),
     details: productDetailsSchema.nullable().optional(),
+    linkedVersion: adminLinkedVersionInputSchema.nullable().optional(),
     categoryId: id,
     collectionIds: z.array(id).max(20),
     pricePaise: money,
@@ -148,6 +161,17 @@ export const adminProductSchema = z.object({
   slug: slugSchema,
   description: z.string(),
   details: productDetailsSchema.nullable().optional(),
+  linkedVersion: productVersionPresentationSchema.nullable().optional(),
+  linkedProducts: z
+    .array(
+      productVersionPresentationSchema.extend({
+        id,
+        name: z.string(),
+        sku: z.string().nullable(),
+        active: z.boolean(),
+      }),
+    )
+    .optional(),
   categoryId: id,
   category: categorySchema.extend({ active: z.boolean() }),
   collectionIds: z.array(id),
@@ -177,6 +201,7 @@ export const adminProductsResponseSchema = z.object({
 });
 export const adminOptionsSchema = z.object({
   data: z.object({
+    billingConfigured: z.boolean().optional(),
     categories: z.array(categorySchema.extend({ active: z.boolean() })),
     collections: z.array(categorySchema.extend({ active: z.boolean() })),
   }),
@@ -214,6 +239,9 @@ export const adminDashboardSchema = z.object({
   }),
 });
 export type AdminProductInput = z.infer<typeof adminProductInputSchema>;
+export type AdminLinkedVersionInput = z.infer<
+  typeof adminLinkedVersionInputSchema
+>;
 export type AdminProduct = z.infer<typeof adminProductSchema>;
 export type AdminOrder = z.infer<typeof adminOrderSchema>;
 export type AdminOrderSummary = z.infer<typeof adminOrderSummarySchema>;

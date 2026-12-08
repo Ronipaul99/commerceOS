@@ -9,11 +9,13 @@ import { hashPassword } from "../src/modules/admin/auth.js";
 import { checkoutService } from "../src/modules/checkout/service.js";
 import {
   adminProductInputSchema,
+  billingProfileResponseSchema,
   adminProductResponseSchema,
   adminProductsResponseSchema,
   adminOrderResponseSchema,
   adminDashboardSchema,
   checkoutRequestSchema,
+  productResponseSchema,
   type AdminProduct,
 } from "@tiyas/shared";
 const url = process.env.TEST_DATABASE_URL;
@@ -34,6 +36,13 @@ let app: FastifyInstance,
   csrf: string;
 const ids: string[] = [];
 let objects: Map<string, Buffer>;
+let billingFixtureName: string | undefined;
+const billingDetails = {
+  registeredAddress: "12 Sample Road, Kolkata, West Bengal 700001",
+  gstin: "19ABCDE1234F1Z5",
+  phone: "",
+  email: "",
+};
 beforeAll(async () => {
   passwordHash = await hashPassword(password);
 });
@@ -85,6 +94,10 @@ afterEach(async () => {
   ids.length = 0;
   await app.db.imageAsset.deleteMany({ where: { uploaderId: adminId } });
   await app.db.adminUser.deleteMany({ where: { id: adminId } });
+  if (billingFixtureName) {
+    await app.db.billingProfile.deleteMany({ where: { id: 1, businessName: billingFixtureName } });
+    billingFixtureName = undefined;
+  }
   await app.close();
 });
 const request = (
@@ -99,7 +112,15 @@ const request = (
     headers: { cookie, "x-csrf-token": csrf, ...headers },
     ...(payload !== undefined ? { payload: payload as object } : {}),
   });
-async function create(variants = false) {
+async function create(variants = false, active = true) {
+  if (active && !billingFixtureName) {
+    const businessName = `Admin fixture ${randomUUID()}`;
+    const inserted = await app.db.billingProfile.createMany({
+      data: { businessName, ...billingDetails },
+      skipDuplicates: true,
+    });
+    if (inserted.count) billingFixtureName = businessName;
+  }
   const category = await app.db.category.findFirstOrThrow();
   const input = adminProductInputSchema.parse({
     name: "Admin integration piece",
@@ -118,7 +139,7 @@ async function create(variants = false) {
     compareAtPaise: 199000,
     sku: randomUUID(),
     stockQuantity: 5,
-    active: true,
+    active,
     featured: true,
     images: [],
     variants: variants
@@ -163,6 +184,167 @@ function input(p: AdminProduct) {
     variants: p.variants,
   });
 }
+
+describe("CMS billing and SKU publishing", () => {
+  it("allows drafts and existing live edits, then unlocks publishing only after complete saved billing", async () => {
+    expect((await app.inject("/api/v1/admin/billing")).statusCode).toBe(401);
+    const blank = await request("GET", "/billing");
+    expect(blank.json().data).toBeNull();
+    expect((await request("GET", "/options")).json().data.billingConfigured).toBe(false);
+
+    const draft = await create(true, false);
+    const publish = () => request("PUT", `/products/${draft.id}`, { ...input(draft), active: true });
+    expect((await publish()).json().error.code).toBe("BILLING_DETAILS_REQUIRED");
+    const { version: _version, ...newSku } = input(await create(false, false));
+    const newProduct = await request("POST", "/products", { ...newSku, active: true });
+    expect(newProduct.statusCode).toBe(409);
+    expect(newProduct.json().error.code).toBe("BILLING_DETAILS_REQUIRED");
+
+    const legacyDraft = await create(true, false);
+    await app.db.product.update({ where: { id: legacyDraft.id }, data: { active: true } });
+    const live = adminProductResponseSchema.parse((await request("GET", `/products/${legacyDraft.id}`)).json()).data;
+    const liveEdit = await request("PUT", `/products/${live.id}`, { ...input(live), description: "Updated legacy product description" });
+    expect(liveEdit.statusCode, liveEdit.body).toBe(200);
+    const updatedLive = input(adminProductResponseSchema.parse(liveEdit.json()).data);
+    const newVariant = {
+      name: "Extra size", sku: randomUUID(), pricePaise: null, stockQuantity: 3, active: true, imageRef: null,
+    };
+    const activateVariant = () => request("PUT", `/products/${live.id}`, { ...updatedLive, variants: [...updatedLive.variants, newVariant] });
+    expect((await activateVariant()).json().error.code).toBe("BILLING_DETAILS_REQUIRED");
+
+    const businessName = `CMS billing fixture ${randomUUID()}`;
+    const profile = { ...billingDetails, businessName, version: 0 };
+    for (const required of ["businessName", "registeredAddress", "gstin"] as const) {
+      const invalid = await request("PUT", "/billing", { ...profile, [required]: " " });
+      expect(invalid.statusCode).toBe(400);
+    }
+    expect((await request("PUT", "/billing", profile, { "x-csrf-token": "" })).statusCode).toBe(403);
+    const { phone: _phone, email: _email, ...requiredFields } = profile;
+    const saved = await request("PUT", "/billing", requiredFields);
+    expect(saved.statusCode, saved.body).toBe(200);
+    billingFixtureName = businessName;
+    expect(billingProfileResponseSchema.parse(saved.json()).data).toEqual({ ...profile, version: 1 });
+    expect((await request("GET", "/options")).json().data.billingConfigured).toBe(true);
+    expect((await publish()).statusCode).toBe(200);
+    expect((await activateVariant()).statusCode).toBe(200);
+
+    const changed = await request("PUT", "/billing", { ...profile, version: 1, email: "billing@example.test" });
+    expect(billingProfileResponseSchema.parse(changed.json()).data).toMatchObject({ version: 2, email: "billing@example.test" });
+    expect((await request("PUT", "/billing", { ...profile, version: 1 })).json().error.code).toBe("STALE_BILLING_PROFILE");
+    await app.db.adminUser.update({ where: { id: adminId }, data: { role: "CONTENT_MANAGER" } });
+    expect((await request("GET", "/billing")).statusCode).toBe(403);
+    expect((await request("PUT", "/billing", { ...profile, version: 2 })).statusCode).toBe(403);
+  });
+});
+
+describe("linked product versions", () => {
+  async function edit(product: AdminProduct, changes: Partial<ReturnType<typeof input>>) {
+    return request("PUT", `/products/${product.id}`, { ...input(product), ...changes });
+  }
+
+  async function detail(product: AdminProduct) {
+    const response = await request("GET", `/products/${product.id}`);
+    expect(response.statusCode, response.body).toBe(200);
+    return adminProductResponseSchema.parse(response.json()).data;
+  }
+
+  async function storefront(product: AdminProduct) {
+    const response = await app.inject(`/api/v1/products/${product.slug}`);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.body).not.toContain("versionGroupId");
+    return productResponseSchema.parse(response.json()).data;
+  }
+
+  it("links both product pages, retains separate stock and price, and excludes unpublished versions", async () => {
+    const gold = await create();
+    let silver = await create(true);
+    const emptySilver = await edit(silver, {
+      pricePaise: 179000,
+      variants: silver.variants.map((variant) => ({ ...variant, stockQuantity: 0 })),
+    });
+    expect(emptySilver.statusCode, emptySilver.body).toBe(200);
+    silver = adminProductResponseSchema.parse(emptySilver.json()).data;
+
+    const linked = await edit(gold, {
+      linkedVersion: {
+        label: "Gold",
+        swatch: "#d4af37",
+        target: {
+          productId: silver.id,
+          version: silver.version,
+          presentation: { label: "Silver", swatch: "#c0c0c0" },
+        },
+      },
+    });
+    expect(linked.statusCode, linked.body).toBe(200);
+    const linkedGold = adminProductResponseSchema.parse(linked.json()).data;
+    expect(linkedGold.linkedProducts).toMatchObject([{ id: silver.id, label: "Silver" }]);
+    expect((await detail(silver)).linkedProducts).toMatchObject([{ id: gold.id, label: "Gold" }]);
+
+    const draft = await create();
+    const draftLink = await edit(draft, {
+      active: false,
+      linkedVersion: { label: "Pearl", swatch: null, target: { productId: gold.id, version: linkedGold.version } },
+    });
+    expect(draftLink.statusCode, draftLink.body).toBe(200);
+    expect((await detail(gold)).linkedProducts).toMatchObject([
+      { id: draft.id, label: "Pearl", active: false },
+      { id: silver.id, label: "Silver", active: true },
+    ]);
+    await app.db.productImage.createMany({
+      data: [gold, silver, draft].map((product) => ({
+        productId: product.id,
+        url: `/images/${product.slug}.webp`,
+        alt: product.name,
+      })),
+    });
+    const goldPage = await storefront(gold);
+    const silverPage = await storefront(silver);
+    expect(goldPage).toMatchObject({ id: gold.id, pricePaise: 149000, available: true });
+    expect(silverPage).toMatchObject({ id: silver.id, pricePaise: 179000, available: false });
+    expect(goldPage.linkedVersions).toMatchObject([
+      { slug: gold.slug, label: "Gold", available: true },
+      { slug: silver.slug, label: "Silver", available: false },
+    ]);
+    expect(silverPage.linkedVersions).toEqual(goldPage.linkedVersions);
+    expect(goldPage.linkedVersionImages).toMatchObject({
+      [gold.slug]: { url: `/images/${gold.slug}.webp` },
+      [silver.slug]: { url: `/images/${silver.slug}.webp` },
+    });
+    expect(goldPage.linkedVersionImages?.[draft.slug]).toBeUndefined();
+
+    // An older client can edit without including the new field.
+    const legacyEdit = await edit(linkedGold, { featured: false });
+    expect(legacyEdit.statusCode, legacyEdit.body).toBe(200);
+    expect((await storefront(gold)).linkedVersions).toHaveLength(2);
+
+    const unlinked = await edit(await detail(gold), { linkedVersion: null });
+    expect(unlinked.statusCode, unlinked.body).toBe(200);
+    expect((await storefront(gold)).linkedVersions).toBeUndefined();
+    expect((await storefront(silver)).linkedVersions).toBeUndefined();
+  });
+
+  it("rejects self-links and stale targets and rolls back a failed link", async () => {
+    const gold = await create();
+    const silver = await create();
+    const self = await edit(gold, {
+      linkedVersion: { label: "Gold", swatch: null, target: { productId: gold.id, version: gold.version } },
+    });
+    expect(self.statusCode, self.body).toBe(400);
+    const stale = await edit(gold, {
+      linkedVersion: { label: "Gold", swatch: null, target: { productId: silver.id, version: "2000-01-01T00:00:00.000Z" } },
+    });
+    expect(stale.statusCode, stale.body).toBe(409);
+    const duplicateSku = await edit(gold, {
+      sku: silver.sku!,
+      linkedVersion: { label: "Gold", swatch: null, target: { productId: silver.id, version: silver.version } },
+    });
+    expect(duplicateSku.statusCode, duplicateSku.body).toBe(409);
+    expect((await detail(gold)).linkedVersion).toBeNull();
+    expect((await detail(silver)).linkedVersion).toBeNull();
+  });
+});
+
 async function upload(
   buffer: Buffer,
   name = "../../unsafe.jpg",

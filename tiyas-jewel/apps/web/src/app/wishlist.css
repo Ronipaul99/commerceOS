@@ -44,7 +44,7 @@
 }
 .wishlist-heading h1 {
   margin: 0 0 10px;
-  font: 500 clamp(30px, 3.4vw, 43px)/1.15 var(--font-body);
+  font: 600 clamp(30px, 3.4vw, 43px)/1.15 var(--font-body);
   letter-spacing: -0.04em;
   color: var(--burgundy);
 }
@@ -91,7 +91,7 @@
   align-items: center;
   gap: 9px;
   color: var(--burgundy);
-  font: 500 20px/1.3 var(--font-body);
+  font: 600 20px/1.3 var(--font-body);
   letter-spacing: -0.03em;
   margin: 0 0 6px;
 }
@@ -200,7 +200,7 @@
   margin: 0 0 14px;
 }
 .wishlist-empty h2 {
-  font: 500 clamp(27px, 3vw, 39px)/1.15 var(--font-body);
+  font: 600 clamp(27px, 3vw, 39px)/1.15 var(--font-body);
   color: var(--burgundy);
   letter-spacing: -0.04em;
   margin: 0 0 16px;
@@ -261,7 +261,7 @@
 .wishlist-message h2 {
   font-size: 25px;
   color: var(--burgundy);
-  font-weight: 500;
+  font-weight: 600;
   margin: 0 0 12px;
 }
 .wishlist-message p {
@@ -289,7 +289,7 @@
   color: var(--burgundy);
 }
 .wishlist-discover h2 {
-  font: 500 23px/1.3 var(--font-body);
+  font: 600 23px/1.3 var(--font-body);
   letter-spacing: -0.03em;
   margin: 0 0 6px;
 }

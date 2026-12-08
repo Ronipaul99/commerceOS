@@ -13,7 +13,7 @@
 .checkout-heading h1 {
   font-family: var(--font-editorial);
   font-size: var(--heading-lg);
-  font-weight: 400;
+  font-weight: 600;
   line-height: 1.02;
   margin: 18px 0;
 }
@@ -139,7 +139,7 @@
 .confirmation-details h2 {
   font-family: var(--font-editorial);
   font-size: 32px;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 1.1;
   margin: 14px 0 28px;
 }
@@ -157,7 +157,7 @@
 }
 .checkout-item h3 {
   font-family: var(--font-editorial);
-  font-weight: 400;
+  font-weight: 600;
   font-size: 22px;
   line-height: 1.1;
   margin: 0 0 8px;

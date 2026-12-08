@@ -1,0 +1,8 @@
+.fields, .field { display: grid; min-inline-size: 0; gap: var(--ads-space-1); }
+.fields { gap: var(--ads-space-3); padding: 0; border: 0; }
+.fields legend { padding-block-end: var(--ads-space-2); }
+.actions { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--ads-space-2); }
+.hours { padding-inline-start: var(--ads-space-5); margin: 0; }
+@media (max-width: 47.99rem) {
+  .actions { justify-content: start; }
+}

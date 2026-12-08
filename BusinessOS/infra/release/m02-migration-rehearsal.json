@@ -1,0 +1,54 @@
+[
+  {
+    "migration": "20261202000100_owner_identity",
+    "sha256": "885fb2b53f945b8524ed70804af5a29d9899e19c78810aa546cb2de8e1704cdf"
+  },
+  {
+    "migration": "20261202000200_workspace_context",
+    "sha256": "69fcd278fb9507e02aa43580f471ef8f40bd92031f94d72e535029ef6f3fba61"
+  },
+  {
+    "migration": "20261202000300_owner_password",
+    "sha256": "7483e9ee0286cbcb13b39303c50ebaf82ffcd87cd529a2ac3ab0b099373c9f99"
+  },
+  {
+    "migration": "20261203000100_owner_password_link",
+    "sha256": "a961623655f162a0acac1887f80ce2cfa442da2b7afb778213a906a5c8638665"
+  },
+  {
+    "migration": "20261203000200_branch_configuration",
+    "sha256": "b6799dba9caaa3de252720dcbd5ea858c5c45e83dd5491afb0e943100cafbcee"
+  },
+  {
+    "migration": "20261203000300_role_administration",
+    "sha256": "afd08a5ddc941ba3659df7c33d9cdcae1c6ac10e716f696d508fec83ddc3f6e8"
+  },
+  {
+    "migration": "20261203000400_business_profile",
+    "sha256": "83a8ea911d4ed89da732438238e8e53fb7e1dba5d4a4335774c5d0f18a424510"
+  },
+  {
+    "migration": "20261205000100_onboarding",
+    "sha256": "ff4f84a49bca22bb042cc072e1e02346560675da5d416ab3e2629cf6f857e444"
+  },
+  {
+    "migration": "20261208000100_import_preview",
+    "sha256": "53a50e3785b58fe009c550bd7ac4f0f4eef29b9f04a36ca736cc17b65ee12dc7"
+  },
+  {
+    "migration": "20261208000200_import_commit",
+    "sha256": "14ab8d42fdf3d2a46538e304a6b4bf407269a8d144bef2af78639ec6f6d5d486"
+  },
+  {
+    "migration": "20261208000300_employee_invitations",
+    "sha256": "8601740c1ac2be5ccd1ac3c17588bfb49c16ac4f90a31360122d2ae5239a0636"
+  },
+  {
+    "migration": "20261208000400_audit_history",
+    "sha256": "69a6b3d805115be15cb6b1e2336c1fb0c1f665d4025510f34e0374b0208fcb48"
+  },
+  {
+    "migration": "20261208000500_merchant_export",
+    "sha256": "a1d403ca8cafe2bf83bddd4d4ce864906129d4d43abf46fd622499415cf85531"
+  }
+]

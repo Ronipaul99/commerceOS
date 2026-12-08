@@ -2,20 +2,24 @@ import {
   contentDocumentResponseSchema,
   contentDocumentsResponseSchema,
   contentKeySchema,
-  adminReelsSchema,
+  billingProfileResponseSchema,
 } from "@tiyas/shared";
 import { adminGet } from "@/lib/admin-server";
 import { ContentEditor } from "@/features/admin/content-editor";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { AdminPageSkeleton } from "@/features/admin/loading-ui";
-import { ReelsEditor } from "@/features/admin/reels-editor";
-import { z } from "zod";
+import { BillingEditor } from "@/features/admin/billing-editor";
+import { legacyReels } from "@/features/reels/home-reels";
+import { withExperienceSections } from "@/lib/experience-content";
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const query = await searchParams;
+  if (query.tab === "reels")
+    redirect("/admin/content?tab=homepage&section=reels");
   return (
     <Suspense
       key={JSON.stringify(query)}
@@ -30,17 +34,9 @@ async function ContentPage({
 }: {
   query: Record<string, string | undefined>;
 }) {
-  if (query.tab === "reels") {
-    const [reels, products] = await Promise.all([
-      adminGet("/content/reels", adminReelsSchema),
-      adminGet(
-        "/content/reels/options",
-        z.object({
-          data: z.array(z.object({ id: z.string(), name: z.string() })),
-        }),
-      ),
-    ]);
-    return <ReelsEditor rows={reels.data} products={products.data} />;
+  if (query.tab === "billing") {
+    const { data } = await adminGet("/billing", billingProfileResponseSchema);
+    return <BillingEditor profile={data} />;
   }
   const tab = ["homepage", "banners", "pages", "menus"].includes(
     query.tab ?? "",
@@ -61,13 +57,42 @@ async function ContentPage({
       : adminGet(`/content/${key}`, contentDocumentResponseSchema),
     adminGet("/content", contentDocumentsResponseSchema),
   ]);
+  const document =
+    tab === "homepage" && data?.draft.type === "homepage"
+      ? {
+          ...data,
+          draft: {
+            ...data.draft,
+            content: withExperienceSections(data.draft.content),
+          },
+        }
+      : data;
+  const needsLegacyReels =
+    tab === "homepage" &&
+    (!document ||
+      (document.draft.type === "homepage" &&
+        document.draft.content.sections.some(
+          (section) =>
+            section.kind === "reels" && section.reelLinks === undefined,
+        )));
+  const previousReels = needsLegacyReels
+    ? (await legacyReels()).map(({ id, title, instagramUrl }) => ({
+        id,
+        title,
+        instagramUrl,
+      }))
+    : [];
   return (
     <ContentEditor
-      key={`${key}-${tab}-${tab === "pages" && !query.key ? "new" : "saved"}`}
-      document={data}
+      key={`${key}-${tab}-${tab === "pages" && !query.key ? "new" : "saved"}-${query.section ?? ""}`}
+      document={document}
       documents={documents}
       tab={tab}
       documentKey={key}
+      initialSection={
+        tab === "homepage" && query.section === "reels" ? "reels" : undefined
+      }
+      previousReels={previousReels}
     />
   );
 }

@@ -29,14 +29,18 @@ const taxonomy = (item: {
   slug: item.slug,
   description: item.description,
 });
+function availableQuantity(product: {
+  stockQuantity: number;
+  variants: { active: boolean; stockQuantity: number }[];
+}) {
+  const stock = product.variants.length
+    ? Math.max(0, ...product.variants.map((variant) => variant.active ? variant.stockQuantity : 0))
+    : product.stockQuantity;
+  return Math.min(99, stock);
+}
 function toProduct(product: ProductRecord): Product {
   const variants = product.variants.filter((variant) => variant.active);
-  const maxQuantity = product.variants.length
-    ? Math.min(
-        99,
-        Math.max(0, ...variants.map((variant) => variant.stockQuantity)),
-      )
-    : Math.min(99, product.stockQuantity);
+  const maxQuantity = availableQuantity(product);
   return {
     id: product.id,
     name: product.name,
@@ -207,11 +211,74 @@ export function catalogRepository(db: PrismaClient, publicMedia = false) {
       );
     },
     async findProduct(slug: string) {
-      const product = await db.product.findFirst({
-        where: { ...publicProduct, slug },
-        include: productInclude,
-      });
-      return product ? (await rated(db, [product]))[0]! : null;
+      return db.$transaction(async (tx) => {
+        const product = await tx.product.findFirst({
+          where: { ...publicProduct, slug },
+          include: productInclude,
+        });
+        if (!product) return null;
+        const [detail] = await rated(tx, [product]);
+        if (!product.versionGroupId) return detail!;
+        const versions = await tx.product.findMany({
+          where: { ...publicProduct, versionGroupId: product.versionGroupId },
+          select: {
+            slug: true,
+            name: true,
+            versionLabel: true,
+            versionSwatch: true,
+            stockQuantity: true,
+            variants: { select: { active: true, stockQuantity: true } },
+            images: {
+              orderBy: { position: "asc" },
+              take: 1,
+              select: {
+                id: true,
+                url: true,
+                alt: true,
+                concept: true,
+                position: true,
+                assetId: true,
+              },
+            },
+          },
+          orderBy: [{ versionLabel: "asc" }, { slug: "asc" }],
+        });
+        if (versions.length < 2) return detail!;
+        const versionMedia = publicMedia
+          ? await publicManifests(
+              tx,
+              versions.flatMap((version) =>
+                version.images.flatMap((image) =>
+                  image.assetId ? [image.assetId] : [],
+                ),
+              ),
+            )
+          : {};
+        return {
+          ...detail!,
+          linkedVersions: versions.map((item) => ({
+            slug: item.slug,
+            name: item.name,
+            label: item.versionLabel!,
+            swatch: item.versionSwatch,
+            available: availableQuantity(item) > 0,
+          })),
+          linkedVersionImages: Object.fromEntries(
+            versions.flatMap(({ slug, images: [image] }) => {
+              if (!image) return [];
+              const { id, url, alt, concept, position } = image;
+              return [[slug, {
+                id,
+                url,
+                alt,
+                concept,
+                position,
+                publicMedia: versionMedia[url],
+              }]];
+            }),
+          ),
+        };
+      }, { isolationLevel: "RepeatableRead" });
     },
     async findByIds(ids: string[]) {
       return db.$transaction(

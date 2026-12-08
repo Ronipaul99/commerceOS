@@ -3,6 +3,7 @@ import { slugSchema } from "@tiyas/shared";
 import { serverApi } from "@/lib/api-server";
 import { ApiClientError } from "@/lib/api-client";
 import { ProductDetail } from "@/features/shopping/product-detail";
+import "../../../product-detail.css";
 export default async function Page({
   params,
   searchParams,
@@ -20,6 +21,7 @@ export default async function Page({
     });
   return (
     <ProductDetail
+      key={response.data.id}
       product={response.data}
       moveFromWishlist={query.moveFromWishlist === "true"}
     />

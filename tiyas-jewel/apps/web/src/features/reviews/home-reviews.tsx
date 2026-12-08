@@ -1,55 +1,180 @@
-import Link from "next/link";
-import { reviewListSchema, experienceSettingsSchema } from "@tiyas/shared";
-import { apiOrigin } from "@/lib/api-server";
-import { ReviewCard } from "./reviews";
-import { ProductRail } from "@/features/home/product-rail";
-export async function HomeReviews({
-  title = "Our Customers Love Us",
-  ids = [],
-}: {
-  title?: string;
-  ids?: string[];
-}) {
-  const items = await Promise.all([
-    fetch(`${apiOrigin()}/api/v1/experience/settings`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    }),
-    fetch(
-      `${apiOrigin()}/api/v1/store-reviews?limit=24${ids.length ? `&ids=${encodeURIComponent(ids.join(","))}` : ""}`,
-      { cache: "no-store", signal: AbortSignal.timeout(5000) },
-    ),
-  ])
-    .then(async ([settings, response]) => {
-      if (
-        !settings.ok ||
-        !response.ok ||
-        !experienceSettingsSchema.parse(await settings.json()).data
-          .homepageReviews
-      )
-        return [];
-      const all = reviewListSchema.parse(await response.json()).data.items;
-      return ids.length
-        ? ids.flatMap((id) => all.filter((r) => r.id === id))
-        : all.slice(0, 6);
-    })
-    .catch(() => []);
+﻿import { ArrowUpRight } from "lucide-react";
+import type { ContentSection, GoogleReviewSummary } from "@tiyas/shared";
+import { ReviewRail } from "./review-rail";
+import { ReviewAvatar } from "./review-avatar";
+
+const countFormat = new Intl.NumberFormat("en-IN");
+const reviewDate = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+
+function Stars({ rating }: { rating: number }) {
   return (
-    <section className="tj-shell tj-home-section experience-home-reviews">
-      <div className="experience-section-heading">
-        <h2>{items.length ? title : "Share your Tiyas experience"}</h2>
-        <div className="experience-home-links">
-          {items.length > 0 && <Link href="/happy-customers">Meet our happy customers &rarr;</Link>}
-          <Link className="tj-button tj-button-burgundy" href="/happy-customers#write-store-review">Write a store review</Link>
-        </div>
+    <span
+      className="tj-review-stars"
+      role="img"
+      aria-label={`${rating} out of 5 stars`}
+    >
+      <span aria-hidden="true">★★★★★</span>
+      <span aria-hidden="true" style={{ width: `${rating * 20}%` }}>
+        ★★★★★
+      </span>
+    </span>
+  );
+}
+
+function RatingSummary({ summary }: { summary: GoogleReviewSummary }) {
+  return (
+    <div className="tj-review-scoreboard">
+      <p className="tj-review-source">
+        Google <span>Reviews</span>
+      </p>
+      <div className="tj-review-overall">
+        {summary.rating === undefined ? (
+          <>
+            <p>
+              <strong>{countFormat.format(summary.count)}</strong>
+            </p>
+            <p className="tj-review-count">
+              {summary.count === 1 ? "Google review" : "Google reviews"}
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              <strong>{summary.rating.toFixed(1)}</strong> / 5
+            </p>
+            <Stars rating={summary.rating} />
+            <p className="tj-review-count">
+              Based on {countFormat.format(summary.count)}{" "}
+              {summary.count === 1 ? "review" : "reviews"}
+            </p>
+          </>
+        )}
       </div>
-      {items.length > 0 && (
-        <ProductRail label="Customer experiences">
-          {items.map((r) => (
-            <ReviewCard key={r.id} review={r} />
-          ))}
-        </ProductRail>
+      {summary.starCounts && (
+        <ul
+          className="tj-review-breakdown"
+          aria-label="Google review breakdown"
+        >
+          {summary.starCounts.map((count, index) => {
+            const stars = 5 - index;
+            const percent = (100 * count) / summary.count;
+            return (
+              <li key={stars}>
+                <span>
+                  {stars}{" "}
+                  <span className="tj-review-gold" aria-hidden="true">
+                    ★
+                  </span>
+                </span>
+                <meter
+                  min={0}
+                  max={summary.count}
+                  value={count}
+                  aria-label={`${stars}-star reviews: ${count}`}
+                />
+                <span>{Math.round(percent)}%</span>
+              </li>
+            );
+          })}
+        </ul>
       )}
+    </div>
+  );
+}
+
+export function HomeReviews({ section }: { section: ContentSection }) {
+  const {
+    id,
+    title,
+    googleReviewLinks = [],
+    googleReviewSummary: summary,
+    googleReviewsUrl,
+  } = section;
+  const links = googleReviewLinks.filter(({ label }) => label);
+  if (!links.length && !summary && !googleReviewsUrl) return null;
+  return (
+    <section className="tj-google-reviews" aria-labelledby={`reviews-${id}`}>
+      <div className="tj-shell">
+        <header className="tj-review-intro">
+          <p>{title || "Customer Reviews"}</p>
+          <h2 id={`reviews-${id}`}>
+            Loved by <em>Our Customers</em>
+          </h2>
+          <span>Real reviews from our customers on Google</span>
+        </header>
+
+        {summary && <RatingSummary summary={summary} />}
+
+        {links.length > 0 && (
+          <ReviewRail>
+            {links.map(({ label, url, details }) => (
+              <li key={url} className="tj-google-review-card">
+                <div className="tj-review-card-head">
+                  {details && (
+                    <ReviewAvatar
+                      key={details.photoUrl}
+                      name={label}
+                      photoUrl={details.photoUrl}
+                      legacyPhoto={details.photo}
+                    />
+                  )}
+                  <div className="tj-review-byline">
+                    <strong>{label}</strong>
+                    {details && (
+                      <div className="tj-review-meta">
+                        <Stars rating={details.stars} />
+                        {details.date && (
+                          <time dateTime={details.date}>
+                            {reviewDate.format(new Date(details.date))}
+                          </time>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {details && (
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="tj-review-source-link"
+                      aria-label={`Read ${label}'s review on Google Maps`}
+                    >
+                      <ArrowUpRight size={18} aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+                {details ? (
+                  <blockquote>{details.comment}</blockquote>
+                ) : (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="tj-review-link"
+                  >
+                    Read review on Google Maps
+                  </a>
+                )}
+              </li>
+            ))}
+          </ReviewRail>
+        )}
+
+        {googleReviewsUrl && (
+          <a
+            className="tj-review-all"
+            href={googleReviewsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View All Google Reviews{" "}
+            <ArrowUpRight size={18} aria-hidden="true" />
+          </a>
+        )}
+      </div>
     </section>
   );
 }

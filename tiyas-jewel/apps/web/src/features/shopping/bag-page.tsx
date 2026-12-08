@@ -13,6 +13,7 @@ import {
 import { pinCodeSchema, type CheckoutQuote, type Product } from "@tiyas/shared";
 import { useStorefront } from "@/components/storefront/storefront-provider";
 import { QuantitySelector } from "@/components/storefront/quantity-selector";
+import { PurchaseBodySkeleton } from "@/components/storefront/storefront-skeletons";
 import { ProductCard } from "@/components/storefront/product-card";
 import {
   PurchaseBenefits,
@@ -112,11 +113,7 @@ export function BagPage({ recommendations }: { recommendations: Product[] }) {
           </div>
         </header>
         {!hydrated || cartStatus === "loading" ? (
-          <div className="purchase-state" role="status">
-            <ShoppingBag size={30} aria-hidden="true" />
-            <h2>Preparing your selection</h2>
-            <p>Checking your bag against the current catalogue...</p>
-          </div>
+          <PurchaseBodySkeleton />
         ) : !cartRefs.length ? (
           <div className="purchase-state">
             <ShoppingBag size={38} strokeWidth={1.2} aria-hidden="true" />

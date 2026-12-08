@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/billing-setup.ts",
   fullyParallel: true,
   timeout: 60_000,
   expect: { timeout: 10_000 },

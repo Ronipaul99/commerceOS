@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 
 test("shared cards support image controls, quick view, size availability and verified cart selection", async ({
   page,
+  request,
 }, info) => {
   test.skip(info.project.name.startsWith("admin"));
   await page.goto("/shop?category=rings");
@@ -13,26 +14,16 @@ test("shared cards support image controls, quick view, size availability and ver
     }),
   });
   await expect(card).toBeVisible();
-  const dimensions = await card.boundingBox();
-  expect(Math.round(dimensions!.height)).toBe(320);
-  expect(Math.round(dimensions!.width)).toBe(
-    info.project.name === "mobile" ? 132 : 208,
-  );
+  const media = await card.locator(".tj-pc-media").boundingBox();
+  expect(media!.width / media!.height).toBeCloseTo(1.045, 2);
   await expect(card.locator(".tj-pc-attributes")).toHaveCount(0);
   await expect(card).not.toContainText("Not specified");
   const actions = card.locator(".tj-pc-actions");
-  expect(
-    await actions.evaluate(
-      (element) =>
-        getComputedStyle(element).gridTemplateColumns.split(" ").length,
-    ),
-  ).toBe(2);
-  expect(
-    await card
-      .locator(".tj-pc-collection")
-      .evaluate((element) => getComputedStyle(element).textAlign),
-  ).toBe("center");
-  await expect(card.getByRole("button", { name: /Size 14/ })).toBeDisabled();
+  const addToBag = actions.getByRole("button", {
+    name: "Add to Bag: Sculpted Band Ring",
+    exact: true,
+  });
+  await expect(addToBag).toHaveText("Add to Bag");
   await card
     .getByRole("button", {
       name: "Show image 2 of Sculpted Band Ring",
@@ -49,7 +40,7 @@ test("shared cards support image controls, quick view, size availability and ver
     name: "Quick View Sculpted Band Ring",
     exact: true,
   });
-  await trigger.click();
+  await addToBag.click();
   const dialog = page.getByRole("dialog", {
     name: "Quick view: Sculpted Band Ring",
     exact: true,
@@ -86,10 +77,12 @@ test("shared cards support image controls, quick view, size availability and ver
   });
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
+  await expect(addToBag).toBeFocused();
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
-  await card
-    .getByRole("button", { name: "Add Sculpted Band Ring to bag", exact: true })
-    .click();
+  await addToBag.click();
   const bag = page.getByRole("dialog", { name: "Your bag.", exact: true });
   await expect(bag).toContainText("Size 16");
   await expect(bag.locator(".cart-summary strong")).toContainText("3,450.00");
@@ -102,9 +95,7 @@ test("shared cards support image controls, quick view, size availability and ver
     .click();
   await page.goto("/wishlist");
   await expect(page.locator(".tj-product-card")).toHaveCount(1);
-  const savedDimensions = await page.locator(".tj-product-card").boundingBox();
-  expect(savedDimensions!.width).toBeCloseTo(dimensions!.width, 0);
-  expect(savedDimensions!.height).toBeCloseTo(dimensions!.height, 0);
+  await expect(page.locator(".tj-product-card")).toBeVisible();
   await expect(
     page.getByRole("button", {
       name: "Quick View Sculpted Band Ring",
@@ -119,5 +110,41 @@ test("shared cards support image controls, quick view, size availability and ver
   await page.screenshot({
     path: `output/playwright/product-cards/wishlist-${info.project.name}.png`,
     fullPage: true,
+  });
+
+  await page.goto("/shop?category=earrings");
+  const offer = page.locator(".tj-product-card").filter({
+    has: page.getByRole("heading", { name: "The Everyday Hoops", exact: true }),
+  });
+  await expect(offer.locator(".tj-pc-badge")).toHaveText("18% OFF");
+  await expect(offer.locator(".tj-pc-discount")).toHaveText("18% OFF");
+  await expect(offer.locator(".tj-pc-price del")).toHaveText("₹1,590");
+  const saleButton = offer.getByRole("button", {
+    name: "Add to Bag: The Everyday Hoops",
+  });
+  await expect(saleButton).toHaveText("Add to Bag");
+  const button = await saleButton.boundingBox();
+  const price = await offer.locator(".tj-pc-price").boundingBox();
+  if (info.project.name === "mobile") {
+    expect(button!.y).toBeGreaterThan(price!.y);
+  } else {
+    expect(button!.x).toBeGreaterThanOrEqual(price!.x + price!.width);
+  }
+  const response = await request.get("/api/v1/products/everyday-hoops");
+  expect(response.ok()).toBeTruthy();
+  const { ratingSummary } = (await response.json()).data;
+  const rating = offer.locator(".tj-pc-rating");
+  if (ratingSummary) {
+    await expect(rating.locator(".tj-pc-stars > span")).toHaveCount(5);
+    await expect(rating).toContainText(ratingSummary.value.toFixed(1));
+    await expect(rating).toContainText(
+      ratingSummary.count.toLocaleString("en-IN"),
+    );
+  } else {
+    await expect(rating).toHaveText("Not yet rated");
+    await expect(rating.locator(".tj-pc-stars-empty svg")).toHaveCount(5);
+  }
+  await offer.screenshot({
+    path: `output/playwright/product-cards/offer-${info.project.name}.png`,
   });
 });

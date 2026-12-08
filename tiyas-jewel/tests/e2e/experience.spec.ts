@@ -45,10 +45,6 @@ async function noOverflow(page: Page) {
 async function capture(page: Page, name: string) {
   mkdirSync("output/playwright", { recursive: true });
   const path = `output/playwright/experience-${name}-${page.viewportSize()!.width}.png`;
-  if (name === "reel-details") {
-    await page.screenshot({ path });
-    return;
-  }
   await page.evaluate(async () => {
     await document.fonts.ready;
     (document.activeElement as HTMLElement | null)?.blur();
@@ -160,11 +156,9 @@ test("owner coupon creation and administration screens", async ({
   await capture(page, "admin-reviews");
   await noOverflow(page);
   await page.goto("/admin/content?tab=reels");
+  await expect(page).toHaveURL(/tab=homepage&section=reels/);
   await expect(
-    page.getByRole("heading", { name: "Shop Our Reels", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Create a reel", exact: true }),
+    page.getByRole("heading", { name: "Edit Shop Our Reels", exact: true }),
   ).toBeVisible();
   await noOverflow(page);
   await capture(page, "reels-editor");
@@ -287,68 +281,221 @@ test("homepage shops by matching occasion, collection, and jewellery type", asyn
   await noOverflow(page);
 });
 
-test("CMS Instagram Reel link and shoppable product tags", async ({
+test("Homepage CMS publishes a Reel with just its name and Instagram link", async ({
   page,
   context,
 }) => {
   await login(context);
-  const f = fixtures(),
-    title = `QA styling reel ${randomUUID().slice(0, 5)}`,
-    instagramUrl = "https://www.instagram.com/reel/TiyasQAFixture/";
-  const instagramRequests: string[] = [];
-  page.on("request", (request) => {
-    if (new URL(request.url()).hostname.endsWith("instagram.com"))
-      instagramRequests.push(request.url());
-  });
-  await page.goto("/admin/content?tab=reels");
-  await page.getByLabel("Title", { exact: true }).fill(title);
-  await page
-    .getByLabel("Caption", { exact: true })
-    .fill("An isolated shoppable jewellery look.");
-  await page
-    .getByLabel("Transcript / visual description", { exact: true })
-    .fill(
-      "A silent still-life shows silver-tone earrings against a warm ivory background. This is an isolated test fixture.",
-    );
-  await page
-    .getByLabel("Portrait poster")
-    .setInputFiles("apps/web/public/images/campaign/silver.webp");
-  await expect(page.getByText(/^Uploaded /).first()).toBeVisible();
-  await page
+  const suffix = randomUUID().slice(0, 5),
+    title = `QA styling reel ${suffix}`,
+    instagramUrl = `https://www.instagram.com/reel/TiyasQA${suffix}/`;
+  await page.route(instagramUrl, (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>Instagram Reel fixture</p>" }),
+  );
+  const editorUrl = "/admin/content?tab=homepage&section=reels";
+  await page.goto("/admin/content?tab=banners");
+  await expect(page.getByRole("heading", { name: "Homepage Sections" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Shop Our Reels/ })).toHaveCount(0);
+  await page.goto("/admin/content?tab=homepage");
+  await page.getByRole("button", { name: /Shop Our Reels/ }).click();
+  const index = (await page.getByLabel("Reel name", { exact: true }).count()) + 1;
+  await page.getByRole("button", { name: "Add reel", exact: true }).click();
+  const fields = page.getByRole("group", { name: `Reel ${index}`, exact: true });
+  await expect(fields.locator("input")).toHaveCount(2);
+  await fields.getByLabel("Reel name").fill(title);
+  await fields.getByLabel("Instagram Reel link").fill("https://example.com/reel/fake/");
+  await page.getByRole("button", { name: "Save as Draft", exact: true }).click();
+  await expect(page.getByText(/Enter an HTTPS Instagram Reel link/)).toBeVisible();
+  await fields
     .getByLabel("Instagram Reel link")
     .fill(instagramUrl + "?igsh=fixture");
-  await page.getByLabel("Tagged products").selectOption(f.productId);
-  await page
-    .getByRole("checkbox", { name: /I have permission to feature this reel/ })
-    .check();
-  await page.getByRole("checkbox", { name: "Published", exact: true }).check();
-  await page.getByRole("button", { name: "Save reel", exact: true }).click();
-  await expect(page.getByRole("row").filter({ hasText: title })).toBeVisible();
-  await context.clearCookies();
+  await fields.screenshot({
+    path: `output/playwright/experience-homepage-reel-editor-${page.viewportSize()!.width}.png`,
+  });
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin-preview/);
+  const linkName = `Watch ${title} on Instagram`;
+  await expect(page.getByRole("link", { name: linkName, exact: true })).toBeVisible();
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Shop Our Reels", exact: true }),
-  ).toBeVisible();
-  const open = page
-    .getByRole("button", { name: `Shop the reel: ${title}`, exact: true })
-    .first();
+  await expect(page.getByRole("link", { name: linkName, exact: true })).toHaveCount(0);
+  await page.goto(editorUrl);
+  await expect(fields.getByLabel("Reel name")).toHaveValue(title);
+  await page.getByRole("button", { name: "Publish Changes", exact: true }).click();
+  await expect(page.getByText("Changes published. Your website is updated.")).toBeVisible();
+  await page.goto("/");
+  const section = page.getByRole("region", { name: "Shop Our Reels", exact: true });
+  await expect(section.getByRole("heading", { name: "Jewellery in Motion" })).toBeVisible();
+  await expect(section.getByRole("link", { name: "Watch More Reels on Instagram" })).toHaveAttribute("href", "https://www.instagram.com/tiyasjewel/reels/");
+  const open = section.getByRole("link", {
+    name: linkName,
+    exact: true,
+  });
+  await expect(open).toHaveAttribute("href", instagramUrl);
   await open.scrollIntoViewIfNeeded();
+  const rail = section.getByRole("list", { name: "Instagram Reels" });
+  const offset = await rail.evaluate((track) => {
+    const bounds = track.getBoundingClientRect();
+    const first = track.firstElementChild!.getBoundingClientRect();
+    const last = track.lastElementChild!.getBoundingClientRect();
+    return Math.abs(first.left + last.right - bounds.left - bounds.right) / 2;
+  });
+  expect(offset).toBeLessThanOrEqual(1);
   await noOverflow(page);
-  await capture(page, "home-reels");
+  await section.screenshot({ path: `output/playwright/experience-reel-links-${page.viewportSize()!.width}.png` });
   await open.click();
-  const dialog = page.getByRole("dialog", { name: title, exact: true });
-  await expect(
-    dialog.getByRole("link", { name: /Watch on Instagram/ }),
-  ).toHaveAttribute("href", instagramUrl);
-  await expect(
-    dialog.getByRole("link", { name: /Watch on Instagram/ }),
-  ).toHaveAttribute("target", "_blank");
-  await expect(dialog.locator("video, iframe")).toHaveCount(0);
-  await expect(
-    dialog.getByText("QA Silver Statement Set", { exact: true }).first(),
-  ).toBeVisible();
-  await capture(page, "reel-details");
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  expect(instagramRequests).toEqual([]);
+  await expect(page).toHaveURL(instagramUrl);
+  await expect(page.getByText("Instagram Reel fixture")).toBeVisible();
+  await page.goto(editorUrl);
+  await fields.getByRole("button", { name: `Remove reel ${index}`, exact: true }).click();
+  await page.getByRole("button", { name: "Publish Changes", exact: true }).click();
+  await expect(page.getByText("Changes published. Your website is updated.")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: linkName, exact: true })).toHaveCount(0);
+});
+
+test("homepage Reel carousel navigates published covers with arrows and pagination", async ({ page, context }) => {
+  const csrf = await login(context);
+  const { assetId, productId } = fixtures();
+  const suffix = randomUUID().slice(0, 5);
+  const reelIds: string[] = [];
+  for (let position = 0; position < 6; position++) {
+    const result = await context.request.post("/api/v1/admin/content/reels", {
+      headers: { "x-csrf-token": csrf },
+      data: {
+        title: `Reel collection ${position + 1}`,
+        instagramUrl: `https://www.instagram.com/reel/TiyasQA${suffix}${position}/`,
+        transcript: "A display of jewellery in the isolated storefront test.",
+        posterId: assetId,
+        productIds: [productId],
+        rightsConfirmed: true,
+        published: true,
+        position,
+      },
+    });
+    expect(result.ok(), await result.text()).toBeTruthy();
+    reelIds.push((await result.json()).data.id);
+  }
+  const current = await context.request.get("/api/v1/admin/content/homepage");
+  expect(current.ok()).toBeTruthy();
+  const version = (await current.json()).data?.version ?? 0;
+  const publish = await context.request.post("/api/v1/admin/content/homepage/publish", {
+    headers: { "x-csrf-token": csrf },
+    data: {
+      version,
+      published: true,
+      value: {
+        type: "homepage",
+        content: { sections: [{ id: "reels", kind: "reels", title: "Shop Our Reels", recordIds: reelIds }] },
+      },
+    },
+  });
+  expect(publish.ok(), await publish.text()).toBeTruthy();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const section = page.getByRole("region", { name: "Shop Our Reels", exact: true });
+  const next = section.getByRole("button", { name: "Next reels" });
+  const previous = section.getByRole("button", { name: "Previous reels" });
+  await expect(section.getByRole("listitem")).toHaveCount(6);
+  await expect(section.getByRole("button", { name: "Show reel page 1" })).toHaveAttribute("aria-current", "true");
+  const rail = section.getByRole("list", { name: "Instagram Reels" });
+  const visible = await rail.evaluate((track) => {
+    const bounds = track.getBoundingClientRect();
+    return [...track.children].filter((card) => {
+      const item = card.getBoundingClientRect();
+      return item.left >= bounds.left - 1 && item.right <= bounds.right + 1;
+    }).length;
+  });
+  const width = page.viewportSize()!.width;
+  expect(visible).toBe(width >= 1600 ? 5 : width >= 768 ? 4 : 3);
+  await rail.scrollIntoViewIfNeeded();
+  await expect(section.getByRole("listitem").first()).toBeInViewport();
+  await noOverflow(page);
+  await section.screenshot({ path: `output/playwright/experience-reels-redesign-${page.viewportSize()!.width}.png` });
+  await next.click();
+  await expect(section.getByRole("button", { name: "Show reel page 2" })).toHaveAttribute("aria-current", "true");
+  await previous.click();
+  await expect(section.getByRole("button", { name: "Show reel page 1" })).toHaveAttribute("aria-current", "true");
+  await rail.press("ArrowRight");
+  await expect(section.getByRole("button", { name: "Show reel page 2" })).toHaveAttribute("aria-current", "true");
+  await section.getByRole("button", { name: "Show reel page 1" }).click();
+  await expect(previous).toBeDisabled();
+  const clear = await context.request.post("/api/v1/admin/content/homepage/publish", {
+    headers: { "x-csrf-token": csrf },
+    data: {
+      version: (await publish.json()).data.version,
+      published: true,
+      value: {
+        type: "homepage",
+        content: { sections: [{ id: "reels", kind: "reels", title: "Shop Our Reels", reelLinks: [] }] },
+      },
+    },
+  });
+  expect(clear.ok(), await clear.text()).toBeTruthy();
+});
+
+test("Homepage CMS accepts a Google reviewer photo URL and falls back to initials", async ({
+  page,
+  context,
+}) => {
+  await login(context);
+  const suffix = randomUUID().slice(0, 5);
+  const reviewer = `QA Reviewer ${suffix}`;
+  const photoUrl = `https://lh3.googleusercontent.com/a-/TiyasQA${suffix}=w72-h72-p-rp`;
+  let photoAvailable = true;
+  await page.route(photoUrl, (route) =>
+    photoAvailable
+      ? route.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"><rect width="72" height="72" fill="#a44360"/></svg>',
+        })
+      : route.fulfill({ status: 404 }),
+  );
+
+  const openReviews = async () => {
+    await page.goto("/admin/content?tab=homepage");
+    await page.getByRole("button", { name: /Customer Reviews Featured Google reviews/ }).click();
+  };
+  await openReviews();
+  const enabled = page.getByRole("switch", { name: "Show selected item" });
+  await enabled.check();
+  const form = page.locator("form").filter({ has: page.getByRole("heading", { name: "Add a Google review" }) });
+  await form.getByLabel("Google review link", { exact: true }).fill(`https://maps.app.goo.gl/TiyasQA${suffix}`);
+  await form.getByText("Review details (optional)", { exact: true }).click();
+  await form.getByLabel("Reviewer name").fill(reviewer);
+  await form.getByLabel("Original review").fill("An isolated test review for the Tiyas Jewel homepage.");
+  await form.getByLabel("Review rating").selectOption("5");
+  await expect(form.locator('input[type="file"]')).toHaveCount(0);
+  const photo = form.getByLabel("Google reviewer photo URL (optional)");
+  await photo.fill("https://lh3.googleusercontent.com.example.org/a-/invalid");
+  await form.getByRole("button", { name: "Add review link" }).click();
+  await expect(form.getByRole("alert")).toContainText("Enter an HTTPS Google reviewer photo URL");
+  await photo.fill(photoUrl);
+  await photo.press("Tab");
+  await expect(form.getByRole("alert")).toHaveCount(0);
+  const preview = form.getByAltText("Reviewer photo preview");
+  await expect(preview).toHaveAttribute("src", photoUrl);
+  await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(72);
+  await form.screenshot({ path: `output/playwright/experience-google-photo-cms-${page.viewportSize()!.width}.png` });
+  await form.getByRole("button", { name: "Add review link" }).click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin-preview/);
+  const card = page.locator(".tj-google-review-card").filter({ hasText: reviewer });
+  await expect(card.locator("img")).toHaveAttribute("src", photoUrl);
+  await page.goto("/");
+  await expect(card).toHaveCount(0);
+  await openReviews();
+  await page.getByRole("button", { name: "Publish Changes", exact: true }).click();
+  await expect(page.getByText("Changes published. Your website is updated.")).toBeVisible();
+  await page.goto("/");
+  await card.scrollIntoViewIfNeeded();
+  await expect.poll(() => card.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(72);
+  await card.screenshot({ path: `output/playwright/experience-google-photo-card-${page.viewportSize()!.width}.png` });
+  photoAvailable = false;
+  await page.reload();
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator(".tj-review-initials")).toHaveText("QR");
+  await openReviews();
+  await page.getByRole("button", { name: `Remove ${reviewer}`, exact: true }).click();
+  await page.getByRole("button", { name: "Publish Changes", exact: true }).click();
+  await expect(page.getByText("Changes published. Your website is updated.")).toBeVisible();
 });

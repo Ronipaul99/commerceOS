@@ -6,27 +6,30 @@ import {
   UserRound,
   ReceiptText,
   Gem,
-  Mail,
 } from "lucide-react";
 import {
   campaignArt as art,
   campaignCollections,
   homepageConfig,
   occasions,
+  showcaseSlugs,
 } from "@/lib/homepage-config";
 import { LotusMark } from "@/components/storefront/brand-mark";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import { NewsletterForm } from "@/components/storefront/newsletter-form";
-import { HomeReviews } from "@/features/reviews/home-reviews";
 import { HomeReels } from "@/features/reels/home-reels";
 import { HeroCarousel } from "./hero-carousel";
 import { ProductRail } from "./product-rail";
 import {
   CollectionShowcases,
-  HomeProductSkeleton,
   NewArrivals,
 } from "./home-catalog";
 import { HomeMotion } from "./home-motion";
+import {
+  HomeProductSkeleton,
+  HomeReelsSkeleton,
+  HomeShowcasesSkeleton,
+  HomeTypesSkeleton,
+} from "./home-skeletons";
 import { categoryHref, ShopByType } from "./shop-by-type";
 function HomeSectionHeading({
   title,
@@ -58,10 +61,13 @@ function FestiveOffers() {
   if (!offers.length) return null;
   return (
     <section className="tj-shell tj-offers" aria-label="Festive offers">
-      <ProductRail label="Festive offers">
+      <ProductRail
+        label="Festive offers"
+        viewAll={{ href: "/shop?tag=festive", label: "View all festive jewellery" }}
+      >
         {offers.map((p) => (
           <article key={p.id} className="tj-offer">
-            <ResponsiveImage src={p.image} alt="" sizes="100vw" />
+            <ResponsiveImage skeleton src={p.image} alt="" sizes="100vw" />
             <div>
               <h2>{p.title}</h2>
               <p>{p.detail}</p>
@@ -92,6 +98,7 @@ function CollectionPromotion() {
       >
         <div className="tj-replica-promotion-art">
           <ResponsiveImage
+            skeleton
             src={promotion.image}
             alt="Concept campaign: ornate silver replica jhumkas on warm natural stone"
             sizes="(max-width: 767px) 65vw, 100vw"
@@ -131,6 +138,7 @@ export function Homepage() {
         <ProductRail
           label="Jewellery collection thumbnails"
           className="tj-category-rail"
+          viewAll={{ href: "/collections", label: "View all collections" }}
         >
           {campaignCollections.map((c) => (
             <Link
@@ -140,6 +148,7 @@ export function Homepage() {
             >
               <div>
                 <ResponsiveImage
+                  skeleton
                   src={c.image}
                   alt={`Concept: ${c.name}`}
                   sizes="(max-width: 767px) 96px, 150px"
@@ -171,9 +180,9 @@ export function Homepage() {
               key={c.slug}
               href={`/collections/${c.slug}`}
               className={`tj-collection-card tj-collection-card-${index}`}
-              data-reveal
             >
               <ResponsiveImage
+                skeleton
                 src={index === 0 ? art.bride : c.image}
                 alt={`Concept campaign: ${c.name}`}
                 sizes="(max-width: 767px) 82vw, 33vw"
@@ -196,19 +205,13 @@ export function Homepage() {
         id="new-arrivals"
         aria-labelledby="arrivals-title"
       >
-        <div className="tj-heading-with-link">
-          <HomeSectionHeading
-            id="arrivals-title"
-            title="New Arrivals"
-            description="Fresh designs, first at Tiyas Jewel."
-            italic
-          />
-          <Link className="tj-text-link" href="/shop?sort=newest">
-            View all new arrivals
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-        </div>
-        <Suspense fallback={<HomeProductSkeleton />}>
+        <HomeSectionHeading
+          id="arrivals-title"
+          title="New Arrivals"
+          description="Fresh designs, first at Tiyas Jewel."
+          italic
+        />
+        <Suspense fallback={<HomeProductSkeleton arrivals />}>
           <NewArrivals />
         </Suspense>
       </section>
@@ -216,10 +219,10 @@ export function Homepage() {
         className="tj-brace-campaign"
         id="brace-kundan"
         aria-labelledby="brace-title"
-        data-reveal
       >
         <div className="tj-brace-image">
           <ResponsiveImage
+            skeleton
             src={art.brace}
             alt="Concept campaign: ornate Kundan bangles on rich burgundy silk"
             sizes="100vw"
@@ -261,10 +264,10 @@ export function Homepage() {
               className="tj-occasion-card"
               key={o.name}
               href={o.href}
-              data-reveal
             >
               <div className="tj-occasion-image">
                 <ResponsiveImage
+                  skeleton
                   src={o.image}
                   alt={`Editorial concept for ${o.name.toLowerCase()}`}
                   sizes="(max-width: 767px) 30vw, 18vw"
@@ -284,15 +287,13 @@ export function Homepage() {
       </section>
       <section className="tj-shell tj-home-section" aria-labelledby="types-title">
         <HomeSectionHeading id="types-title" title="Shop by Type" description="" />
-        <Suspense fallback={null}><ShopByType /></Suspense>
+        <Suspense fallback={<HomeTypesSkeleton />}>
+          <ShopByType />
+        </Suspense>
       </section>
       <div id="collection-showcases">
         <Suspense
-          fallback={
-            <div className="tj-shell tj-home-section">
-              <HomeProductSkeleton count={3} />
-            </div>
-          }
+          fallback={<HomeShowcasesSkeleton count={showcaseSlugs.length} />}
         >
           <CollectionShowcases />
         </Suspense>
@@ -343,9 +344,10 @@ export function Homepage() {
         id="our-story"
         aria-labelledby="story-title"
       >
-        <div className="tj-story" data-reveal>
+        <div className="tj-story">
           <div className="tj-story-image">
             <ResponsiveImage
+              skeleton
               src="/images/editorial/flowers.webp"
               alt="Concept of sculptural gold flower earrings in warm natural light"
               sizes="(max-width: 767px) 100vw, 65vw"
@@ -369,29 +371,9 @@ export function Homepage() {
           </div>
         </div>
       </section>
-      <Suspense fallback={null}>
+      <Suspense fallback={<HomeReelsSkeleton />}>
         <HomeReels />
-        <HomeReviews />
       </Suspense>
-      <section
-        className="tj-shell tj-newsletter-wrap"
-        id="newsletter"
-        aria-labelledby="newsletter-title"
-      >
-        <div className="tj-newsletter">
-          <Mail size={38} strokeWidth={1} aria-hidden="true" />
-          <div>
-            <h2 id="newsletter-title">
-              Get Jewellery Updates &amp; Exclusive Offers
-            </h2>
-            <p>
-              New collections, styling notes and a little inspiration. Sign-up
-              opens soon.
-            </p>
-          </div>
-          <NewsletterForm />
-        </div>
-      </section>
       <p className="tj-campaign-disclosure tj-shell">
         Campaign imagery is illustrative concept art. Purchasable pieces, prices
         and availability are shown in the product cards.

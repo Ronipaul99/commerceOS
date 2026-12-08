@@ -39,6 +39,7 @@ type State = {
     quantity?: number,
   ) => Promise<boolean>;
   removeFromBag: (key: string) => void;
+  moveToWishlist: (key: string, product: Product) => string | null;
   updateQuantity: (key: string, quantity: number) => Promise<boolean>;
   refreshCart: () => void;
   restoreCartItems: (items: CartItemRef[]) => Promise<boolean>;
@@ -229,6 +230,25 @@ export function StorefrontProvider({ children }: { children: ReactNode }) {
       wishlist: state.wishlist,
     });
   }
+  function moveToWishlist(itemKey: string, product: Product) {
+    const state = store.getSnapshot();
+    const cart = state.cart.filter((item) => cartKey(item) !== itemKey);
+    if (cart.length === state.cart.length)
+      return "This piece is no longer in your bag.";
+    const alreadySaved = state.wishlist.some(
+      (item) => item.productId === product.id,
+    );
+    if (!alreadySaved && state.wishlist.length >= 50)
+      return "Your wishlist can hold up to 50 pieces. This piece is still in your bag.";
+    store.update({
+      version: 1,
+      cart,
+      wishlist: alreadySaved
+        ? state.wishlist
+        : [...state.wishlist, { productId: product.id, slug: product.slug }],
+    });
+    return null;
+  }
   function updateQuantity(itemKey: string, quantity: number) {
     return enqueue(async () => {
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99)
@@ -272,6 +292,7 @@ export function StorefrontProvider({ children }: { children: ReactNode }) {
         toggleSaved,
         addToBag,
         removeFromBag,
+        moveToWishlist,
         updateQuantity,
         refreshCart: store.refresh,
         restoreCartItems: (items) =>

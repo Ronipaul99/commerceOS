@@ -7,28 +7,50 @@ import {
   reviewListSchema,
   experienceSettingsSchema,
   reviewSubmitSchema,
+  reviewFieldsSchema,
+  orderReviewSubmitSchema,
   type PublicReview,
 } from "@tiyas/shared";
 import { experienceRequest } from "@/lib/experience-client";
 export function RatingSummary({
   average,
   count,
+  stars = false,
 }: {
   average: number | null;
   count: number;
+  stars?: boolean;
 }) {
   return count && average !== null ? (
     <span
       className="experience-rating"
       aria-label={`${average.toFixed(1)} out of 5 from ${count} ratings`}
     >
-      <Star size={16} fill="currentColor" aria-hidden="true" />{" "}
+      {stars ? (
+        <RatingStars value={average} />
+      ) : (
+        <Star size={16} fill="currentColor" aria-hidden="true" />
+      )}{" "}
       {average.toFixed(1)}{" "}
       <span>
         ({count} {count === 1 ? "rating" : "ratings"})
       </span>
     </span>
   ) : null;
+}
+function RatingStars({ value }: { value: number }) {
+  const filled = Math.round(value);
+  return (
+    <span className="experience-rating-stars" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((index) => (
+        <Star
+          key={index}
+          size={16}
+          fill={index <= filled ? "currentColor" : "none"}
+        />
+      ))}
+    </span>
+  );
 }
 export function ReviewCard({ review: r }: { review: PublicReview }) {
   return (
@@ -67,11 +89,17 @@ export function ReviewCard({ review: r }: { review: PublicReview }) {
 }
 export function ReviewForm({
   product,
+  orderItem,
 }: {
   product?: { id: string; slug: string };
+  orderItem?: Pick<
+    z.input<typeof orderReviewSubmitSchema>,
+    "token" | "productId" | "variantId"
+  >;
 }) {
+  const productReview = Boolean(product || orderItem);
   const [step, setStep] = useState<"email" | "code" | "review" | "done">(
-      "email",
+      orderItem ? "review" : "email",
     ),
     [challenge, setChallenge] = useState(""),
     [grant, setGrant] = useState(""),
@@ -117,27 +145,24 @@ export function ReviewForm({
         setGrant(r.data.grant);
         setStep("review");
       } else {
-        const data = reviewSubmitSchema.parse({
-          grant,
+        const fields = reviewFieldsSchema.parse({
           displayName: v.displayName,
           title: v.title ?? "",
           text: v.text,
           rating: v.rating ? Number(v.rating) : null,
           consent: v.consent === "on",
         });
-        setDraft({
-          displayName: data.displayName,
-          title: data.title,
-          text: data.text,
-          rating: data.rating,
-          consent: data.consent,
-        });
+        setDraft(fields);
         await experienceRequest(
-          product
-            ? `/products/${encodeURIComponent(product.slug)}/reviews`
-            : "/store-reviews",
+          orderItem
+            ? "/orders/reviews"
+            : product
+              ? `/products/${encodeURIComponent(product.slug)}/reviews`
+              : "/store-reviews",
           z.object({ data: z.object({ status: z.literal("PENDING") }) }),
-          data,
+          orderItem
+            ? orderReviewSubmitSchema.parse({ ...orderItem, ...fields })
+            : reviewSubmitSchema.parse({ grant, ...fields }),
         );
         setStep("done");
       }
@@ -163,14 +188,20 @@ export function ReviewForm({
     <form
       key={step}
       ref={formRef}
-      id={product ? "write-product-review" : "write-store-review"}
+      id={
+        orderItem ? undefined : product ? "write-product-review" : "write-store-review"
+      }
       className="experience-form"
       onSubmit={submit}
       aria-busy={busy}
     >
-      <h3>{product ? "Review this piece" : "Share your Tiyas experience"}</h3>
+      {!orderItem && (
+        <h3>{product ? "Review this piece" : "Share your Tiyas experience"}</h3>
+      )}
       <p>
-        {product && "Use the email from your fulfilled order. "}
+        {orderItem
+          ? "Verified purchase. "
+          : product && "Use the email from your fulfilled order. "}
         Your email stays private. Reviews appear after moderation.
       </p>
       {step === "email" ? (
@@ -222,7 +253,7 @@ export function ReviewForm({
           </label>
           <fieldset className="experience-stars">
             <legend>
-              {product ? "Your rating" : "Overall rating (optional)"}
+              {productReview ? "Your rating" : "Overall rating (optional)"}
             </legend>
             {[1, 2, 3, 4, 5].map((n) => (
               <label key={n}>
@@ -230,7 +261,7 @@ export function ReviewForm({
                   name="rating"
                   type="radio"
                   value={n}
-                  required={!!product}
+                  required={productReview}
                   defaultChecked={draft.rating === n}
                 />
                 <span>
@@ -272,7 +303,7 @@ export function ReviewForm({
           {error}
         </p>
       )}
-      {error && step === "review" && (
+      {error && step === "review" && !orderItem && (
         <button
           type="button"
           className="experience-text-button"
@@ -314,6 +345,7 @@ export function Reviews({
       initialData,
     ),
     [enabled, setEnabled] = useState(initialEnabled),
+    [orderReviews, setOrderReviews] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
     const abort = new AbortController();
@@ -323,7 +355,10 @@ export function Reviews({
       undefined,
       abort.signal,
     )
-      .then((r) => setEnabled(r.data.reviews))
+      .then((r) => {
+        setEnabled(r.data.reviews);
+        setOrderReviews(r.data.orderReviews ?? false);
+      })
       .catch(() => {});
     return () => abort.abort();
   }, []);
@@ -349,13 +384,15 @@ export function Reviews({
   }, [page, sort, rating, productSlug, kind]);
   return (
     <section
-      className="experience-section"
+      className={`experience-section${product ? " pdp-reviews" : ""}`}
       id="customer-reviews"
       aria-labelledby="reviews-heading"
     >
       <div className="experience-section-heading">
         <div>
-          <p className="experience-eyebrow">Your stories, in your words</p>
+          {!product && (
+            <p className="experience-eyebrow">Your stories, in your words</p>
+          )}
           <h2 id="reviews-heading">
             {product
               ? "Customer reviews & ratings"
@@ -363,95 +400,123 @@ export function Reviews({
                 ? "Reviews of our jewellery"
                 : "Shopping with Tiyas"}
           </h2>
-          {data && (data.summary.count > 0 ? (
-            <RatingSummary average={data.summary.average} count={data.summary.count} />
-          ) : (
-            <p className="experience-review-empty-label">No ratings yet</p>
-          ))}
+          {!product &&
+            data &&
+            (data.summary.count > 0 ? (
+              <RatingSummary
+                average={data.summary.average}
+                count={data.summary.count}
+              />
+            ) : (
+              <p className="experience-review-empty-label">No ratings yet</p>
+            ))}
           {product && enabled && (
-            <a className="experience-text-button" href="#write-product-review">Write a review</a>
+            <a className="experience-text-button" href="#write-product-review">
+              Write a review
+            </a>
           )}
         </div>
-        <div className="experience-filters">
-          {!product && (
+        {(!product || Boolean(data?.summary.count)) && (
+          <div className="experience-filters">
+            {!product && (
+              <label>
+                Feedback
+                <select
+                  value={kind}
+                  onChange={(e) => {
+                    setKind(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="STORE">Store experience</option>
+                  <option value="PRODUCT">Product reviews</option>
+                </select>
+              </label>
+            )}
             <label>
-              Feedback
+              Sort
               <select
-                value={kind}
+                value={sort}
                 onChange={(e) => {
-                  setKind(e.target.value);
+                  setSort(e.target.value);
                   setPage(1);
                 }}
               >
-                <option value="STORE">Store experience</option>
-                <option value="PRODUCT">Product reviews</option>
+                <option value="newest">Newest</option>
+                <option value="highest">Highest rating</option>
+                <option value="lowest">Lowest rating</option>
               </select>
             </label>
-          )}
-          <label>
-            Sort
-            <select
-              value={sort}
-              onChange={(e) => {
-                setSort(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="newest">Newest</option>
-              <option value="highest">Highest rating</option>
-              <option value="lowest">Lowest rating</option>
-            </select>
-          </label>
-          <label>
-            Rating
-            <select
-              value={rating}
-              onChange={(e) => {
-                setRating(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All ratings</option>
-              {[5, 4, 3, 2, 1].map((n) => (
-                <option value={n} key={n}>
-                  {n} stars
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+            <label>
+              Rating
+              <select
+                value={rating}
+                onChange={(e) => {
+                  setRating(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All ratings</option>
+                {[5, 4, 3, 2, 1].map((n) => (
+                  <option value={n} key={n}>
+                    {n} stars
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
       </div>
-      {data && data.summary.count > 0 && (
-        <div className="experience-distribution">
-          {[5, 4, 3, 2, 1].map((n) => (
-            <div key={n}>
-              <span>{n} stars</span>
-              <progress
-                max={data.summary.count}
-                value={data.summary.distribution[n - 1]}
-              />
-              <span>{data.summary.distribution[n - 1]}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : !data ? (
-        <div className="experience-skeleton" aria-label="Loading reviews" />
-      ) : data.items.length ? (
-        <div className="experience-review-grid">
-          {data.items.map((r) => (
-            <ReviewCard key={r.id} review={r} />
-          ))}
-        </div>
-      ) : (
-        <p className="experience-notice">
-          {data?.summary.count
-            ? "No reviews match this rating."
-            : "No published reviews yet. Your experience can help someone find their piece."}
-        </p>
-      )}
+      <div className={product ? "pdp-review-results" : undefined}>
+        {data && data.summary.count > 0 && (
+          <div className="experience-distribution">
+            {product && data.summary.average !== null && (
+              <div className="pdp-review-score">
+                <p>
+                  <strong>{data.summary.average.toFixed(1)}</strong> / 5
+                </p>
+                <RatingStars value={data.summary.average} />
+                <span>
+                  Based on {data.summary.count}{" "}
+                  {data.summary.count === 1 ? "rating" : "ratings"}
+                </span>
+              </div>
+            )}
+            {[5, 4, 3, 2, 1].map((n) => (
+              <div key={n}>
+                <span>{n} stars</span>
+                <progress
+                  aria-label={`${n}-star ratings`}
+                  max={data.summary.count}
+                  value={data.summary.distribution[n - 1]}
+                />
+                <span>
+                  {product
+                    ? `${Math.round(((data.summary.distribution[n - 1] ?? 0) / data.summary.count) * 100)}%`
+                    : data.summary.distribution[n - 1]}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : !data ? (
+          <div className="experience-skeleton" aria-label="Loading reviews" />
+        ) : data.items.length ? (
+          <div className="experience-review-grid">
+            {data.items.map((r) => (
+              <ReviewCard key={r.id} review={r} />
+            ))}
+          </div>
+        ) : (
+          <p className="experience-notice">
+            {data?.summary.count
+              ? "No reviews match this rating."
+              : "No published reviews yet. Your experience can help someone find their piece."}
+          </p>
+        )}
+      </div>
       {data && data.totalPages > 1 && (
         <nav className="experience-pagination" aria-label="Review pages">
           <button disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
@@ -468,14 +533,24 @@ export function Reviews({
           </button>
         </nav>
       )}
-      {(product || kind === "STORE") && (enabled ? (
-        <ReviewForm product={product} />
-      ) : (
-        <div id={product ? "write-product-review" : "write-store-review"} className="experience-form">
-          <h3>{product ? "Review this piece" : "Share your Tiyas experience"}</h3>
-          <p>Review submissions are temporarily unavailable.</p>
-        </div>
-      ))}
+      {(product || kind === "STORE") &&
+        (enabled ? (
+          <ReviewForm product={product} />
+        ) : (
+          <div
+            id={product ? "write-product-review" : "write-store-review"}
+            className="experience-form"
+          >
+            <h3>
+              {product ? "Review this piece" : "Share your Tiyas experience"}
+            </h3>
+            <p>
+              {product && orderReviews
+                ? "You can review this piece from your private order confirmation once your order is fulfilled."
+                : "Review submissions are temporarily unavailable."}
+            </p>
+          </div>
+        ))}
       {!product && kind === "PRODUCT" && (
         <p>
           To review a piece, open its product page.{" "}

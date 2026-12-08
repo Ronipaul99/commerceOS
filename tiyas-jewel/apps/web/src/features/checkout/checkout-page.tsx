@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { PurchasePageSkeleton } from "@/components/storefront/storefront-skeletons";
 import { useRouter } from "next/navigation";
 import {
   checkoutRequestSchema,
@@ -345,29 +346,20 @@ export function CheckoutPage({ couponsEnabled }: { couponsEnabled: boolean }) {
         </div>
       </section>
     );
-  if (!hydrated || recovering || !cartRefs.length)
+  if (!hydrated || recovering) return <PurchasePageSkeleton checkout />;
+  if (!cartRefs.length)
     return (
       <section className="purchase-page checkout-redesign">
         <div className="purchase-shell">
           <PurchaseSteps current="checkout" />
           <div className="purchase-state">
             <ShoppingBag size={38} strokeWidth={1.3} aria-hidden="true" />
-            <h1>
-              {hydrated && !recovering
-                ? "Your bag is waiting."
-                : "Preparing your checkout..."}
-            </h1>
-            <p>
-              {hydrated && !recovering
-                ? "Choose a piece before continuing to checkout."
-                : "A moment while we prepare your selection."}
-            </p>
-            {hydrated && !recovering && (
-              <Link className="purchase-button" href="/shop">
-                Explore the collection{" "}
-                <ArrowRight size={18} aria-hidden="true" />
-              </Link>
-            )}
+            <h1>Your bag is waiting.</h1>
+            <p>Choose a piece before continuing to checkout.</p>
+            <Link className="purchase-button" href="/shop">
+              Explore the collection{" "}
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
           </div>
         </div>
       </section>

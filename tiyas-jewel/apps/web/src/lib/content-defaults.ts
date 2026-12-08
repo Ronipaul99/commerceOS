@@ -168,11 +168,6 @@ export function defaultHomepage(): ContentValue {
           href: "/info/our-story",
           buttonText: "Read our story",
         }),
-        section("newsletter", "newsletter", {
-          title: "Get Jewellery Updates & Exclusive Offers",
-          description:
-            "New collections, styling notes and a little inspiration. Sign-up opens soon.",
-        }),
         section("reels", "reels", {
           title: "Shop Our Reels",
           description: "Watch & shop the latest saree looks",

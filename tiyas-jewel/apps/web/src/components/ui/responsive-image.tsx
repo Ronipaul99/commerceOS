@@ -21,6 +21,21 @@ export function useMediaManifest() {
 }
 const uploadedLoader = ({ src, width }: { src: string; width: number }) =>
   `${src}?width=${width}`;
+
+export function imageSkeletonProps() {
+  return {
+    "data-media-loading": "",
+    ref: (image: HTMLImageElement | null) => {
+      image?.toggleAttribute("data-media-loading", !image.complete);
+    },
+    onLoad: ({ currentTarget }: { currentTarget: HTMLImageElement }) => {
+      currentTarget.removeAttribute("data-media-loading");
+    },
+    onError: ({ currentTarget }: { currentTarget: HTMLImageElement }) => {
+      currentTarget.removeAttribute("data-media-loading");
+    },
+  };
+}
 /** Warm only the next campaign shortly before rotation, at the current viewport size. */
 export function warmCampaignImage(
   desktop: string,
@@ -53,6 +68,7 @@ export function ResponsiveImage({
   preload = false,
   position,
   publicMedia,
+  skeleton = false,
 }: {
   src: string;
   alt: string;
@@ -61,9 +77,11 @@ export function ResponsiveImage({
   preload?: boolean;
   position?: string;
   publicMedia?: PublicMediaManifest;
+  skeleton?: boolean;
 }) {
   const context = useMediaManifest();
   const media = publicMedia ?? context[src];
+  const loadingProps = skeleton ? imageSkeletonProps() : undefined;
   if (media) {
     const props = sourceProps(media, sizes);
     return (
@@ -71,6 +89,7 @@ export function ResponsiveImage({
       // eslint-disable-next-line @next/next/no-img-element
       <img
         {...props}
+        {...loadingProps}
         className={`responsive-image ${className}`}
         alt={alt}
         loading={preload ? "eager" : "lazy"}
@@ -87,6 +106,7 @@ export function ResponsiveImage({
   }
   return (
     <Image
+      {...loadingProps}
       className={`responsive-image ${className}`}
       src={src}
       alt={alt}
@@ -151,7 +171,7 @@ export function ArtDirectedImage({
         sizes="100vw"
       />
       {/* getImageProps provides Next.js optimized URLs for this art-directed picture. */}
-      <img {...desktopProps} alt={alt} className="tj-art-directed" />
+      <img {...desktopProps} {...imageSkeletonProps()} alt={alt} className="tj-art-directed" />
     </picture>
   );
 }

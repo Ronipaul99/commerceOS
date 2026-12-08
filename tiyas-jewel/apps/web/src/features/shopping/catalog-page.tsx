@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Category, Collection, ProductsResponse } from "@tiyas/shared";
 import {
   SlidersHorizontal,
@@ -17,6 +17,7 @@ import {
 import { api } from "@/lib/api-client";
 import { presentProduct } from "@/lib/catalog-presentation";
 import { ProductCard } from "@/components/storefront/product-card";
+import { CatalogCardsSkeleton } from "@/components/storefront/storefront-skeletons";
 import { Modal } from "@/components/ui/modal";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import {
@@ -94,7 +95,9 @@ export function CatalogPage({
     const abort = new AbortController();
     api
       .catalog(Object.fromEntries(new URLSearchParams(key)), abort.signal)
-      .then((data) => setResult({ key, data, error: "" }))
+      .then((data) => {
+        if (!abort.signal.aborted) setResult({ key, data, error: "" });
+      })
       .catch(() => {
         if (!abort.signal.aborted)
           setResult({
@@ -151,9 +154,6 @@ export function CatalogPage({
   }
   const formId = useId();
   const design = collectionDesign(collection?.slug);
-  const editorialInGrid = ["american-diamond", "temple-jewellery"].includes(
-    design.slug,
-  );
   const tagLabel = query.tag?.replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase());
   const title = collection?.name ?? category?.name ?? tagLabel ?? design.headline;
   const clearHref = collection
@@ -501,7 +501,7 @@ export function CatalogPage({
                 <p className="results-count" role="status">
                   {data
                     ? `${data.pagination.total} ${data.pagination.total === 1 ? "piece" : "pieces"}`
-                    : "Finding your edit..."}
+                    : loaded ? null : "Finding your edit..."}
                 </p>
               </div>
               <button
@@ -575,22 +575,17 @@ export function CatalogPage({
               </p>
             )}
             {!loaded ? (
-              <div
-                className="catalog-skeleton"
-                role="status"
-                aria-label="Loading products"
-              >
-                {Array.from({ length: 4 }, (_, index) => (
-                  <div key={index} />
-                ))}
-              </div>
+              <CatalogCardsSkeleton view={view} />
             ) : result.error ? (
               <div className="shopping-empty" role="alert">
                 <h2>A moment, please.</h2>
                 <p>{result.error}</p>
                 <button
                   className="action"
-                  onClick={() => setRetry((value) => value + 1)}
+                  onClick={() => {
+                    setResult(null);
+                    setRetry((value) => value + 1);
+                  }}
                 >
                   Try again
                 </button>
@@ -603,16 +598,12 @@ export function CatalogPage({
                 <div
                   className={`product-grid cl-product-grid ${view === "list" ? "cl-list-view" : ""}`}
                 >
-                  {data.data.map((product, index) => (
-                    <Fragment key={product.id}>
-                      <ProductCard
-                        variant="listing"
-                        product={presentProduct(product)}
-                      />
-                      {index === 5 &&
-                        data.data.length > 6 &&
-                        editorialInGrid && <CatalogEditorial design={design} />}
-                    </Fragment>
+                  {data.data.map((product) => (
+                    <ProductCard
+                      key={product.id}
+                      variant="listing"
+                      product={presentProduct(product)}
+                    />
                   ))}
                 </div>
                 {data.pagination.totalPages > 1 ? (
@@ -681,12 +672,11 @@ export function CatalogPage({
           </div>
         </div>
       </div>
-      {design.slug !== "1-gram-gold" &&
-        !(editorialInGrid && (data?.data.length ?? 0) > 6) && (
-          <div className="cl-shell cl-bottom-editorial">
-            <CatalogEditorial design={design} />
-          </div>
-        )}
+      {design.slug !== "1-gram-gold" && (
+        <div className="cl-shell cl-bottom-editorial">
+          <CatalogEditorial design={design} />
+        </div>
+      )}
       <div className="cl-shell">
         <CatalogClosing />
       </div>

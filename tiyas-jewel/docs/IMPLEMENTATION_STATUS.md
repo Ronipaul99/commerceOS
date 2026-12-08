@@ -1,5 +1,73 @@
 # Implementation status
 
+## Oracle development storefront deployment - 7 December 2026
+
+- Deployed [dev.tiyasjewels.com](https://dev.tiyasjewels.com/) as the `tiyas-jewel-dev` Docker Compose project on the Oracle ARM64 VM. The API and web run in their own bridge network. Only the web is bound to the private ingress bridge address. The shared Nginx service was validated and gracefully reloaded for the new hostname, and the existing BusinessOS and WBS containers retained their previous identities and start times.
+- The native ARM64 image release `20261207-native` uses the existing Tiyas Jewel Neon database with a restricted runtime login and the existing OCI product media. Restored the approved private pre-release backup in a disposable database before applying `20261206001000_billing_profile`. Verified 67 products, six orders, and one admin before and after the migration.
+- Verified trusted HTTPS and the HTTP redirect, healthy containers and database, 66 published products, a product detail page and OCI product image, the admin login page and the unauthenticated API guard. Both neighboring hostnames returned HTTP 200 after cutover. The dedicated TLS renewal timer is enabled and the renewal dry run passed. Payments are disabled and Google Places credentials remain pending.
+
+## Google Maps homepage review approvals - 7 December 2026
+
+- The CMS Customer Reviews section loads up to five live Google Places reviews. Admins select reviews in the draft and publish those selections. The homepage checks published approvals against the current Google response and displays the selected reviews with author credit and source links.
+- Approval references use the existing homepage document. The application keeps Google review text out of stored CMS documents and shared caches. Changed content needs a fresh approval. Private preview uses the draft selection. The fulfilled-order product review flow stays separate.
+- Workspace type checks, web lint, 129 unit tests, and 24 customer-experience integration tests passed. Chromium verified draft, private preview, publication, and removal against a simulated Google listing and disposable PostgreSQL. Live provider credentials and storefront rollout remain pending.
+
+## CMS billing details and SKU publishing - 6 December 2026
+
+- Added **Content (CMS) → Billing Details** for owners and admins. The registered business name, registered address and GSTIN are required. Phone and email are optional. Customer receipts use the current saved profile.
+- Fastify blocks activation of products and new or renamed live SKUs until the CMS profile is saved. Drafts, archiving, and edits that leave existing live SKUs in place remain available. Existing live products remain published.
+- Applied `20261206001000_billing_profile` to disposable PostgreSQL and verified 57 integration tests, 129 unit tests, workspace type checks, and web lint. Chromium verified draft save before billing, billing updates and reload, publishing, and a guest receipt containing the saved supplier details. The live migration and deployment remain pending.
+
+## Printable storefront receipt and order status - 6 December 2026
+
+- Matched the reference receipt's monochrome logo, serrated edges, bold metadata and totals, and large QR block. The download uses existing order snapshots and shows the configured supplier GSTIN and exact amount in words. It remains an order receipt because checkout records aggregate tax and has no statutory invoice numbering or HSN data.
+- The QR and confirmation page's copy action share a signed, status-only link. It shows the order number, dates, and current fulfillment. Supplier details use optional `RECEIPT_*` settings. `SITE_PUBLIC_URL` supplies the production link origin. Existing orders need no migration.
+- Verified the download and copied link in Chromium with an isolated checkout, independently decoded the QR, and refreshed the status after fulfillment. Inspected desktop and mobile captures and printed the example to one A4 page. The production web build, workspace type checks, web lint, 129 unit tests, and 41 checkout and customer-experience integration tests passed. Live deployment and the store's actual GST settings remain pending.
+
+## Fulfilled order product reviews - 6 December 2026
+
+- Enabled verified product reviews from the private order confirmation after an admin marks an accepted order **Completed**. COD and online orders follow the same rule. Fastify verifies the token and the purchased product and variant before accepting feedback for moderation.
+- `REVIEWS_ENABLED=true` enables private-order reviews. SMTP and the review OTP secret are required only for the separate email verification flow. Existing orders use the same private links and no new database migration is required.
+- Workspace type checks, web lint, 127 unit tests and 23 customer-experience integration tests passed. Tests used disposable local PostgreSQL. Chromium checked desktop eligibility and dialog focus, mobile submission, and publication after admin moderation. Deployment and live storefront verification remain pending.
+
+## Desktop product detail redesign - 6 December 2026
+
+- Rebuilt the detail page around the reference layout with a thumbnail gallery, purchase controls, finish photos, size options, product information, reviews, and related products. The header, footer, and page sections use the current storefront and catalogue. Gallery controls, hover zoom, and touch swipe share the same product photos.
+- Added optional thumbnails to the product detail API through `linkedVersionImages`. The existing version entries retain their shape, and thumbnail data follows the published product filter.
+- Chromium verified the desktop and tablet columns, mobile stacking, photo navigation, zoom, linked finishes, variant pricing and availability, wishlist, and bag. Add to Bag was visible without scrolling at 1366 × 768. The populated review layout, distribution, and sorting were checked with a browser-only fixture. All 127 unit tests and 15 admin integration tests passed. The integration suite used a disposable local PostgreSQL database.
+- Simplified the area above customer reviews to one two-column description and specifications section. Removed the tabs, box, and care panels. The service strip links directly to the shipping and returns policy. Chromium verified the simplified layout at 1440 and 390 px, and the web TypeScript check passed.
+- Loaded Cormorant Garamond on product pages and lightened the heading weights and specification labels. Chromium confirmed the heading and price fonts load, the mobile layout fits, and Add to Bag remains visible at 1366 × 768.
+
+## Storefront product card widths - 6 December 2026
+
+- Set the shared card's cross-axis alignment to stretch. The older listing layout used start alignment, which let the inner frame and photo shrink to the width of each product's content.
+- Chromium verified equal card and photo frame widths for 12 mixed existing and imported products at 1440, 1024, and 390 px, and for 18 homepage cards at 1440 px. Workspace type checks passed.
+
+## QA50 catalogue import - 6 December 2026
+
+- Built a portable staging package with 50 original synthetic products and 62 individually generated studio images. The package contains product JSON, prompts, image checksums, the default homepage content template, and the SKU-by-scenario checklist. Published local coverage includes four jewellery types, eight occasion filters, eight homepage campaign collections, and the three baseline collections.
+- Imported through the Fastify admin flow into the dedicated local QA50 database. The first import created 50 products and 62 attached image assets, linked four finish pairs, and published 46 products plus the staging homepage. The second import added zero products, images, or links. Verified 58 public images over HTTP and public rejection of all four draft product routes.
+- The scoped tools type check, production web build, and 127 unit tests passed. Chromium verified 22 taxonomy and campaign destinations, six New Arrivals, four populated showcases, search, filters, pagination, desktop hover zoom, mobile swipe and tap zoom, finish switching, wishlist, bag identity, and variant availability and pricing. The ZIP was checked for 50 product files and all 62 image checksums.
+- Imported all 50 products and 62 images into the Neon database and OCI storage used by the existing VS Code storefront. Published all 50, including the four local QA drafts, and created seven collection records needed by the current collection pages. The existing catalogue and CMS content were preserved. The database contains 67 products and the storefront shows 66.
+- Verified all 50 product responses, all 62 image responses, four reciprocal linked finish pairs, and the current shop, category, collection, and product pages in Chromium. Four transient image-request retries were needed in the full HTTP check. Removed the temporary import files and isolated local QA setup after verification. Payment provider testing is outside this catalogue verification.
+
+## Linked product colours and finishes - 6 December 2026
+
+- Added an additive product version grouping migration and a **Linked versions** editor for linking separate products by name or SKU. Each member has a storefront label and optional colour swatch. Product pages link directly to other published members, show sold-out versions, and keep draft or archived versions private.
+- Validated Prisma and applied the migrations on disposable PostgreSQL instances. API and web type checks, web lint, the production web build, 127 unit tests, and 79 integration tests passed. Coverage includes reciprocal links, independent availability and pricing, old client edits, stale targets, and transactional rollback.
+- Verified real admin saves and storefront navigation at desktop and mobile widths. Chromium checks covered different images, prices and SKUs, prior variant reset, the selected product in the bag, hidden drafts, and cancelling or saving an unlink.
+- Verified a PostgreSQL backup and applied `20261206000000_product_linked_versions` to the database configured for the VS Code storefront. The product list and detail APIs returned HTTP 200 on ports 3000 and 4000. Chromium displayed all 16 published products in the catalogue count and loaded a product detail photo. The database retained 17 products, six orders, and one admin. Workspace type checks and all 127 unit tests passed. Release deployment remains pending.
+
+## Product gallery hover zoom - 6 December 2026
+
+- The product detail gallery now magnifies the photo by 1.8× around the mouse pointer and requests a sharper rendition on hover. Moving the pointer away restores the normal view. The existing click, tap, and keyboard zoom dialog opens the chosen photo.
+- The production web build, TypeScript check, lint, and all 127 unit tests passed. Chromium checks on the real product route with isolated fixtures covered legacy and public-media renditions, zoom tracking and reset, thumbnail and variant selection, reduced motion, keyboard focus restoration, and mobile swipe and tap. The 1440 px, 834 px, and 390 px layouts were visually reviewed. Live deployment and production CDN behaviour remain unverified.
+
+## CMS image prompt correction - 6 December 2026
+
+- The shared CMS and product image prompt now requests an original sRGB PNG or high-quality JPEG up to 5 MB. It preserves the placement composition and provides crop guidance for generators with fixed image sizes. The existing Fastify upload pipeline handles WebP conversion.
+- Web type checks, lint, and all 127 unit tests passed, including the current PNG/JPEG-to-WebP upload processing tests. An isolated Chromium check verified the desktop and mobile hero prompt previews, the mobile clipboard text, and the downloaded text file. Verification used the shared prompt component without a database or external image generator.
+
 ## Storefront coupons, reviews and product discovery - 23 November 2026
 
 - Enabled checkout coupons in the local configuration. Checkout renders the coupon field with its server settings and explains the delivery PIN requirement. Fastify continues to validate coupons and calculate discounts.
@@ -330,3 +398,181 @@ The user confirmed the bucket was recreated with the original name, `tiyas-jewel
 After the user saved the object statement and requested another test, live verification passed against the configured private bucket: uploaded a uniquely named 33380-byte WebP under `products/`, read it back and compared the bytes successfully, then successfully deleted only that temporary object. No existing images or database records were modified. This confirms the configured credentials and effective policy now support the storage adapter's required operations. The missing object permission statement explains the tested upload denial; bucket-read permission alone was insufficient.
 
 This qualification covers direct S3-compatible object upload/read/delete using the application's connection settings. An authenticated admin-portal upload and existing local-image migration were not exercised in this final check. Earlier notes describing live OCI access as unresolved are historical and superseded by this result.
+
+
+### Homepage Google Maps review links (7 December 2026)
+
+The homepage CMS now accepts a label and Google Maps share link for each selected review. Saving a draft keeps the link private, the admin preview renders the draft, and publishing controls what appears on the storefront. Empty review sections stay hidden. The former Places API fetch and credentials were removed from the application and deployment template. Older CMS documents remain readable. Add new share links for any reviews previously selected through the API. The existing JSON document format needs no migration.
+
+Verification passed for type checks, lint, 129 unit tests and 24 experience integration tests against an isolated PostgreSQL database. A Chromium walkthrough verified URL validation, draft privacy, private preview, publication and removal at 1440px and 390px. The test used a synthetic URL and checked its rendered destination without visiting Google Maps.
+
+
+Deployed the ARM64 API and web images to the existing `tiyas-jewel-dev` project. Both containers reported healthy. Public HTTPS checks passed for the homepage, admin login, API health and the 66-product catalog. The retired Google review feed returned HTTP 404. BusinessOS and WBS container IDs matched the pre-release snapshot. No homepage content was published on the live database during verification.
+
+
+### Homepage Google review showcase (7 December 2026)
+
+Customer Reviews now has an editorial layout with review cards, a responsive carousel, overall Google rating and review count, an optional star breakdown, and a link to the Google Maps listing. The CMS supports editing existing Google share links to add the original review, reviewer name, stars, date and an approved uploaded photo. The CMS requires all five star counts to sum to the stated total. The storefront uses published content only. Existing link-only entries remain readable, and no database migration or Google API key is required.
+
+Type checks, lint, 129 unit tests and 24 experience integration tests passed. An isolated Chromium walkthrough verified count validation, editing an existing review, photo upload and rendering, draft privacy, private preview, publication, and carousel navigation. The rendered showcase was inspected at 1440px, 768px and 390px. Test content was used only with the disposable database.
+
+
+The two native ARM64 containers were deployed to dev.tiyasjewels.com. HTTPS checks passed for the homepage, CMS login, public homepage content, API health and the 66-product catalog. BusinessOS and WBS container IDs matched their pre-release values. The supplied Google link was matched to the Tiyas Jewel Maps listing and the visible 3.7-star rating was verified. The accessible Google view did not expose the review count or individual review entries. No new review content was published to the dev database.
+
+
+### Google review link selection and count (7 December 2026)
+
+The homepage CMS can save individual review URLs without reviewer information and can save the Google business share URL with a total count by itself. Review details sit behind an optional form section. New selections without details stay pending in the CMS. If only the count is published, the storefront shows the count and listing link when configured. The review card and average stars need their corresponding data. Existing complete and labeled entries remain compatible.
+
+Type checks, lint, 129 unit tests and 24 experience integration tests passed. The browser walkthrough verified saving the sample links and count without entering a reviewer name or average rating, draft privacy, publication, and the pending-card behavior at 1440px and 390px. This change is local. Automatic enrichment is pending a provider with an exact Google review match and public display permissions.
+
+
+### Instagram Reel player and optional covers (7 December 2026)
+
+The CMS accepts Instagram Reel share links and saves their canonical URLs. Cover uploads are optional. Published homepage cards use the stored cover when available or a branded Play tile. Selecting a card opens the public Instagram embed and keeps the tagged products and the link to Instagram available. The migration allows Reel records without a cover and preserves existing covers.
+
+Type checks, lint, 129 unit tests and 24 experience integration tests passed. The migration was applied on disposable PostgreSQL. Two Playwright checks at 1440px and 390px verified publication without an uploaded cover, lazy iframe loading, the canonical Instagram URL, tagged products and modal dismissal. The Playwright checks used a controlled iframe response. The supplied Reel on Instagram displayed its cover and Play button when checked directly. The release was verified locally.
+
+
+### Direct Instagram Reel links (7 December 2026)
+
+Homepage Reel cards now open the canonical Instagram Reel URL in the current tab. The storefront modal and iframe were removed. Existing CMS publishing and cover behavior carry forward. This navigation change requires no additional database migration.
+
+Type checks, lint and all 129 unit tests passed. Chromium at 1440px and 390px verified CMS publication and same-tab navigation to the canonical Reel URL with an intercepted Instagram response. The Reel section was inspected at both widths. Verification was local.
+
+Staging release at `dev.tiyasjewels.com`: the ARM64 web image `tiyas-jewel-dev-web:reel-links-LYLuYw` (`sha256:80313ecc810fb42610170b0664b15d74eae96911a58835fbe84159a01096b0a6`) layers only the Reel component and its CSS over the existing review showcase release. The staging API and database still use the existing CMS cover requirement. Rollback uses `tiyas-jewel-dev-web:review-showcase` and the private pre-release Compose environment saved under `release-reel-links-LYLuYw`.
+
+The staging web and API containers are healthy. The homepage, admin login, API health, catalog and public Reel endpoint returned HTTP 200. Both public Reel JavaScript assets matched the deployed image checksums. The first rollout automatically restored the previous web image when verification expected a single generated asset. The corrected check verified both assets on the successful retry. The API and neighboring Docker container IDs matched their pre-release snapshot. Staging returned zero published Reels at verification time, so the click-through evidence comes from the isolated desktop and mobile browser checks above.
+
+
+### Shared product card redesign (7 December 2026)
+
+The storefront uses the new rounded product card across the homepage, shop, collections, wishlist, product recommendations, bag recommendations and order confirmation. It shows the selected product image, short description, published product star rating and review count, and calculated sale price and badges where available. Buy retains the existing bag flow, size and colour selection is available through Quick View, and the wishlist retains Move to bag. Narrow cards place Buy below pricing. The product card uses the existing catalogue response and requires no schema change.
+
+Type checks, ESLint, production builds and all 129 unit tests passed. A focused Playwright run passed 22 storefront checks across desktop, tablet and mobile with two duplicate breakpoint checks skipped. The final visual polish passed the three card-specific checks at 1440px, 834px and 390px. The desktop, tablet and mobile card captures were inspected. Verification used a disposable database with isolated review fixtures and no staging or production rollout.
+
+
+### Homepage CMS Reel links (7 December 2026)
+
+Shop Our Reels is edited under Content (CMS) → Homepage. Each entry needs its name and a valid Instagram Reel URL. The first entry enables the homepage section in the draft, and the existing preview and publication controls determine what visitors see. The former standalone editor redirects to the Homepage editor. Published cards open Instagram in the current tab. Links use the existing homepage JSON document, and prior published Reel records remain readable through the legacy feed. This change adds no migration.
+
+Type checks, lint, all 129 unit tests and all 24 experience integration tests passed. Desktop and mobile Playwright checks verified the Homepage-only editor, URL validation, private draft preview, publication, same-tab navigation and removal. The old editor redirect also passed on both widths. Editor screenshots were inspected. Verification was local.
+
+
+### Product cards and Homepage Reel editor on staging (7 December 2026)
+
+Both updates are live at `dev.tiyasjewels.com` on native ARM64 `cards-home-reels-oQuynK` images. API digest: `sha256:ca5719fe17589cd837070631c391eb09213707a8d787967f907ff388413c5ce9`. Web digest: `sha256:a38f009f101697de7ce1016935d7d7a963002197e6ca18c7043b210f501e406e`. The release updates only the two requested features and uses the existing Prisma schema. No database migration or content publication occurred. For rollback, the private Compose environment from before the release is saved in the release directory. It points to API `review-showcase` and web `reel-links-LYLuYw`.
+
+Both containers reported healthy, the API reported the database up, and the homepage, shop, admin login, catalog, public homepage content and legacy Reel endpoint returned HTTP 200. Public JavaScript for both changes matched the running web image. The deployed API image accepted a two-field Reel, canonicalized its URL and rejected invalid and duplicate links in an isolated check. Chromium showed the redesigned live cards, opened Quick View, and found 12 cards and the Buy controls with no viewport overflow at 390px. Admin authentication protected the old Reel URL. The signed-in editor and publication flow were verified in the earlier isolated browser checks. Staging had no published Reels during verification. Neighboring Docker containers matched their pre-release IDs.
+
+
+### Google-hosted homepage review photos (7 December 2026)
+
+The Homepage Customer Reviews editor accepts an optional HTTPS Google profile photo URL in place of the file upload. Published cards request the image directly from Google and display reviewer initials when it is missing or fails to load. Existing reviews with local photos can still render. The update uses the existing CMS document format and adds no migration.
+
+Type checks, lint, both production builds, 129 unit tests and 24 experience integration tests passed. Focused desktop and mobile Chromium checks passed for Google URL validation, photo preview, draft privacy, publication and fallback initials. The editor and card captures were inspected. The supplied example returned HTTP 200 with a PNG image. Verification was local.
+
+
+### Instagram Reel covers from public metadata (7 December 2026)
+
+Homepage Reel cards use the cover from public Instagram metadata. The resolver checks Open Graph image fields before `twitter:image`, accepts images on Instagram or Meta media hosts and caches the result for 15 minutes. Covers load directly from the media host. The Play tile is available when metadata or the image is unavailable. The CMS still uses the Reel name and link, and the card opens the Reel in the same tab.
+
+Type checks, lint, both production builds and 132 unit tests passed. The isolated desktop and mobile CMS publication checks passed. Separate desktop and mobile checks loaded and rendered the real cover of the supplied Reel, and the staging host independently returned HTTP 200 for its public metadata page and cover JPEG. The staging application was not redeployed.
+
+
+### Homepage media updates on staging (7 December 2026)
+
+The Google reviewer photo URL field and Instagram metadata covers are live at `dev.tiyasjewels.com`. The ARM64 release uses API image `home-media-jdB1dF` (`sha256:27d4463e28b2381f8e5c06ecdba61bf22fcda15a858de382bb0654c303f80d09`) and web image `home-media-jdB1dF` (`sha256:f7d8695eec458d1ced70fef072a8f19ce835f26c78051277c0652ed41314a77a`). It preserves the existing staging review fields and Prisma schema. The previous Compose environment is stored privately in the release directory and points to the `cards-home-reels-oQuynK` images.
+
+Both containers reported healthy, the homepage and public API routes returned HTTP 200, and both public JavaScript assets matched the web image. The API image accepted Google-hosted review photo URLs, rejected a lookalike domain and accepted earlier review and Reel payloads. Chromium confirmed that all three existing published Reels load their Instagram covers and retain direct Reel links at 1440px and 390px. Staging had zero published Google review cards. The Google photo editor workflow was exercised on an isolated database; no sample reviews or CMS changes were published to staging. Neighboring container IDs matched the pre-release snapshot.
+
+
+### Product card Add to Bag and unrated display (7 December 2026)
+
+Shared product cards show Add to Bag as a burgundy pill with an outlined bag icon. The button sits beside the price on wider cards and below it on narrow cards. Products with no published reviews show five outlined stars and Not yet rated. Rated products show their published average and review count. The existing option selection and wishlist actions are available.
+
+The production build, workspace type checks and 132 unit tests passed. Twelve Playwright checks covered the homepage, collections, wishlist and shared product card across desktop, tablet and mobile. The final styling and unrated wording passed six focused Playwright checks across the same devices, and the desktop and mobile captures were inspected. Verification was local.
+
+
+### Storefront Shop by Our Reels redesign (7 December 2026)
+
+The homepage Reel carousel uses the supplied visual reference with an editorial heading, silk and floral accents, portrait covers, a gold-trimmed Instagram link and five cards across on desktop. The carousel adapts for smaller screens and supports swiping, keyboard navigation, arrows and pagination. Cards use the published Reel title and available Instagram cover metadata, open the Reel directly and show a duration when Instagram exposes it. The CMS name and link fields are sufficient to publish a Reel.
+
+Workspace type checks, lint, both production builds and all 132 unit tests passed. Four focused desktop and mobile Playwright checks covered CMS publication and carousel behavior. Two final desktop and mobile carousel checks passed after the artwork refinements, and the 1440 px and 390 px screenshots were inspected. Browser fixtures used an isolated database. Verification was local and staging remains on the previous release.
+
+
+### Centered homepage Reel cards (7 December 2026)
+
+The Reel carousel centers cards when they fit within one row. Longer rows start at the first card and retain the existing carousel navigation. Workspace type checks, lint, both production builds and four focused desktop and mobile Playwright checks passed on an isolated database. Desktop and mobile screenshots confirmed the centered single-card layout. Verification was local.
+
+
+### Compact homepage collection showcases (7 December 2026)
+
+Homepage collection showcases use compact product cards, a narrower campaign banner on wide screens and less spacing between rows. Each showcase can load up to four products, shows three at once on desktop and two on smaller screens, and uses the existing catalogue fallback when a collection has no assigned products. Homepage shopping rails put previous and next buttons beside View all above the cards. View all opens the relevant collection or catalogue listing. Existing collection matching and mobile swipe behavior are available.
+
+Workspace type checks, lint, both production builds and all 132 unit tests passed. The homepage Playwright suite passed 14 checks, with four project-specific skips. The suite covered three desktop cards, top-right toolbar alignment, paging, catalogue links, mobile swipe and eight responsive widths. The CMS-rendered collection and arrivals rails passed local browser checks at 1440 px, 834 px and 390 px using a schema-valid CMS fixture. Screenshots were inspected at all three widths. Verification was local.
+
+
+### Storefront newsletter section removal (7 December 2026)
+
+Removed Get Jewellery Updates & Exclusive Offers from the storefront homepage and collection listings. The homepage CMS omits the retired block when opening an older draft, and published homepage snapshots with the block continue to load without showing it. The existing CMS input schema accepts older snapshots.
+
+Workspace type checks, lint, the storefront production build and 132 unit tests passed. Both isolated homepage Playwright checks passed. Local Chromium checks also verified the default homepage, an older published CMS fixture and a collection listing at 1440 px and 390 px. The desktop and mobile footer area was visually inspected.
+
+
+### Storefront shopping bag drawer redesign (7 December 2026)
+
+The shopping bag drawer follows the supplied ivory-and-burgundy reference with a branded header, portrait item images, quantity and removal controls, Move to Wishlist, an itemized order summary, and the checkout and bag links. The drawer uses the existing cart quote and indicates that the delivery PIN, shipping charges and applicable tax are confirmed at checkout. Moving an item stores the wishlist and bag changes together. A full wishlist keeps the item in the bag and displays an error.
+
+Workspace type checks, lint, the storefront production build and all 132 unit tests passed. Eighteen focused Playwright checks passed across desktop, tablet and mobile on a disposable database. Separate Chromium checks verified the drawer position, images, quantity changes and dismissal at 1440 px, 834 px, 390 px and 320 px, plus full-wishlist handling. Desktop, tablet and mobile captures were inspected. Verification was local.
+
+
+### Whole catalog cards and storefront skeletons (7 December 2026)
+
+Shop and collection grids fit three complete cards across on narrow phones and four at 560�767 px. Larger layouts fill the available content width with flexible columns. Product rails reserve whole-card slots in CSS before hydration and snap to complete cards when paging or swiping. Campaign panels appear below the product grid so they do not interrupt a row. Grid and list placeholders follow the corresponding catalog layout.
+
+The homepage, catalog, shopping bag, checkout and private order views have layout-matched skeletons. Product-card links show a detail skeleton during slow navigation, while missing products continue to return HTTP 404 on direct requests. Loading placeholders respect reduced-motion preferences.
+
+Workspace type checks, lint, the storefront production build and 132 unit tests passed. The broader isolated Playwright run passed 20 tests with four project-specific skips, and the final reduced-motion build passed eight focused tests with four skips. Responsive catalog coverage ran from 320 px to 1920 px. Additional Chromium checks verified complete homepage cards before and after paging, delayed product navigation with reduced motion, and delayed homepage, bag and checkout responses. Mobile catalog and skeleton captures were inspected. Verification was local.
+
+
+### Staging storefront and CMS release (7 December 2026)
+
+Deployed the pending Tiyas Jewel workspace updates to dev.tiyasjewels.com in the existing isolated Docker Compose project. Native ARM64 release storefront-20261207-d7btps uses API image sha256:c46ea805632284bb2d4e641724eb0caf314aa7c36798dc8deb9ddca4497ae29b and web image sha256:5a663a9ef2ba89a29d3c4660d3dc095b9f1d35767db683f48785b86940f6dce3. The 374-file source archive matched the verified release manifest. The private pre-release Compose environment under release-storefront-20261207-d7btps points to the previous home-media-jdB1dF images.
+
+Applied 20261207002000_reel_optional_poster after verifying a private schema-only backup of the empty Reel table. Verified migration completion and preserved counts of 67 products, seven orders and one admin. The public catalog returned 66 published products. Both services are healthy and the existing BusinessOS and WBS container identities matched the pre-cutover snapshot. Both neighboring public domains returned HTTP 200.
+
+Twenty-four isolated experience integration tests passed. Staging browser checks verified the responsive catalog and matching placeholders at 390, 834 and 1440 px, the redesigned homepage Reels and newsletter removal, and the bag drawer with a real catalog selection using browser-local state. Checkout and View Bag links and the local wishlist action were checked without placing an order. The public homepage CMS payload and admin login responded successfully and the protected CMS API returned HTTP 401 for an unauthenticated request. Signed-in CMS publication was not exercised on staging.
+
+
+### Homepage carousels, badges and loading polish (7 December 2026)
+
+New Arrivals fits five complete cards at 1024�1599 px on both the default and CMS homepages. Jewellery in Motion fits four Reel cards from 768�1599 px and three on phones, using the published inventory. Wider desktop screens can fit six arrivals and five Reels. Header counters use centred tabular numerals and the bag displays 99+ visually for larger counts while keeping the exact count in its accessible label.
+
+Homepage sections animate once as they enter the viewport, including CMS sections and streamed data. The homepage shell, arrivals, collection showcases, Shop by Type and Reels use layout-matched loading skeletons. Homepage photos use a shimmer while their images load. Reduced-motion preferences keep content visible with static placeholders.
+
+Workspace type checks, lint, the production web build and all 132 unit tests passed. Local Chromium checked both homepage variants at 320, 390, 1366, 1440 and 1680 px, including complete cards, badges, delayed section and image loading, and reduced motion. Laptop and mobile previews were visually inspected. The eight-width homepage regression and both Reel carousel Playwright checks passed against disposable PostgreSQL. Verification was local.
+
+### Homepage scroll reveal correction (7 December 2026)
+
+Homepage sections below the first viewport now rise into place and fade in on first entry, with 30 px of movement on phones and up to 58 px on desktop. The default and CMS homepages both include sections that finish loading after the first render. Content already on screen appears immediately, and reduced-motion preferences bypass the reveal.
+
+Workspace type checks, lint, the production web build and all 132 unit tests passed. Local Chromium measured the transform and opacity before, during and after scroll reveals at 320, 390, 1366 and 1440 px and checked delayed CMS sections, repeat scrolling and reduced motion. Verification was local.
+
+### Three complete homepage product cards on mobile (7 December 2026)
+
+New Arrivals and the collection showcases fit three complete product cards per row below 768 px on both the default and CMS homepages. The cards use the catalog's mobile gutters and compact styling. The initial and streamed placeholders reserve the same three slots, and carousel paging settles on whole cards.
+
+Workspace type checks, lint, the production web build and all 132 unit tests passed. Four targeted Playwright checks passed against disposable PostgreSQL, with two duplicate project runs skipped. Local Chromium matched homepage and catalog card dimensions at 320 and 390 px and verified three complete placeholders with a delayed CMS response. Verification was local.
+
+### Shared DM Sans typography and emphasis (7 December 2026)
+
+Storefront and CMS pages use the existing locally hosted DM Sans family for headings, body copy and controls. The remaining product detail, bag drawer, review, Reel and error-screen font overrides now use DM Sans. Major headings use semibold weights. Key prices, totals and purchase actions use bold weights, and descriptions and supporting copy retain their regular weight.
+
+Workspace type checks, lint, the production web build and all 132 unit tests passed. Nine storefront Playwright checks passed during the typeface update against disposable PostgreSQL. The final build passed four responsive Playwright checks, including the eight-width homepage check, with two duplicate project runs skipped. A Chromium fixture checked the loaded font, heading weights, bold prices and drawer totals at 320, 390 and 1366 px, including the storefront, populated homepage reviews and Reels, and admin sign-in. Verification was local.
+
+### Staging homepage and typography release (7 December 2026)
+
+Deployed web release `storefront-20261207-a4292e2` to `dev.tiyasjewels.com` from revision `a4292e2`. The Oracle VM verified all 375 source files and built the native ARM64 image `sha256:8795062ef9e621d804a5b96757df83e76a0eb42d3a8f0d8c7141f26c2f9d4721`. The candidate passed checks for the homepage, catalog, product details and admin sign-in. The cutover replaced the Tiyas web container and verified the existing API and neighboring container identities. Both Tiyas services are healthy. The private `runtime.pre-release.env` in `release-storefront-20261207-a4292e2` records the rollback image.
+
+Live Chromium at 390 and 1366 px verified three and five whole New Arrivals cards respectively, three whole cards in each of four collection showcases, the three published Reels, scroll translation and DM Sans with semibold headings and bold prices. Product detail, the bag drawer and admin sign-in passed. The public catalog returned 66 published products, and unauthenticated access to protected CMS content returned HTTP 401.

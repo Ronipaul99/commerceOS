@@ -1,0 +1,20 @@
+# M02.09 implementation evidence
+
+**Scope** The local synthetic employee invitation and assignment baseline covers `WF-001`, `OWN-003` and the relevant `SEC-002` and `SC-01` invitation controls. [Design](DESIGN.md) · [Local approval](APPROVAL.md) · [Verification](VERIFICATION.md)
+
+| Slice | Changes |
+| --- | --- |
+| Employee and invitation | [Controller](../../../apps/api/src/employees/controller.ts) and [service](../../../apps/api/src/employees/service.ts) add a scoped Team directory, unlinked employee creation, issue, status, revoke, verified-recipient acceptance, and offboarding. Closed DTOs, passkey assurance for Owner commands, CSRF, idempotency, resource revisions and tenant isolation are enforced on the server. |
+| Membership and role | [Workspace ownership methods](../../../apps/api/src/workspaces/service.ts) create one verified member and suspend it within a single tenant. [Identity](../../../apps/api/src/owner-auth/service.ts) compares the current verified contact digest. [Role administration](../../../apps/api/src/role-administration/service.ts) reuses the reviewed branch templates, applies expiry on permission reads, and appends role audit for invitation grants and offboarding. Existing nonexpiring assignments preserve effective access. |
+| Persistence | [Fixture migration](../../../packages/database/fixtures/migrations/20261208000300_employee_invitations/migration.sql) adds the employee, invite, delivery, command and audit tables and nullable assignment expiry. Provisioning uses tenant-safe composite relationships, a single pending invitation index and restrictive historical references. Existing employee IDs and linked memberships survive offboarding. The existing orders, inventory, payroll and financial surfaces are outside the slice. |
+| Worker and facts | [Local BullMQ delivery](../../../apps/api/src/employees/delivery.ts) redispatches ready outbox rows by durable lease. Job references are signed and carry only scoped IDs and a generation. The delivery envelope is sealed and cleared on settlement. A failed mailbox exhausts bounded retries and records a dead letter. Acceptance and offboarding write separate redacted private facts in their transaction. |
+| Web | [Team](../../../apps/business-web/app/(owner-auth)/workspaces/team/team.tsx) and [Accept invitation](../../../apps/business-web/app/(owner-auth)/accept-invitation/accept.tsx) use existing ADS workspace styles and form controls. Team has explicit branch, role and access expiration confirmation, delivery state, revoke and offboarding. Acceptance clears the proof fragment from the address bar and holds it in memory until completion. |
+| Contracts | [OpenAPI](../../../packages/api-contracts/openapi.json) and generated client/types add eight operations. The scoped Team list uses a signed cursor. Existing role endpoints retain their published payloads. |
+
+## Enablement and rollback
+
+The API requires the synthetic workspace composition with an explicit Employee fixture policy and existing role policy. Delivery requires a fake mailbox in `NODE_ENV=test`. The browser fixture sets `BUSINESSOS_OWNER_AUTH_FIXTURE_UI=1`, `BUSINESSOS_WORKSPACES_FIXTURE_UI=1` and `BUSINESSOS_EMPLOYEES_FIXTURE_UI=1`. Use only throwaway PostgreSQL and Redis instances and synthetic verified recipients. Hosted membership provisioning and email delivery remain gated.
+
+For rollback, disable invitation admission and Team controls, stop the fixture worker, and fence or cancel unredeemed deliveries. Keep the additive migration and the audit, membership, assignment and employee records. Continue enforcing expiry and membership revocation wherever persisted grants are evaluated. Disable affected operations if the rollback artifact cannot enforce those checks.
+
+The local feature does not create an order or inspect historical selling records. It preserves the stable employee and membership references a future order writer can use for immutable attribution. No implementation commit, PR, independent reviewer or staging deployment is associated with this evidence.

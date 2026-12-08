@@ -1,4 +1,8 @@
 /* Approved desktop collection references, composed responsively with live catalog data. */
+:root {
+  --catalog-mobile-gutter: 18px;
+}
+
 .cl-page {
   --cl-line: #e8d6cb;
   --cl-panel: #fbf1eb;
@@ -11,7 +15,7 @@
 .cl-shell {
   max-width: 1600px;
   margin-inline: auto;
-  padding-inline: 18px;
+  padding-inline: var(--catalog-mobile-gutter);
   min-width: 0;
 }
 .cl-eyebrow {
@@ -53,7 +57,7 @@
 .cl-hero h1 {
   font-family: var(--font-editorial);
   font-style: italic;
-  font-weight: 500;
+  font-weight: 600;
   font-size: 42px;
   letter-spacing: -0.025em;
   line-height: 0.98;
@@ -79,7 +83,7 @@
   background: #fff0db;
   color: #3f0b1b;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
 }
 .cl-hero-button:hover {
   background: var(--champagne);
@@ -151,7 +155,7 @@
   font-size: 29px;
   line-height: 1.08;
   font-style: italic;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--burgundy);
   letter-spacing: -0.025em;
   text-wrap: balance;
@@ -320,7 +324,7 @@
   font-family: var(--font-editorial);
   font-size: 23px;
   line-height: 1.15;
-  font-weight: 500;
+  font-weight: 600;
   font-style: italic;
   color: var(--burgundy);
 }
@@ -414,26 +418,6 @@
   line-height: 1.5;
   color: var(--text-secondary);
   margin: 0 0 13px;
-}
-.cl-page .cl-product-grid,
-.cl-page .catalog-skeleton {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 10px;
-}
-.cl-page .catalog-skeleton > div {
-  aspect-ratio: 0.65;
-  background: #f0e2d6;
-  border-radius: 8px;
-  animation: cl-pulse 1.6s ease-in-out infinite;
-}
-.cl-page .catalog-skeleton > div:nth-child(2n) {
-  animation-delay: 150ms;
-}
-@keyframes cl-pulse {
-  50% {
-    opacity: 0.5;
-  }
 }
 .product-card-listing {
   display: grid;
@@ -649,7 +633,7 @@
 .cl-filter-panel .cl-filter-heading h2 {
   font-family: var(--font-editorial);
   font-size: 17px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--burgundy);
   margin: 0;
   display: flex;
@@ -669,7 +653,7 @@
 .cl-filter-collections summary,
 .cl-filter-group > summary {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--wine);
   cursor: pointer;
   list-style: none;
@@ -865,7 +849,7 @@
   font-style: italic;
   line-height: 1.02;
   max-width: 350px;
-  font-weight: 500;
+  font-weight: 600;
   margin: 8px 0;
 }
 .cl-editorial-copy > p:not(.cl-eyebrow) {
@@ -922,19 +906,6 @@
   font-size: 10px;
   color: var(--text-secondary);
   line-height: 1.4;
-}
-.cl-newsletter {
-  margin: 0;
-}
-.cl-newsletter h2 {
-  font-family: var(--font-body);
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: 0;
-  line-height: 1.3;
-}
-.cl-newsletter > div > p {
-  font-size: 10px;
 }
 .cl-art-disclosure {
   font-size: 9px;
@@ -1044,11 +1015,6 @@
   }
   .cl-collection-thumbnails .cl-thumbnail-image {
     height: 57px;
-  }
-  .cl-page .cl-product-grid,
-  .cl-page .catalog-skeleton {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px 13px;
   }
   .cl-results-heading {
     flex: 1 1 auto;
@@ -1225,9 +1191,6 @@
   .cl-page .cl-view-controls button {
     width: 29px;
   }
-  .cl-page .cl-product-grid {
-    gap: 19px 13px;
-  }
   .cl-section-heading {
     margin-bottom: 22px;
   }
@@ -1245,15 +1208,6 @@
   }
   .cl-list-view .product-card-listing {
     grid-template-columns: 30% minmax(0, 1fr) 135px;
-  }
-  .cl-newsletter {
-    padding-block: 18px;
-  }
-  .cl-newsletter > div {
-    max-width: 420px;
-  }
-  .cl-newsletter .newsletter-form {
-    max-width: 480px;
   }
   .cl-benefits {
     padding-inline: 25px;
@@ -1290,9 +1244,6 @@
   }
   .cl-collection-thumbnails .cl-thumbnail-image {
     height: 65px;
-  }
-  .cl-columns-4 .cl-product-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .cl-page.cl-columns-4 .product-details h3 {
     font-size: 13px;
@@ -1338,8 +1289,8 @@
   }
 }
 @media (max-width: 359px) {
-  .cl-shell {
-    padding-inline: 13px;
+  :root {
+    --catalog-mobile-gutter: 13px;
   }
   .cl-hero-copy {
     padding-inline: 20px;
@@ -1356,9 +1307,6 @@
   }
   .cl-view-controls button {
     width: 27px;
-  }
-  .cl-product-grid {
-    column-gap: 8px !important;
   }
   .product-card-listing .product-details {
     padding-inline: 7px;
@@ -1383,9 +1331,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cl-page .catalog-skeleton > div {
-    animation: none;
-  }
   .cl-page .responsive-image {
     transition: none;
   }
@@ -1424,10 +1369,5 @@
   }
   .cl-results-heading {
     min-height: 20px;
-  }
-}
-@media (min-width: 768px) {
-  .cl-newsletter .newsletter-form {
-    margin-left: auto;
   }
 }

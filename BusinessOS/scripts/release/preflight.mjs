@@ -2,11 +2,14 @@ import { execFileSync } from "node:child_process";
 import console from "node:console";
 import { readFileSync, readdirSync } from "node:fs";
 import process from "node:process";
+import { URL } from "node:url";
 import { requireAuditHistory, requireMigrationHistory } from "./policy.mjs";
 import { loadRolloutHistory } from "../../apps/api/dist/release/flags.js";
 
 export const migrationPath = "packages/database/fixtures/migrations";
 const flagPath = "infra/release/rollout.json";
+const rehearsalEntries = JSON.parse(readFileSync(new URL("../../infra/release/m02-migration-rehearsal.json", import.meta.url), "utf8"));
+const rehearsalDigests = Object.fromEntries(rehearsalEntries.map(({ migration, sha256 }) => [migration, sha256]));
 const validSha = /^[0-9a-f]{40}$/;
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const normalized = (text) => text.replaceAll("\r\n", "\n");
@@ -45,7 +48,7 @@ export function preflight(base) {
   if (prior.lock !== normalized(readFileSync(migrationPath + "/migration_lock.toml", "utf8"))) {
     throw new Error("MIGRATION_HISTORY_CHANGED");
   }
-  const counts = requireMigrationHistory(prior.migrations, currentSource());
+  const counts = requireMigrationHistory(prior.migrations, currentSource(), rehearsalDigests);
   const current = loadRolloutHistory(JSON.parse(readFileSync(flagPath, "utf8")));
   const original = prior.flags();
   requireAuditHistory(original === undefined ? [] : loadRolloutHistory(original), current);

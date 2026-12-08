@@ -4,11 +4,12 @@ Implemented from [the approved plan](CUSTOMER_EXPERIENCE_IMPLEMENTATION_PLAN.md)
 
 ## Delivered behavior
 
-- Product reviews: the product page links directly to ratings and reviews. Completed orders link each piece to its review form. Only published product reviews contribute to product and card ratings.
-- Store feedback: the homepage links to the email-verified feedback form at `/happy-customers#write-store-review`. The page has separate feedback filters and paginated consented stories. The homepage displays published feedback when available.
-- Administration: OWNER/ADMIN moderation and stories at `/admin/reviews`; coupon list/create/edit at `/admin/coupons`; CMS reel management on `/admin/content?tab=reels`. Existing sessions, CSRF checks, action overlay and responsive shell are reused. CONTENT_MANAGER can manage reels and select approved content but cannot moderate reviews or manage coupons.
+- The product page links to ratings and reviews. The private confirmation page lets the buyer review each purchased piece once an admin marks the order **Completed**. Only published reviews contribute to product and card ratings.
+- Store feedback uses the email-verified form at `/happy-customers#write-store-review`. The customer stories page has separate feedback filters and paginated consented stories. The homepage review section displays selected Google reviews and the listing rating entered in the CMS, with links to the original Google Maps content.
+- Homepage review photos accept an optional HTTPS Google profile image URL, such as a `lh3.googleusercontent.com/a-/…` URL. The storefront loads the image from Google and displays the reviewer’s initials if it is unavailable. Previously published uploads remain readable.
+- Administration: OWNER/ADMIN moderation and stories at `/admin/reviews`; coupon list/create/edit at `/admin/coupons`; Reel editing under **Content (CMS) → Homepage → Shop Our Reels**. Existing sessions, CSRF checks, action overlay and responsive shell are reused. CONTENT_MANAGER can edit homepage content, including Reel links, under the existing permissions.
 - Checkout: when `COUPONS_ENABLED=true`, the order column displays a coupon field on first render. Enter a delivery PIN before applying a code. Order confirmations, receipts and admin totals retain the backend-calculated discount.
-- Reels: CMS-managed Instagram Reel links and optimized posters. The shop-the-look dialog shows real catalog products and a Watch on Instagram link that opens in a new tab. Published entries require a valid Reel link, poster, rights confirmation, visual description or transcript, and at least one active product.
+- Reels: each homepage Reel needs a name and a public Instagram Reel URL. The homepage draft, preview and publication workflow controls storefront visibility. Each published card opens its Reel on Instagram in the current tab.
 - Images: WebP master plus non-upscaled 160/320/480/640/960/1440/1920-width renditions, responsive source selection, ownership-scoped deduplication and reference-safe deletion. Original image URLs remain usable.
 
 ## Product tags and homepage navigation
@@ -23,11 +24,13 @@ Existing product tags start empty. Assign an occasion tag to each appropriate pr
 
 The schema uses one `CustomerReview` table with explicit PRODUCT/STORE subject keys rather than two otherwise identical review tables. Constraints, verification grants, queries and aggregates keep the subjects separate. Customer stories currently have one optional cover image each; anonymous media submission and automatic feedback invitation emails remain deferred.
 
-Reel posters use the existing image storage adapter. The site stores only a canonical Instagram Reel link for playback. The browser opens Instagram after the customer selects **Watch on Instagram** in the shop-the-look dialog. Link validation checks the host and path. It does not check whether a particular reel is public or still available.
+Homepage Reel links use `og:image`, with `og:image:secure_url` and `twitter:image` as fallbacks, from the public Instagram page. The storefront caches the cover lookup for 15 minutes and shows the Play tile when the cover cannot load. Earlier homepage documents can still render published Reel records and their uploaded covers through the legacy feed. The first edit of an older Reel list saves the selected names and links in the existing homepage content document.
 
 ## Security and lifecycle
 
-Review codes expire after ten minutes, permit five attempts and have a sixty-second resend cooldown plus request-rate limits. Submission grants are short-lived, subject-bound and single-use. Identical successful retries are idempotent. Product review submission requires the email from an accepted, completed order that contains the product. Online orders must be paid. Completed status is the store's manual fulfillment record. General store feedback requires a verified email. Public responses omit email, identity hashes, order associations and consent evidence.
+Product reviews qualify once the admin marks an accepted order **Completed**, for both COD and online orders. The private confirmation link authenticates the order. Fastify verifies that the selected product and variant belong to that order and records the review as a verified purchase pending moderation. Customers can submit one review per product under their order email. An identical retry returns the original submission.
+
+The optional email flow for product reviews and general store feedback uses codes that expire after ten minutes, permit five attempts and have a sixty-second resend cooldown. Email submission grants are short-lived, subject-bound and single-use. Public responses omit email, identity hashes, order associations and consent evidence.
 
 Real verification email requires `REVIEWS_ENABLED=true`, a private `REVIEW_OTP_SECRET` and working `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` settings. Set `SMTP_PORT` and `SMTP_SECURE` to match the mail service and restart Fastify. The storefront displays a submission availability message while mail setup is incomplete.
 
@@ -44,10 +47,10 @@ Uploads validate actual content and dimensions. The configured storage adapter h
 1. Back up the target PostgreSQL database and verify the restore procedure before applying migrations. Confirm the target belongs to this store. Do not reset or seed a shared/store database.
 2. Build shared contracts and generate Prisma: `npm.cmd run db:generate` and `npm.cmd run build:shared`.
 3. Apply the additive migrations with `npm.cmd run db:migrate`. The new migrations are `20261122090000_customer_experience`, `20261122091000_image_deduplication` and `20261122092000_image_alias_guard`. They preserve existing products/orders and replace the old zero-discount-only money constraint.
-4. Configure independent switches, initially false: `REVIEWS_ENABLED`, `HOMEPAGE_REVIEWS_ENABLED`, `COUPONS_ENABLED`, `REELS_ENABLED`. For reviews set a separate random `REVIEW_OTP_SECRET` of at least 32 characters and qualify the existing SMTP sender. Keep secrets in `.env`/secret storage; `.env.example` must contain placeholders only.
-5. In **Content (CMS) ? Shop Our Reels**, paste a public Instagram Reel link, upload a poster, enter a description, tag products, confirm permission and publish. Preview the placement from the homepage editor. Link validation checks format. Verify public availability on Instagram before publishing.
+4. Configure `REVIEWS_ENABLED`, `COUPONS_ENABLED` and `REELS_ENABLED` independently. They default to false. Homepage Google Maps links are controlled by the published CMS section. Set `REVIEWS_ENABLED=true` for private-order product reviews. To additionally enable email verification, set a separate random `REVIEW_OTP_SECRET` of at least 32 characters and configure the SMTP sender. Keep secrets in `.env` or secret storage.
+5. In **Content (CMS) → Homepage → Shop Our Reels**, select **Add reel**, enter its name and public Instagram Reel link, then use the homepage **Preview** or **Publish Changes** action.
 6. Optionally set `SITE_PUBLIC_URL` to the real HTTPS storefront origin before building web. Without an approved origin, the sitemap is empty and no guessed production hostname is emitted. Existing preview `noindex` remains in place.
-7. Approve actual coupon terms/tax/shipping policy, SMTP delivery, genuine feedback/consent and approved Instagram Reel links and posters before enabling each feature. No example reviews, discounts or reels are inserted into the store by migrations.
+7. Approve actual coupon terms/tax/shipping policy, SMTP delivery, genuine feedback/consent and Instagram Reel links before enabling each feature. No example reviews, discounts or reels are inserted into the store by migrations.
 8. Older CMS snapshots receive empty-hidden review/reel section slots before newsletter when those kinds are absent. Explicitly disabled sections remain disabled. Normal CMS preview, draft/publish and curated record selection still apply; no automatic CMS publication occurs.
 
 Rollback disables the relevant switch and retains new tables, discounted orders and immutable media. Do not deploy an older zero-discount-only checkout implementation over discounted orders. Original image paths remain the fallback if rendition generation is stopped. CDN activation is separate. See [CDN_ACTIVATION_RUNBOOK.md](CDN_ACTIVATION_RUNBOOK.md).
@@ -58,16 +61,17 @@ All JSON endpoints use `/api/v1` and shared Zod contracts.
 
 | Endpoint                                                      | Behavior                                        |
 | ------------------------------------------------------------- | ----------------------------------------------- |
-| `GET /experience/settings`                                    | Independent public feature switches             |
+| `GET /experience/settings`                                    | Public switches, including `orderReviews` for private-order reviews and `reviews` for email verification |
+| `POST /orders/reviews`                                         | Verified product review using the private order token and the purchased product and variant |
 | `POST /reviews/challenges`, `POST /reviews/challenges/verify` | Guest email code and subject-bound grant        |
 | `GET/POST /products/:slug/reviews`                            | Published product feedback / pending submission |
 | `GET/POST /store-reviews`                                     | Separate store feedback / pending submission    |
 | `GET /customer-stories`                                       | Published consented stories, bounded pagination |
-| `GET /reels`                                                  | Published, rights-confirmed reel records        |
+| `GET /reels`                                                  | Earlier published Reel records                  |
 | Existing checkout quote/place endpoints                       | Optional coupon context; server prices only     |
 | `/admin/reviews`, `/admin/customer-stories`                   | Protected moderation and story management       |
 | `/admin/coupons`                                              | Protected list, create and version-checked edit |
-| `/admin/content/reels`                                        | Protected CMS reel list, creation and editing   |
+| `/admin/content?tab=homepage&section=reels`                    | Homepage Reel editor and publication controls   |
 
 Existing `/images/uploads/:uuid.webp?width=...` checks visibility before resolving a rendition; arbitrary transformations and remote URL ingestion are not supported.
 

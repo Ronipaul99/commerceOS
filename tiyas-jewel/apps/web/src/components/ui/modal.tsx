@@ -6,11 +6,15 @@ export function Modal({
   children,
   onClose,
   side = false,
+  className = "",
+  heading,
 }: {
   title: string;
   children: React.ReactNode;
   onClose: () => void;
   side?: boolean;
+  className?: string;
+  heading?: (titleId: string) => React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -29,7 +33,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={`modal ${side ? "modal-side" : ""}`}
+      className={`modal ${side ? "modal-side" : ""} ${className}`}
       aria-labelledby={titleId}
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;
@@ -71,8 +75,9 @@ export function Modal({
       }}
     >
       <div className="modal-heading">
-        <h2 id={titleId}>{title}</h2>
+        {heading ? heading(titleId) : <h2 id={titleId}>{title}</h2>}
         <button
+          type="button"
           className="icon-button"
           onClick={onClose}
           aria-label="Close dialog"
