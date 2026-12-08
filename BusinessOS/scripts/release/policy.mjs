@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 const hash = /^[0-9a-f]{40}$/;
@@ -76,14 +77,21 @@ export function requireAdditiveSql(sql) {
   }
 }
 
-export function requireMigrationHistory(before, after) {
+export function requireMigrationHistory(before, after, rehearsalDigests = {}) {
   const baseline = Object.keys(before).sort();
   const candidate = Object.keys(after).sort();
   if (!baseline.length || candidate.some((name) => !migrationName.test(name))) throw new Error("MIGRATION_HISTORY_INVALID");
   for (const [index, name] of baseline.entries()) {
     if (name !== candidate[index] || before[name] !== after[name]) throw new Error("MIGRATION_HISTORY_CHANGED");
   }
-  for (const name of candidate.slice(baseline.length)) requireAdditiveSql(after[name]);
+  for (const name of candidate.slice(baseline.length)) {
+    if (!Object.hasOwn(rehearsalDigests, name)) {
+      requireAdditiveSql(after[name]);
+      continue;
+    }
+    const digest = createHash("sha256").update(after[name].replaceAll("\r\n", "\n")).digest("hex");
+    if (digest !== rehearsalDigests[name]) throw new Error("MIGRATION_REHEARSAL_DIGEST_MISMATCH");
+  }
   return { baseline: baseline.length, additive: candidate.length - baseline.length };
 }
 

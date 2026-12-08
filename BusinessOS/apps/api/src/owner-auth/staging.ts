@@ -8,6 +8,7 @@ import { stageOrigin, stagingGoogle } from "./google-stage-provider.js";
 import { OwnerIdentity } from "./service.js";
 import { runPasswordEmailWorker } from "./stage-email.js";
 import { stageRolePilot } from "./stage-role-pilot.js";
+import { allowStageRequest } from "./stage-throttle.js";
 import type { Database, OwnerIdentityOptions } from "./types.js";
 
 const keyNames = ["jwt", "csrf", "otp", "lookup", "sealing"] as const;
@@ -84,12 +85,7 @@ async function start() {
     await redis.ping();
     const identity = new OwnerIdentity({
       origin: stageOrigin, keys, google, database, stagePasswordEnabled, stagePasswordLinkEnabled, stageRolePilot: rolePilot, passkeys,
-      async throttle(id, limit, period) {
-        const key = "owner-stage:" + id + ":" + Math.floor(Date.now() / (period * 1000));
-        const count = await redis.eval("local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n",
-          1, key, String(period));
-        return typeof count === "number" && count <= limit;
-      },
+      throttle: (id, limit, period) => allowStageRequest(redis, id, limit, period),
     }, "stage-google");
     if (stagePasswordEnabled) {
       await pool.query("SELECT identity_id FROM owner_password_credentials LIMIT 1");

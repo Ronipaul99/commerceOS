@@ -6,7 +6,7 @@
 
 ## Recorded work-item evidence
 
-These results come from prior runs. This closeout checked the evidence and tracker on `businessos/m02-01-mod` at base `a4292e22f88e255553e83c483587c7ae7d15da99` with local implementation changes present. A single integrated, committed M02 candidate with hosted results is pending.
+These results come from prior runs. The initial closeout checked the evidence and tracker on `businessos/m02-01-mod` at base `a4292e22f88e255553e83c483587c7ae7d15da99` with local implementation changes present. PR #4 supplied the first integrated candidate at `6cdf555de489b38fa10ab558ec00d911c5df7efa`. An updated candidate with passing hosted results remains pending. [PR #4](https://github.com/Ronipaul99/commerceOS/pull/4)
 
 | Item | Evidence available | Outstanding release evidence |
 | --- | --- | --- |
@@ -21,6 +21,20 @@ These results come from prior runs. This closeout checked the evidence and track
 | M02.09 Employee invitations and assignments | Local invitation, expiry, offboarding, isolation and migration evidence. [Verification](features/M02.09/VERIFICATION.md) | Approved hosted delivery and contact retention, and invitation-to-access and offboarding checks. |
 | M02.10 Auditing and permissioned history | Local redaction, isolation, immutability, stock reversal history and secure export verified. [Verification](features/M02.10/VERIFICATION.md) | Hosted audit scope and applicable recovery and retention decisions under G-11 and G-12. |
 | M02.11 Merchant data export and privacy | Local synthetic approval and native and browser evidence for export, download expiry and retention holds. [Verification](features/M02.11/VERIFICATION.md) | Hosted qualification for the authorized scope and live privacy policy under G-12. Billing continuity remains under G-14. |
+
+## PR #4 pipeline fixes
+
+The GitHub run for `6cdf555` passed native integration, lint and unit checks. Web typecheck, migration preflight, the supply-chain job and independent review failed. Staging and rollback were skipped. The working-tree fixes below are ready for a new candidate commit. [GitHub run](https://github.com/Ronipaul99/commerceOS/actions/runs/48112333110)
+
+| Failure | Local resolution |
+| --- | --- |
+| Next.js asset types | The web typecheck generates Next.js declarations before running TypeScript. A source archive without generated types passed the updated command. |
+| Migration preflight | Preflight matched the exact SHA-256 digests of the 13 M02 migrations from PR #4, preserved all seven base migrations and kept the narrow SQL checks for unlisted migrations. The SQL files were preserved. The PR reviewer must review the pinned SQL and migration strategy. The hosted rehearsal still applies the actual chain, checks prior-image compatibility, and exercises rollback and roll-forward. [Digest list](../infra/release/m02-migration-rehearsal.json) |
+| Dependency risk | Pinned the affected `cross-spawn` 7.x transitive dependency to 7.1.1 and regenerated the lockfile with pnpm 9.4.0. The authorized audit reported zero high and critical findings, and the existing gate accepted its report. [Advisory](https://github.com/advisories/GHSA-w3gc-668g-rf8f) |
+| Static analysis | Replaced the staging rate limiter's Redis script call with a Redis transaction using an increment and conditional expiry. Targeted static analysis passed. A disposable Redis 7.4.8 check verified concurrent limits, stable expiry and command-error denial. |
+| Independent review and rehearsal | Pending on the updated PR commit. The required review, rehearsal and aggregate checks continue to enforce the existing merge criteria. |
+
+Local verification passed 14 typecheck tasks, lint, static analysis, generated contracts, migration preflight, 24 release/HTTP/smoke tests, six native PostgreSQL checks, and the M02.11 upgrade test. The upgrade preserved the existing audit export. Hosted results for the updated candidate are pending.
 
 ## Exit checks and remaining evidence
 
