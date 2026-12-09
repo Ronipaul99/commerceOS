@@ -3,6 +3,8 @@
 
 **Repository status** Mandatory frontend standard per the BusinessOS owner’s instruction on 5 December 2026. The repository instructions link to this specification. Formal blueprint registration and any additional technology selections follow the existing approval process. The binding blueprint governs product scope, API contracts, business invariants, feature entitlements and release gates. [Repository instructions](../../AGENTS.md) · [Master blueprint §19.5](../../prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/MASTER_BLUEPRINT.md#195-design-system-and-accessibility) · [ADR-024](../adr/ADR-024.md)
 
+The [approved v3.4 Product Experience Amendment](PRODUCT_UX_AMENDMENT.md) governs task hierarchy, role-specific workflow, safe coordination and Owner oversight within ADS 1.0. The approved logo, color tokens, typography, Sidebar v1.0 and component specifications retain their existing design values.
+
 ## 1. Intent and scope
 
 Soft Premium Modern SaaS: operational clarity with warm, restrained refinement. Make frequently repeated business tasks effortless. Every screen should look like part of the same product, not a separate template. Prioritize legibility, trust, task completion, data density, responsive behavior and accessibility over visual spectacle.
@@ -12,6 +14,13 @@ Soft Premium Modern SaaS: operational clarity with warm, restrained refinement. 
 - Marketing uses a separate theme: 3D mascot, cinematic scroll motion and expressive blue treatments are allowed there. Do not import them into signed-in operations. Future merchant storefront themes remain separate; do not build the native storefront, direct social connector or other deferred capabilities here.
 - Industry-neutral content. No jewellery, saree or other sector-specific default categories, assumed clients, fabricated testimonials, live adoption claims or false performance data. Use fictional synthetic tenants and neutral products only in isolated demos/tests. Empty data in a real workspace must be genuinely empty.
 - Default light theme. Dark mode, merchant personalization and alternate themes are future decisions; architecture may support semantic tokens without implementing those themes now.
+
+### Product experience priorities
+
+- Give each authorized role a complete path through its task, including pending work, confirmation, exceptions, recovery and permitted history.
+- Put the frequent next action first and keep approved advanced controls available. Reuse saved work and validated inputs from their owning workflow.
+- Make approved coordination visible through truthful status, freshness and actionable handoffs. Surface the decisions an Owner or Manager can act on and provide relevant task paths to Staff.
+- Show scope and recovery using available authority and verified data. Keep mandatory consent, approvals and validation in the normal flow. Apply the [Product Experience Amendment](PRODUCT_UX_AMENDMENT.md#core-experience) for role and workflow acceptance.
 
 ### Design quality rules
 1. One obvious primary action per page or dialog; secondary actions quieter. Only destructive confirmation uses destructive primary styling.
@@ -74,7 +83,11 @@ Surfaces: mostly flat with 1px border; use 0 1px 2px rgba(16,24,40,.06) for sele
 
 Desktop reference 1440 and 1920, test 1280. Topbar 64px, expanded sidebar 248px and collapsed rail 72px. Desktop content 24–32px padding; tablet 20px; mobile 16px. Responsive layout uses fluid grid and container sizing, not screenshot coordinates. 12-column desktop grid, 8 tablet, 4 mobile concept; gaps 16–24px. Content max width approximately 1600px for overview and form max width 720–960px when appropriate; wide data tables may use available workspace width.
 
-Sidebar: approved Amibey logo lockup; group workspaces by domain, not a long flat list. Use labels from master §19.1. Suggested groups:
+### Sidebar v1.0
+
+Preserve the approved logo lockup, seven parent groups, exact approved labels and order, direct child links and group-level expansion. Keep the fixed header, independently scrolling navigation and fixed subscription-plan footer. Use verified plan data and current role/entitlement rules. Where the exact approved asset or label order is needed for a change, resolve the reference in [the reconciliation plan](../transition/M02_RECONCILIATION_PLAN.md#navigation-reference) first.
+
+The standalone overview and original ADS examples illustrate these domain groupings:
 - WORKSPACE: Overview (dashboard), Action Center, notifications accessible from topbar.
 - SELL: Sales (Orders, social sessions/bookings, enquiries/quotations where domain-owned, fulfilment/returns, POS entry as enabled), Catalog, Customers.
 - OPERATE: Inventory, Purchasing, Money, People.
@@ -111,7 +124,7 @@ Center account management in a 400–440px card with a subtle border, 12–16px 
 
 ## 5. Component library contracts
 
-Implement shared primitives, composed patterns and domain components in that order. Candidate package layout `packages/design-tokens`, `packages/ui`, `packages/ui-patterns` (adapt to approved monorepo structure; do not create duplicate packages). Platform-specific React Native components consume shared token definitions rather than importing DOM components. Prefer approved accessible primitives for keyboard/focus/ARIA. Proposed web stack: Next.js/TypeScript, Tailwind, shadcn/ui/Radix, Lucide, TanStack Query, React Hook Form/Zod, Zustand for UI-only state; chart library and component catalogue/Storybook are proposals for ADR-024, not new mandatory installs. Use generated API clients and approved validation boundaries.
+Reuse the approved shared primitives, composed patterns and domain components. The current web entry points are [semantic tokens](../../packages/design-tokens/src/web.css), [the shared web stylesheet](../../packages/ui-web/src/styles.css), [ADS product primitives](../../packages/ui-web/src/product.css) and the [shared component exports](../../packages/ui-web/src/index.ts). Platform-specific React Native components use shared token definitions within their own platform. Use generated API clients and existing validation boundaries. New tooling or shared components follow ADR-024 and their approved work-item scope.
 
 | Component | Required behavior |
 |---|---|
@@ -132,6 +145,17 @@ Implement shared primitives, composed patterns and domain components in that ord
 | PageHeader / Toolbar / FormSection | Consistent composition slots; responsive title/actions; canonical action ordering |
 
 Component catalogue must demonstrate all meaningful variants and states, mobile/desktop and long localized labels. Avoid creating one-off buttons/tables in features. Shared components expose semantic variants, not arbitrary color props. Domain business logic remains in domain/application layer, not shared UI primitives. No blanket `any` for data contracts. A change to shared primitive requires regression check on consumers.
+
+### Reusable workflow standards
+
+| Shared pattern | Experience requirement |
+|---|---|
+| Page header and action group | Identify the current approved role/scope when needed. Emphasize one task-appropriate action and keep authorized secondary and advanced actions reachable. Keep labels and focus order consistent across responsive layouts. |
+| Form, stepper and checklist | Use existing input and stepper variants. Prioritize unresolved required work, distinguish optional steps, support saved-state resume and link to the owning settings. Keep authoritative completion and activation checks intact. |
+| List, status, alert and retry | Map status to the owning contract and retain understandable empty, stale, error, loading and denied states. Offer the safe next action close to the affected task. Preserve valid selections on retry and discard data when scope is lost. |
+| Task and oversight compositions | Use existing permitted counts, states and source links. Show what needs review or approval, who can act and how pending or failed coordination recovers. Group or prioritize existing work without adding a new command or permission. |
+
+Reuse semantic variants, tokens, accessible names, keyboard behavior and the established responsive geometry. Changes to shared components require verification of affected consumers. The [Codex UI instructions](CODEX_UI_INSTRUCTIONS.md) record the review and evidence workflow.
 
 ## 6. Motion, interactions and visual feedback
 
@@ -166,6 +190,7 @@ Before marking any UI item verified, record evidence for applicable checks (N/A 
 - [ ] Existing master/ADR/work-item scope followed; no unauthorized or deferred module advertised.
 - [ ] Approved semantic tokens, typography, components, SVG icon system and layout used; no unapproved dependencies, duplicate components or ad hoc hardcoded visual values.
 - [ ] Clear page hierarchy, role-appropriate primary action, coherent spacing, alignment and readable content; no misleading mock metrics in real app.
+- [ ] Complete authorized workflow, essential and advanced paths, actionable handoff or recovery, and truthful Owner oversight verified where applicable. Existing required approvals and controls remain reachable.
 - [ ] Default, hover, focus, active, disabled, loading, empty, error, stale, conflict and permission states reviewed as applicable.
 - [ ] Real data/API definitions, currency/locale/timezone, independent statuses, branch/tenant scope and sensitive field policies verified; no unconfirmed mutation success.
 - [ ] Responsive evidence at 390/430/768/1280/1440 and relevant 1920; narrow/zoom checks, long labels, no unintended overflow or clipped controls.
@@ -176,4 +201,4 @@ Before marking any UI item verified, record evidence for applicable checks (N/A 
 
 ## 11. Governance and source precedence
 
-The master blueprint remains the product authority. Formal registration as a normative UI annex follows the blueprint amendment process and links the exact version from §19.5 and ADR-024. Raise conflicts with binding scope for review. ADS governs visual and interaction decisions. Screenshots serve as visual references. Update tokens and components centrally and review visual and accessibility regressions. Keep decisions and exceptions documented with rationale and owner. Design examples are illustrative. See [adoption instructions](CODEX_UI_INSTRUCTIONS.md) for the original handoff.
+The master blueprint remains the product authority. Formal registration as a normative UI annex follows the blueprint amendment process and links the exact version from §19.5 and ADR-024. Raise conflicts with binding scope for review. ADS governs visual and interaction decisions. Screenshots serve as visual references. Update tokens and components centrally and review visual and accessibility regressions. Keep decisions and exceptions documented with rationale and owner. Design examples are illustrative. See the [Codex UI instructions](CODEX_UI_INSTRUCTIONS.md) for work-item use and evidence.

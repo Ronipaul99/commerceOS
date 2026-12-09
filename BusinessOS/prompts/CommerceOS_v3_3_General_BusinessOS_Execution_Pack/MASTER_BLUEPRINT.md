@@ -1,7 +1,8 @@
-# CommerceOS v3.3 — Generalized Business OS Master Product, Engineering & Delivery Blueprint
+# Amibey BusinessOS v3.4 — Master Product, Engineering & Delivery Blueprint
 
 **Document ID:** COS-MASTER-003-GENERAL  
-**Version:** 3.3.0 | **Date:** 24 November 2026 | **State:** Authoritative planning baseline; implementation NOT verified  
+**Version:** 3.4.0 | **Date:** 9 December 2026 | **State:** Product and execution baseline for adoption review
+
 **Applies to:** CommerceOS multi-tenant, configurable commerce Business Operating System. Initial country, currency, localization, and supported business models require explicit decisions.  
 **Primary audience:** Founder/product owner, solution architect, engineering team, UX, QA, security, finance/operations reviewers, and coding agents.
 
@@ -34,11 +35,31 @@ If a feature varies by advertised SaaS tier, **no merchant may be charged for it
 - **Validation methodology:** M00 maps hypothesized business capabilities and unresolved product decisions; M08 is synthetic integration, security, load, restore and internal usability testing. Customer research and live pilot approval are separately documented and remain uncompleted without real evidence (G-16).
 - **No speculative overreach:** Native storefront builder is deferred. Custom storefront integrations keep governed APIs; external channels and complex accounting/services/manufacturing remain capability gated.
 
+### 0.2 Product direction and experience contract (v3.4 normative amendment; PROD-034)
+
+**Product definition:** Amibey BusinessOS (CommerceOS engineering identity retained) is a proactive, configurable multi-tenant operating system for small and growing stock-led commerce businesses. **Complete by capability. Simple by experience. Automated by design. Controlled by the owner.** The owner focuses on business rather than continuously operating software. First market focus is social/live sellers and small omnichannel retailers; shops, showrooms and mid-sized/multi-location businesses remain target segments. This is positioning, not validated product-market fit or a change to release gates.
+
+**Independent core modules:** OMS, Product Catalog, Inventory, Purchasing, Social Commerce, POS, Fulfilment, Returns & Exchanges, Payments & Collections, Accounting, Invoices & Billing, Customers/CRM, Employee Management, Analytics, Multi-Branch Management, Integrations & APIs. Complete each within its approved scope. Keep domain ownership and module discoverability; do not force the previously proposed nine-suite grouping. Workspace/onboarding, proactive operations (automation, action center, notifications, approvals), security/settings/data governance, subscriptions/platform admin, and mobile/platform foundations are cross-cutting capabilities or separate surfaces. See derived `../../docs/product/MASTER_FEATURE_INVENTORY.md` and `../../docs/product/FEATURE_TRACEABILITY.csv`.
+
+**PROD-034-A — Single-entry and coordination:** Routine actions should propagate through existing authorized domain commands/events once, not require repeated owner data entry. Design human vs automatic vs approval steps; role-specific work queues; clear next actions; reliable recovery, dedupe, history, source links and freshness. Domain invariants run independently of configurable automation. Do not expand allowlisted actions without approval. Preserve evidence, permission, audit, compensation and money/stock/tenant integrity.
+
+**PROD-034-B — Oversight, not continuous operation:** Owner dashboard focuses on business numbers, actionable exceptions, daily summaries and authorized drill-down; staff receive relevant work and managers approvals. Automation should suggest or coordinate within approved policies, visibly escalate failures, never silently commit purchases/refunds/payouts/payroll or write-offs. No fictitious data, scores or insights. Separate captured, allocated, settled and outstanding money. Estimated contribution is not accounting net profit.
+
+**PROD-034-C — Daily simplicity and completeness:** Essential-first presentation of the existing onboarding steps, familiar labels, sensible configurable defaults, progressive disclosure, role-specific quick actions, accessible forms, mobile/keyboard/scanner workflows, explicit failure and retry. Preserve mandatory activation/verification and all necessary advanced controls. Preserve ADS 1.0 and approved sidebar pending exact repo verification. No hardcoded industry assumptions; presentation preferences cannot change authorization or business truth. Apply `../../docs/product/PROACTIVE_OPERATIONS_AND_UX.md` and `../../docs/design/PRODUCT_UX_AMENDMENT.md` for derived acceptance guidance; master wins conflicts.
+
+**PROD-034-D — Release and scope:** Preserve all P0/P1/P2/F and G/RG gates, work-item IDs, dependencies, approved stack and existing implementation evidence. Customer-value stages are a separate view. Accounting is first-class but current baseline remains operational accounting. Full balanced GL, financial statements, statutory scope and automated payouts require separately approved accounting design (FIN-EXP-01); online-first POS stays binding pending offline evaluation (POS-EXP-01). New mode presets, bulk actions, assignment, recommendations, localization or summary behavior beyond existing contracts require explicit change approval. Future storefront, builder and customer checkout remain deferred; native BusinessOS owns catalog/inventory/orders. No claim that this revision releases functionality.
+
+**PROD-034-E — Evidence:** Specify observable business outcome, human interventions and task completion/time/errors/steps for applicable work; baseline and targets approved before measured claims. Test positive and adverse cross-module coordination, permissions, retries and recovery. Synthetic engineering tests are not real merchant adoption; G-16 remains open. See `../../docs/product/PRODUCT_VISION.md` and `../../docs/product/RELEASE_AND_VALUE_ROADMAP.md` for derived details.
+
+### 0.3 Existing-repository adoption at M02 checkpoint (procedural guidance)
+
+For a repository reported complete through M02, apply the compatibility review in `../../docs/transition/M02_TRANSITION_SPECIFICATION.md` before continuing. The actual tracker, approved amendments, code and evidence determine readiness. Preserve all existing requirements, gates, accepted work and data; use linked approved deltas for confirmed gaps. No changes to release scope or engineering milestone dependencies are implied.
+
 ## 1. Authority, provenance, and change control
 
 ### 1.1 Document hierarchy
 
-1. **This MASTER_BLUEPRINT.md (v3.3 generalized edition)** — highest authority for product scope, invariants, architecture decisions, API principles, delivery gates and acceptance criteria.
+1. **This MASTER_BLUEPRINT.md (v3.4 proactive operations edition)** — highest authority for product scope, invariants, architecture decisions, API principles, delivery gates and acceptance criteria.
 2. **Approved ADR/decision amendments** appended to Section 23 and reflected in this master. New ADR alone does not override this master; update master in same change.
 3. **OpenAPI, migrations, tests and interface design files** — implementation artifacts; must conform to this master. If conflicts arise, block/raise change request; never quietly mutate product intent.
 4. **AGENTS.md and prompts/** — derived implementation instructions, never independently normative.
@@ -644,7 +665,7 @@ Future `apps/storefront` added only in M-F. Do not copy merchant domain logic in
 
 `Requirement IDs | Story / actor | Preconditions | Business invariants | Policy decisions + approver | API/DB/event contract | UX states | Failure/undo cases | Security/tenant scope | Telemetry | Tests/fixtures | Migration/rollback | Feature flag/plan entitlement | Actual execution evidence | Known limitations`.
 
-Agent receives one milestone at a time; before code, list impacted modules and unresolved decisions; implement smallest complete slice, run tests and report truthfully. When master and existing code disagree, surface explicit discrepancy and proposed migration rather than changing master by implication.
+Agent receives one work item at a time; before code, list impacted modules and unresolved decisions; implement smallest complete slice, run tests and report truthfully. When master and existing code disagree, surface explicit discrepancy and proposed migration rather than changing master by implication.
 
 ## 23. Architecture decision register and unresolved gates
 

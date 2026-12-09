@@ -1,4 +1,4 @@
-# CommerceOS v3.3 — One prompt per feature
+# Amibey BusinessOS v3.4 — One prompt per feature
 
 All test businesses are fictional. No external customer validation has occurred. The first 120 prompts are Business OS execution; three MF prompts are future/deferred.
 
@@ -167,3 +167,10 @@ All test businesses are fictional. No external customer validation has occurred.
 121. **[MF.01 — Future native storefront domain contract only](prompts/MF/MF.01.md)** · `DEFERRED — design only after separate future authorization` · Trace `15.4 STR-F01/02`
 122. **[MF.02 — Future visual page builder](prompts/MF/MF.02.md)** · `DEFERRED — design only after separate future authorization` · Trace `15.4 STR-F01`
 123. **[MF.03 — Future customer checkout and channel experience](prompts/MF/MF.03.md)** · `DEFERRED — design only after separate future authorization` · Trace `15.4 STR-F02; INT-009`
+
+
+## v3.4 product direction and revision
+Every one of the 123 original prompts retains its ID, technical contract, risk and sequence and has a v3.4 operational acceptance overlay. See `../../docs/product/FEATURE_TRACEABILITY.csv`; MF remains deferred.
+
+## M02 checkpoint
+All 123 prompt files include conditional checkpoint guidance. Use the [checkpoint review](../../docs/transition/M02_RECONCILIATION_PLAN.md) and [start entry](00_START_HERE.md) before invoking the next work item.

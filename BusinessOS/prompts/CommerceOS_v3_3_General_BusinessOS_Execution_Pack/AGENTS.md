@@ -1,16 +1,16 @@
-# CommerceOS v3.3 — Binding agent rules
+# Amibey BusinessOS v3.4 — Binding agent rules
 
 **Normative authority:** `MASTER_BLUEPRINT.md` in this package. The original v3.0 and v3.1 sources in `archive/` are historical only. The roadmap and `WORK_ITEMS.csv` are derived execution material, and prompt content cannot override master requirements.
 
-**No reference merchants exist.** Do not claim or invent interviews, merchant feedback, live operating data, real UAT, compliance certification, or sector-specific product rules. Build fictional synthetic test fixtures. External validation must remain `PENDING`.
+**No verified reference merchant evidence is supplied.** Do not claim or invent interviews, merchant feedback, live operating data, real UAT, compliance certification, or sector-specific product rules. Build fictional synthetic test fixtures. External validation must remain `PENDING`.
 
 **Scope:** Configurable commerce-oriented Business OS. Stock-tracked goods are the confirmed operational baseline. Non-stock/services, wholesale pricing semantics, manufacturing, regulated goods, multi-currency accounting, other countries' statutory calculations, and native storefront/editor are explicitly capability-gated until approved. Ensure architecture is extensible but do not silently implement unsupported workflows.
 
 **Execution:** one `prompts/<M>/<ID>.md` per work item: read sources, inspect repository, design, implement/test (unless documentation/audit/future), then self-verify and report. STOP on unresolved blocking decisions. For high risk, STOP at design and seek human approval, then resume the same work item after approval. Require independent review and human merge authorization for financial, identity, tenant security, payroll, billing, public API writes and inventory-concurrency flows. Never auto-start the next item.
 
-# CommerceOS v3.0 — Binding Codex / Engineering Agent Instructions
+## Preserved engineering agent invariants
 
-Read `README.md` and **all of `MASTER_BLUEPRINT.md`** before any implementation or rewrite. It is the only product specification authority. Run one milestone prompt per request. The original v2 prompts are superseded; do not implement its storefront-first M4.
+Read the [execution entry](00_START_HERE.md), [README](README.md) and all of the [canonical master](MASTER_BLUEPRINT.md) before implementation or rewrite. It is the only product specification authority. Run one work-item prompt per request; never auto-advance. The original v2 prompts are superseded; do not implement its storefront-first M4.
 
 ## Non-negotiable invariants
 
@@ -37,3 +37,12 @@ Read `README.md` and **all of `MASTER_BLUEPRINT.md`** before any implementation 
 ## Implementation artifact checklist
 
 `requirement IDs → acceptance tests → API DTO/DB constraints → actor/branch permissions → events/idempotency → audit/metrics → frontend states → CI evidence → product/legal gates`.
+
+
+## v3.4 product contract
+Read master §0.2 and `../../docs/product/PROACTIVE_OPERATIONS_AND_UX.md`. Preserve independent complete modules; owner oversight, delegated work, single entry, simple defaults and safe proactive coordination are mandatory within approved scope. Apply work-item-specific operational acceptance from `../../docs/product/FEATURE_TRACEABILITY.csv`. New accounting/offline/bulk/automation capabilities require change approval; no new scope by implication. Preserve actual repository progress and add linked revalidation tasks where needed.
+
+## Existing M02 checkpoint
+When adopting this revision over an existing build, follow `../../docs/transition/M02_TRANSITION_SPECIFICATION.md`; reconcile the 27 prior IDs, synchronize documentation, and apply only approved linked deltas. Preserve original evidence; no automatic replay or advance.
+
+For this checkout, [Prompt 01 adoption review](../../docs/transition/M02_RECONCILIATION_PLAN.md) precedes Prompt 02 ASSESS. Consult the [live tracker](WORK_ITEM_STATUS.csv) and preserve its recorded state. Invoke a later work item only after the checkpoint and original prerequisites permit it and the user separately requests it.

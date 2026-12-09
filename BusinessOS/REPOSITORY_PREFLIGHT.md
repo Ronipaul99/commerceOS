@@ -1,5 +1,7 @@
 # BusinessOS v3.3 repository preflight
 
+> Historical v3.3 startup record. Use the [v3.4 repository adoption audit](docs/transition/REPOSITORY_ADOPTION_AUDIT.md) and [M02 reconciliation plan](docs/transition/M02_RECONCILIATION_PLAN.md) for this checkout's continuation decision.
+
 **Date** 24 November 2026, Asia/Kolkata
 
 **Result** Preflight complete. **BLOCKED** for advancing the v3.3 work-item queue until Product and Architecture reconcile its M00.01 scope and the previously approved ADRs with the v3.3 master.

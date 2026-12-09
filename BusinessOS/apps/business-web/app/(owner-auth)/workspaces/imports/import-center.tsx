@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError, BusinessOSApiClient } from "@businessos/api-client";
 import type { BranchView, ImportIntentInput, ImportJobView, ImportKind, ImportMappingEntry, ImportRowPage, ImportRowStatus } from "@businessos/api-contracts";
@@ -40,6 +40,7 @@ const waiting = (job: ImportJobView) => ["QUARANTINED", "QUEUED", "RUNNING"].inc
 const api = () => new BusinessOSApiClient(window.location.origin, () => "");
 type Context = { workspaceContextVersion: number; csrfToken: string; branches: BranchView[]; name: string };
 type ViewError = { message: string; expired?: boolean; unavailable?: boolean; stale?: boolean };
+type RowResult = { key: string; page: ImportRowPage } | { key: string; error: ViewError };
 
 function viewError(error: unknown): ViewError {
   if (!(error instanceof ApiError)) return { message: "The connection was interrupted. Try again." };
@@ -65,7 +66,8 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
   const [file, setFile] = useState<File>();
   const [job, setJob] = useState<ImportJobView>();
   const [mapping, setMapping] = useState<Record<string, string>>({});
-  const [rows, setRows] = useState<ImportRowPage>();
+  const [rowResult, setRowResult] = useState<RowResult>();
+  const [rowRefresh, setRowRefresh] = useState(0);
   const [filter, setFilter] = useState<ImportRowStatus | "">("");
   const [cursor, setCursor] = useState<string>();
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
@@ -73,9 +75,17 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
   const [reload, setReload] = useState(0);
   const scope = useRef<AbortController | null>(null);
   const phase = useRef<HTMLHeadingElement>(null);
+  const rowRegion = useRef<HTMLDivElement>(null);
   const uploadKey = useRef<string | undefined>(undefined);
   const previewKey = useRef<{ version: number; mapping: string; key: string } | undefined>(undefined);
   const [name, required, optional] = datasets[kind];
+
+  const clearAccess = useCallback((problem: ViewError) => {
+    scope.current?.abort();
+    setContext(undefined); setJob(undefined); setRowResult(undefined); setMapping({}); setFile(undefined);
+    setFilter(""); setCursor(undefined); setNotice(""); setLoading(false); setBusy(false);
+    setError(problem);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,14 +116,18 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
     })();
     const channel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("businessos-workspace-context");
     channel?.addEventListener("message", () => {
-      controller.abort(); setContext(undefined); setJob(undefined); setRows(undefined); setMapping({}); setFile(undefined);
-      setNotice(""); setLoading(false); setBusy(false);
-      setError({ message: "The active workspace changed. Open Import Center from your selected workspace.", unavailable: true });
+      if (!signal.aborted) clearAccess({ message: "The active workspace changed. Open Import Center from your selected workspace.", unavailable: true });
     });
     return () => { controller.abort(); channel?.close(); };
-  }, [initialJob, reload]);
+  }, [initialJob, reload, clearAccess]);
 
   const jobId = job?.id, status = job?.status, version = job?.version;
+  const rowKey = context && jobId && status === "READY"
+    ? JSON.stringify([context.workspaceContextVersion, jobId, version, filter, cursor, rowRefresh])
+    : undefined;
+  const currentRows = rowResult?.key === rowKey ? rowResult : undefined;
+  const rows = currentRows && "page" in currentRows ? currentRows.page : undefined;
+  const rowError = currentRows && "error" in currentRows ? currentRows.error : undefined;
   useEffect(() => {
     if (!jobId || !context || !status || !["QUEUED", "RUNNING", "QUARANTINED"].includes(status)) return;
     const { signal } = scope.current!;
@@ -125,12 +139,12 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
       } catch (failure) {
         if (signal.aborted) return;
         const problem = viewError(failure);
-        setError(problem);
-        if (problem.expired || problem.unavailable) { setJob(undefined); setContext(undefined); setRows(undefined); }
+        if (problem.expired || problem.unavailable) clearAccess(problem);
+        else setError(problem);
       }
     }, 750);
     return () => window.clearInterval(timer);
-  }, [context, jobId, status]);
+  }, [context, jobId, status, clearAccess]);
 
   const phaseJob = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -145,18 +159,26 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
   }, [job]);
 
   useEffect(() => {
-    if (!jobId || status !== "READY" || !context) return;
+    const workspaceSignal = scope.current?.signal;
+    if (!rowKey || !jobId || !context || !workspaceSignal || workspaceSignal.aborted) return;
     const controller = new AbortController();
+    const { signal } = controller;
+    workspaceSignal.addEventListener("abort", () => controller.abort(), { once: true, signal });
     void api().listImportRows(jobId, { status: filter || undefined, cursor }, { workspaceContextVersion: context.workspaceContextVersion,
-      signal: controller.signal }).then(page => setRows(page), failure => {
-      if (!controller.signal.aborted) {
-        const problem = viewError(failure);
-        setError(problem);
-        if (problem.expired || problem.unavailable) { setContext(undefined); setJob(undefined); setRows(undefined); }
+      signal }).then(page => {
+      if (!signal.aborted) setRowResult({ key: rowKey, page });
+    }, failure => {
+      if (signal.aborted) return;
+      if (cursor && failure instanceof ApiError && failure.envelope.code === "INVALID_CURSOR") {
+        setCursor(undefined);
+        return;
       }
+      const problem = viewError(failure);
+      if (problem.expired || problem.unavailable) clearAccess(problem);
+      else setRowResult({ key: rowKey, error: problem });
     });
     return () => controller.abort();
-  }, [context, jobId, status, version, filter, cursor]);
+  }, [context, jobId, rowKey, filter, cursor, clearAccess]);
 
   async function action(operation: (active: Context & { signal: AbortSignal }) => Promise<void>) {
     if (!context || busy || !scope.current || scope.current.signal.aborted) return;
@@ -166,8 +188,8 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
     catch (failure) {
       if (signal.aborted) return;
       const problem = viewError(failure);
-      setError(problem);
-      if (problem.expired || problem.unavailable) { setContext(undefined); setJob(undefined); setRows(undefined); setMapping({}); setFile(undefined); }
+      if (problem.expired || problem.unavailable) clearAccess(problem);
+      else setError(problem);
     } finally { if (!signal.aborted) setBusy(false); }
   }
 
@@ -209,14 +231,27 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
       }
       const next = await api().startImportPreview({ importId: job.id, mapping: entries }, { ...options,
         idempotencyKey: previewKey.current.key, ifMatch: '"' + job.version + '"' });
-      if (!options.signal.aborted) { setRows(undefined); setCursor(undefined); setFilter(""); setJob(next); }
+      if (!options.signal.aborted) {
+        setCursor(undefined); setFilter(""); setJob(next); setRowRefresh(refresh => refresh + 1);
+      }
+    });
+  }
+
+  function reloadImport() {
+    if (!job) return;
+    void action(async options => {
+      const current = await api().getImportJob(job.id, options);
+      if (options.signal.aborted) return;
+      if (current.version !== job.version || current.status !== "READY") setCursor(undefined);
+      setJob(current);
+      setRowRefresh(refresh => refresh + 1);
     });
   }
 
   const uploadable = !job || job.status === "AWAITING_UPLOAD";
   const mappable = job && (job.status === "MAPPING_READY" || job.status === "READY" || job.status === "FAILED" && job.columns.length > 0);
   function reset() {
-    setJob(undefined); setFile(undefined); setRows(undefined); setMapping({}); setFilter(""); setCursor(undefined);
+    setJob(undefined); setFile(undefined); setRowResult(undefined); setMapping({}); setFilter(""); setCursor(undefined);
     setError(undefined); setNotice(""); uploadKey.current = undefined; previewKey.current = undefined; phaseJob.current = undefined;
     window.history.replaceState(null, "", "/workspaces/imports");
   }
@@ -229,10 +264,7 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
       {loading && <p className={styles.notice} role="status">Loading Import Center…</p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       {error && <div className={styles.notice} role="alert">{error.message} {error.expired && <Link href="/sign-in">Sign in</Link>}
-        {error.stale && job && <button type="button" onClick={() => void action(async options => {
-          const current = await api().getImportJob(job.id, options);
-          if (!options.signal.aborted) { setJob(current); setRows(undefined); setCursor(undefined); }
-        })}>Reload import</button>}
+        {error.stale && job && <button type="button" disabled={busy} onClick={reloadImport}>Reload import</button>}
         {!context && !error.expired && !error.unavailable && <button type="button" onClick={() => {
           setError(undefined); setLoading(true); setReload(reload + 1);
         }}>Retry</button>}</div>}
@@ -283,21 +315,30 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
             <div><dt>With warnings</dt><dd>{job.counts.warnings}</dd></div><div><dt>Rejected</dt><dd>{job.counts.rejected}</dd></div></dl>
           <div className={local.actions}>
             <label>Row status<select value={filter} onChange={event => {
-              setRows(undefined); setCursor(undefined); setFilter(event.target.value as ImportRowStatus | "");
+              setCursor(undefined); setFilter(event.target.value as ImportRowStatus | "");
             }}><option value="">All rows</option>{Object.entries(rowLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
             {job.counts.rejected > 0 && <button type="button" disabled={busy} onClick={() => void action(async options => {
               download(await api().downloadImportErrors(job.id, options), "rejected-rows.csv");
             })}>Download rejected rows</button>}
           </div>
-          {!rows ? <p role="status">Loading rows…</p> : rows.items.length ? <ul className={local.rows} aria-label="Preview rows">
+          <div ref={rowRegion} role="region" aria-label="Preview row results" tabIndex={-1}>
+            {rowError ? <div className={local.actions}>
+              <p role="alert">{rowError.stale ? rowError.message : "Preview rows could not be loaded."}</p>
+              <button type="button" disabled={busy} onClick={() => {
+                rowRegion.current?.focus();
+                if (rowError.stale) reloadImport();
+                else setRowRefresh(refresh => refresh + 1);
+              }}>{rowError.stale ? "Reload import" : "Retry loading rows"}</button>
+            </div> : !rows ? <p role="status">Loading rows…</p> : rows.items.length ? <ul className={local.rows} aria-label="Preview rows">
             {rows.items.map(row => <li key={row.rowNumber}><strong>Row {row.rowNumber}</strong><span>{rowLabels[row.status]}</span>
               {Object.keys(row.values).length > 0 && <span>{Object.values(row.values).join(" · ")}</span>}
               {row.issues.length > 0 && <ul>{row.issues.map((issue, index) => <li key={index}>
                 {issue.field ? targetLabel(issue.field) + " · " : ""}{issueLabels[issue.code] ?? targetLabel(issue.code.replaceAll("_", " ").toLowerCase())}</li>)}</ul>}
             </li>)}</ul> : <p>No rows match this filter.</p>}
+          </div>
           <div className={local.actions}>
-            {cursor && <button type="button" onClick={() => { setRows(undefined); setCursor(undefined); }}>First page</button>}
-            {rows?.nextCursor && <button type="button" onClick={() => { setCursor(rows.nextCursor ?? undefined); setRows(undefined); }}>Next page</button>}
+            {cursor && <button type="button" onClick={() => setCursor(undefined)}>First page</button>}
+            {rows?.nextCursor && <button type="button" onClick={() => setCursor(rows.nextCursor ?? undefined)}>Next page</button>}
           </div>
         </div>}
         <div className={local.actions}>
