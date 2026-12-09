@@ -226,7 +226,7 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
                   <button disabled={busy || loading} type="submit">Create draft</button>
                 </form>
               ) : <>
-                <p>Verify with your passkey to create a workspace.</p>
+                <p>Verify with your passkey to create a workspace. <Link href="/account">Set up a passkey</Link> if you’re new.</p>
                 <button type="button" data-variant="primary" disabled={busy || loading} onClick={() => void run(async ({ session }) => {
                   await prove(client(), session.csrfToken);
                   await reload();
@@ -239,7 +239,7 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
               <h2 tabIndex={-1} ref={heading}>{summary?.tenant.displayName ?? "Current workspace"}</h2>
               {summary ? <p>{summary.tenant.status === "DRAFT" ? "Draft workspace" : "Active workspace"}
                 {" · "}{summary.membership.kind === "OWNER" ? "Owner" : "Member"}</p>
-                : <p>{view.page.activeContext ? "Workspace details are updating." : "Select a workspace from the list."}</p>}
+                : <p>{view.page.activeContext ? "Workspace details are updating." : "Choose Open next to a workspace to continue."}</p>}
               {branchSettings && summary && <Link href="/workspaces/branches">Branches and locations</Link>}
               {roleAdministration && summary && <Link href="/workspaces/roles">Roles and permissions</Link>}
               {employees && summary?.membership.kind === "OWNER" && <Link href="/workspaces/team">Team</Link>}
