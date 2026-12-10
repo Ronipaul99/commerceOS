@@ -14,9 +14,9 @@ const client = () => new BusinessOSApiClient(window.location.origin, () => "");
 const channelName = "businessos-workspace-context";
 
 export function Workspaces({ branchSettings = false, roleAdministration = false, businessProfile = false, onboarding = false, importCenter = false,
-  employees = false, auditHistory = false, merchantData = false, stagePilot = false }:
+  employees = false, auditHistory = false, merchantData = false, catalogTaxonomy = false, stagePilot = false }:
   { branchSettings?: boolean; roleAdministration?: boolean; businessProfile?: boolean; onboarding?: boolean; importCenter?: boolean;
-    employees?: boolean; auditHistory?: boolean; merchantData?: boolean; stagePilot?: boolean }) {
+    employees?: boolean; auditHistory?: boolean; merchantData?: boolean; catalogTaxonomy?: boolean; stagePilot?: boolean }) {
   const [view, setView] = useState<View>();
   const [summary, setSummary] = useState<WorkspaceSummary>();
   const [loading, setLoading] = useState(true);
@@ -248,6 +248,7 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
               {businessProfile && summary && <Link href="/workspaces/profile">Business profile</Link>}
               {onboarding && summary?.membership.kind === "OWNER" && <Link href="/workspaces/onboarding">Workspace onboarding</Link>}
               {importCenter && summary?.membership.kind === "OWNER" && <Link href="/workspaces/imports">Import Center</Link>}
+              {catalogTaxonomy && summary?.membership.kind === "OWNER" && <Link href="/workspaces/catalog">Catalog categories</Link>}
             </section>
           </div>
         </div>

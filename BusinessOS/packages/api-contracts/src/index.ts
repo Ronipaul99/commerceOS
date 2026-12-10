@@ -1026,3 +1026,75 @@ export type MerchantPrivacyPage = {
 };
 
 export type MerchantEmptyInput = Record<string, never>;
+
+export type CatalogTranslation = {
+  "locale": string;
+  "label": string;
+};
+
+export type CatalogAttributeType = "TEXT" | "DECIMAL" | "BOOLEAN" | "CHOICE";
+
+export type CatalogAttribute = {
+  "key": string;
+  "label": string;
+  "translations": Array<CatalogTranslation>;
+  "type": CatalogAttributeType;
+  "required": boolean;
+  "unit": string | null;
+  "options": Array<string>;
+};
+
+export type CatalogCategory = {
+  "id": string;
+  "parentId": string | null;
+  "slug": string;
+  "label": string;
+  "translations": Array<CatalogTranslation>;
+  "attributes": Array<CatalogAttribute>;
+};
+
+export type CatalogPreset = {
+  "id": string;
+  "label": string;
+  "attributes": Array<CatalogAttribute>;
+};
+
+export type CatalogDefinition = {
+  "categories": Array<CatalogCategory>;
+  "presets": Array<CatalogPreset>;
+};
+
+export type CatalogExport = {
+  "revision": number;
+  "categories": Array<CatalogCategory>;
+  "presets": Array<CatalogPreset>;
+};
+
+export type CatalogSnapshot = {
+  "revision": number;
+  "canEdit": boolean;
+  "categories": Array<CatalogCategory>;
+  "presets": Array<CatalogPreset>;
+};
+
+export type CatalogRevision = {
+  "revision": number;
+};
+
+export type CatalogValueInput = {
+  "categoryId": string;
+  "revision": number;
+  "itemKind": "STOCK_TRACKED";
+  "values": Record<string, unknown>;
+};
+
+export type CatalogValueIssue = {
+  "key": string;
+  "code": "UNKNOWN_ATTRIBUTE" | "REQUIRED_ATTRIBUTE" | "INVALID_VALUE";
+};
+
+export type CatalogValidation = {
+  "revision": number;
+  "valid": boolean;
+  "issues": Array<CatalogValueIssue>;
+};

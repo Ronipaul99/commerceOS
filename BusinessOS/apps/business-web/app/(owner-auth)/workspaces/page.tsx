@@ -11,5 +11,6 @@ export default function WorkspacesPage() {
     employees={!stagePilot && process.env.BUSINESSOS_EMPLOYEES_FIXTURE_UI === "1"}
     auditHistory={!stagePilot && process.env.BUSINESSOS_AUDIT_HISTORY_FIXTURE_UI === "1"}
     merchantData={!stagePilot && process.env.BUSINESSOS_MERCHANT_EXPORT_FIXTURE_UI === "1"}
+    catalogTaxonomy={process.env.BUSINESSOS_STAGE_GOOGLE_AUTH !== "1" && process.env.BUSINESSOS_CATALOG_TAXONOMY_FIXTURE_UI === "1"}
     businessProfile={!stagePilot && process.env.BUSINESSOS_PROFILE_FIXTURE_UI === "1"} />;
 }

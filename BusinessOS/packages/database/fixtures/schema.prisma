@@ -357,6 +357,51 @@ model OwnerAudit {
   @@map("identity_audit")
 }
 
+model CatalogTaxonomy {
+  tenantId String @id @map("tenant_id") @db.Uuid
+  revision Int
+  presets Json
+  tenant WorkspaceTenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  categories CatalogTaxonomyCategory[]
+  commands CatalogTaxonomyCommand[]
+
+  @@map("catalog_taxonomies")
+}
+
+model CatalogTaxonomyCategory {
+  tenantId String @map("tenant_id") @db.Uuid
+  id String @db.Uuid
+  parentId String? @map("parent_id") @db.Uuid
+  slug String @db.VarChar(64)
+  treePath String @map("tree_path") @db.VarChar(296)
+  definition Json
+  taxonomy CatalogTaxonomy @relation(fields: [tenantId], references: [tenantId], onDelete: Restrict, onUpdate: Restrict)
+  parent CatalogTaxonomyCategory? @relation("CatalogTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  children CatalogTaxonomyCategory[] @relation("CatalogTree")
+
+  @@id([tenantId, id])
+  @@unique([tenantId, slug], map: "catalog_taxonomy_slug")
+  @@index([tenantId, parentId], map: "catalog_taxonomy_categories_parent")
+  @@index([tenantId, treePath], map: "catalog_taxonomy_categories_path")
+  @@map("catalog_taxonomy_categories")
+}
+
+model CatalogTaxonomyCommand {
+  tenantId String @map("tenant_id") @db.Uuid
+  membershipId String @map("membership_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  key String @db.VarChar(128)
+  fingerprint String @db.VarChar(64)
+  revision Int
+  requestId String @map("request_id") @db.VarChar(64)
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  taxonomy CatalogTaxonomy @relation(fields: [tenantId], references: [tenantId], onDelete: Restrict, onUpdate: Restrict)
+  membership WorkspaceMembership @relation(fields: [tenantId, membershipId, userId], references: [tenantId, id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, membershipId, key])
+  @@map("catalog_taxonomy_commands")
+}
+
 model WorkspaceTenant {
   id String @id @db.Uuid
   displayName String @map("display_name") @db.VarChar(120)
@@ -368,6 +413,7 @@ model WorkspaceTenant {
   branches ConfiguredBranch[]
   profileProposals BusinessProfileProposal[]
   onboarding OnboardingFlow?
+  catalogTaxonomy CatalogTaxonomy?
 
   fixture_import_entities fixture_import_entities[]
   employees               employees[]
@@ -407,6 +453,7 @@ model WorkspaceMembership {
   onboardingCommands OnboardingCommand[]
   onboardingActivations OnboardingActivationAudit[]
   importJobs ImportJob[]
+  catalogTaxonomyCommands CatalogTaxonomyCommand[]
 
   fixture_opening_movements fixture_opening_movements[]
   import_commit_audit       import_commit_audit[]
