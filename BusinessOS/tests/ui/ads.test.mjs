@@ -281,7 +281,7 @@ test("ADS 1.0 workspace settings reflow with a verified Owner and native Postgre
       ["/workspaces/branches", "No branches are available", "branches"],
       ["/workspaces/roles", "Assign a role", "roles"],
       ["/workspaces/profile", "No business profile is effective yet.", "business-profile"],
-      ["/workspaces/onboarding", "Owner and business", "onboarding"],
+      ["/workspaces/onboarding", "Business details", "onboarding"],
       ["/recover", "Recover access", "recovery"],
     ];
     for (const [path, ready, name] of routes) {
