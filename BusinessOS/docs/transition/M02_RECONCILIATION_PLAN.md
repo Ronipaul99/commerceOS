@@ -1,0 +1,116 @@
+# M00–M02 reconciliation · Prompt 02 ASSESS
+
+**Review status** 9 December 2026 IST. The owner approved v3.4 documentation adoption and prompt synchronization and authorized ASSESS. The Product Experience Amendment review adds two proposed screen refinements. TR-M02-001 is implemented and locally verified. All other proposed adjustments await individual approval.
+
+[27-item disposition matrix](M00_M02_RECONCILIATION_MATRIX.csv) · [Baseline verification](M02_ASSESSMENT_EVIDENCE.md) · [Canonical v3.4 Master Blueprint](../../prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/MASTER_BLUEPRINT.md) · [Adoption audit](REPOSITORY_ADOPTION_AUDIT.md)
+
+## Assessment outcome
+
+| Disposition | Items | Outcome |
+| --- | --- | --- |
+| `DOC_ONLY` | M00.01–M00.06 | Keep the RG0-reviewed planning and approval evidence. Link existing artifacts to v3.4 handoffs, safeguards and synthetic usability checks through TR-M02-003. |
+| `RETAIN_VERIFIED` | M01.01, M01.03, M01.04, M01.06 | Retain app boundaries, typed API, schema and transaction tooling and outbox/replay foundation within recorded verification scope. |
+| `UX_DELTA` | M02.02, M02.06, M02.09 | Prioritize draft setup (TR-M02-004) and unresolved readiness checks (TR-M02-002), and clarify Team access recovery (TR-M02-005). |
+| `ENGINEERING_DELTA` | M02.07 | Fix reproducible preview-row failure and reload state through TR-M02-001. Keep existing parsing, upload, mapping and posting boundaries. |
+| `REVALIDATION_ONLY` | M01.02, M01.05, M01.07–M01.10, M02.01, M02.03–M02.05, M02.10–M02.11 | Compliant capabilities observed in scoped source and recorded evidence. Confirm candidate-level functional or gate evidence listed in the matrix. |
+| `BLOCKED` | M02.08 | The synthetic adapter provides local append-only movements and durable approval, retry and reversal. Hosted authoritative stock posting depends on the correct domain-owned adapter, M03.05 and scoped approvals. |
+| `NOT_APPLICABLE_WITH_REASON` | None | All 27 existing work items have a checkpoint disposition. Individual checks may be inapplicable to a particular surface or environment. |
+
+The live tracker still has all M00 rows `NOT_STARTED`, mixed M01 statuses and all eleven M02 rows `IN_REVIEW`. The matrix keeps these recorded values and blockers intact. RG0 evidence covers the original six planning decisions. M01.02 and M01.08 have historical fixture passes despite live tracker blockers. M01.09 has passing release rehearsal evidence, and M01.10 has scoped Oracle staging approval and integrated PR ancestry despite its tracker status. The M01 milestone signoff SHA cited in the closeout remains unresolved. Record any approved tracker reconciliation separately. [RG0](../RG0_SIGNOFF.md) · [M02 closeout](../M02_CLOSEOUT.md) · [Live tracker](../../prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/WORK_ITEM_STATUS.csv)
+
+## Proposed adjustment tasks
+
+### TR-M02-001 · Restore Import Center preview-row recovery
+
+**Status** Approved and implemented for local verification on 9 December 2026 IST. Connected PostgreSQL and Redis verification remains pending. [Implementation evidence and rollback](deltas/TR-M02-001/VERIFICATION.md)
+
+**Owner and reviewers** Web engineering with QA and Security review for workspace scope. **Risk** Moderate client state and async scope risk. Legacy M02.07, `OWN-004`, PROD-034-A/C and the ADS loading, error and recovery requirements.
+
+**Observed difference** A transient rows response of HTTP 503 leaves the current job visible with an alert and “Loading rows…” indefinitely. No row retry action is offered. In a separate synthetic conflict scenario, selecting **Reload import** fetched the same READY job/version, cleared displayed rows and did not issue a new row request. The row request count held at 3 and the pane returned to “Loading rows…”. The effect depends on workspace context, job ID, status, version, filter and cursor. Clearing rows with the same dependency values leaves it idle. These are reproducible client behaviors under isolated response fixtures. Their frequency in hosted operations is unknown. [Import Center source, row effect and Reload handler](<../../apps/business-web/app/(owner-auth)/workspaces/imports/import-center.tsx>) · [Browser evidence](M02_ASSESSMENT_EVIDENCE.md#responsive-and-recovery-evidence)
+
+**Implementation impact** Scope the change to `apps/business-web/app/(owner-auth)/workspaces/imports/import-center.tsx`, its CSS module if spacing or focus requires it, and the owning `tests/imports/browser.test.mjs` regression. Keep distinguishable row loading, loaded-empty and failed states, an explicit retry for the same selection, and a row refresh when **Reload import** succeeds even if the server version matches. Keep current filter when valid, return to the first page if the previous cursor is obsolete and cancel or disregard older responses after a new request, workspace switch, denial or unmount. Preserve API errors, context revision, job idempotency, existing uploads and mapping. No DB migration, backend DTO, permissions, events or write behavior is proposed.
+
+**Acceptance and tests**
+
+- A transient network or 5xx failure ends the loading state and exposes a keyboard-operable retry. Retry returns the authorized current rows with the same applicable filter and no extra upload or preview writes.
+- A same-version Reload fetches a fresh row page or visibly retains valid rows while refreshing. The newer-version case uses only rows for the newer preview. Empty rows have their own message.
+- Pending work for Tenant A cannot render after switching to Tenant B, revocation or expired session. A 401/403 remains a cleared session or permission outcome. Sort, pagination, field mapping and rejected-row download retain existing behavior.
+- Add focused cases to M027-06 for failed row read, recovery at unchanged version, filter/cursor behavior and late response. Rerun M027-01–05, M027-06 and applicable boundary/replay regression for M02.08 with synthetic fixtures. Verify at 320/390, 768 and 1440 and confirm error, focus and progress announcements.
+
+**Dependencies and rollback** Existing API only. Native connected verification needs approved disposable PostgreSQL and Redis/BullMQ or an already qualified equivalent fixture environment. Read-only Chromium failure injection can test the client first. Revert only the approved UI/test change or restore the prior compatible web build. Existing preview records, mappings and receipt/audit data remain valid. No replay of writes is needed.
+
+### TR-M02-002 · Put unresolved onboarding checks first
+
+**Status** Proposed, pending explicit approval. **Owner and reviewers** Product, Design and Web QA, with the original readiness boundary reviewed by API/Security. **Risk** Low UI risk with activation eligibility regression coverage required. Legacy M02.06, `OWN-002/003/007`, PROD-034-C.
+
+**Observed difference** The readiness review renders required checks in original step order as equal-weight controls. At 390 px with three verified checks, all three completed actions precede every unresolved action. The long first-product label wraps away from its “Setup needed” status. Verified progress and the four-step presentation already exist. Chromium confirmed that the initial load error recovers through **Reload**. [Readiness list](<../../apps/business-web/app/(owner-auth)/workspaces/onboarding/onboarding.tsx>) · [Onboarding layout](<../../apps/business-web/app/(owner-auth)/workspaces/onboarding/onboarding.module.css>) · [Evidence](M02_ASSESSMENT_EVIDENCE.md#responsive-and-recovery-evidence)
+
+**Implementation impact** Update the existing readiness list in `onboarding.tsx` and `onboarding.module.css` under the onboarding route. Present unresolved required checks before verified checks. Keep each status within its own row under reflow, retain verified details and link to the same existing step or authorized settings target. Use server-backed statuses and the existing text to distinguish setup needed, correction and unavailable without introducing invented paths. Keep current order within each group and use existing tokens and focus styles. Existing draft, save, optional skip, failure handling, readiness evidence, passkey and activation logic stay in place. No DTO, database, event, permission or workflow change is proposed.
+
+**Acceptance and tests**
+
+- With mixed required states, the first actionable unresolved row precedes verified rows, all ten checks are represented, correct focus moves to the existing actionable step and text status remains associated at 320/390, 768 and 1440.
+- All passing, mixed and unavailable states retain count and reason clarity. Existing progress, optional tasks, resume, conflicts and activation blockers are preserved. The UI never reports a later owning module as ready on presentation alone.
+- Extend the presentation assertion in M026-06 for ordering and focus. Rerun M026-01–05 against the unchanged API rules, including missing attestation, unauthorized staff, stale selection, idempotency and privileged activation. Record desktop/mobile snapshots and keyboard inspection.
+
+**Dependencies and rollback** Product and Design confirm the presentation within ADS 1.0. The readiness refinement uses the current onboarding surface. Revert the presentation change or restore the prior compatible web build. Saved drafts, eligibility and accepted activation history need no migration or repair.
+
+### TR-M02-003 · Attach v3.4 trace to the original M00 decision packet
+
+**Status** Proposed, pending explicit approval. **Owner and reviewers** Product, Architecture, Security and QA for their respective M00 evidence. **Risk** Low documentation and evidence provenance risk. Legacy M00.01–M00.06, PROD-034-A–E.
+
+**Observed difference and impact** The original RG0 packet predates PROD-034. The adopted product docs provide journey and module summaries. The M00 review artifacts need a cross-reference so reviewers can trace each role and exception to its authorized command owner, approval and synthetic regression. Append a companion cross-reference under `docs/transition/` or extend this review plan, using `docs/product/PROACTIVE_OPERATIONS_AND_UX.md`, the feature trace and the M00 planning artifacts as sources. Preserve the original RG0-reviewed files and digests, including their historical gate decisions. No runtime, migration or queue change.
+
+**Acceptance and tests** Each of the six M00 rows links to an existing assumption, ownership/invariant/access/decision or QA artifact and its relevant v3.4 rule. Show who handles the action, the authorization or approval boundary, and where evidence is due for applicable flows. Record measurement methods in synthetic terms, with baseline and targets pending validation. Validate six links and original RG0 hashes. The document does not assert customer validation or new gate closure.
+
+**Dependencies and rollback** Confirm documentary scope with the M00 review owners. Revert the companion text if required, preserving review records and previously approved planning artifacts.
+
+### TR-M02-004 · Prioritize the selected Owner draft’s setup action
+
+**Status** Proposed for individual approval. **Work item** M02.02 (OWN-001 and §16.2), with the existing M02.06 route as the handoff. **Risk** Low presentation risk with tenant, role and entitlement regression checks. **Reviewers** Product, Design and Web QA.
+
+**Confirmed gap** The workspace selector renders **Create a draft** before the selected draft’s actions. **Workspace onboarding** appears as a standard link alongside other settings even when the Owner has selected a draft and onboarding is enabled. This order was visible in the captured 390 px Owner fixture. The intended frequent action is to continue the selected draft. [Workspace implementation](<../../apps/business-web/app/(owner-auth)/workspaces/workspaces.tsx>) · [Assessment screenshot](../../.turbo/m02-assess/workspaces-390.png)
+
+**Impact and acceptance** Give the existing setup link primary emphasis for the currently selected, authorized Owner draft when onboarding is enabled. Use a familiar label such as **Continue setup** and keep draft creation and all current settings actions reachable. When no workspace is selected, the view is loading, access is denied, the active tenant changes or onboarding is disabled, preserve valid existing states and suppress any stale setup action. Staff and active-workspace paths retain their existing scope. Use current workspace summary and feature visibility. API, schema, tenant selection and activation contracts stay in their existing scope.
+
+**Verification and rollback** Extend the existing workspace browser coverage for selected draft, no draft, switch, disabled onboarding and Staff. Check task order and keyboard focus at mobile, tablet and desktop sizes. Restore the prior workspace presentation if needed. Workspace IDs and saved onboarding data require no rollback.
+
+### TR-M02-005 · Distinguish Team access denial from passkey verification
+
+**Status** Proposed for individual approval. **Work item** M02.09 (WF-001 and OWN-003), PROD-034-C. **Risk** Moderate client-state and permissions presentation risk. **Reviewers** Web engineering, QA and Security.
+
+**Confirmed gap** The Team UI maps every HTTP 403 to **Verify with a passkey**. The employee service also returns 403 when Team is disabled for the tenant, including for an elevated Owner. An entitlement denial therefore offers a recovery action that cannot restore access. The code path is confirmed from the client mapper and employee service. Connected browser confirmation is pending. [Team failure state](<../../apps/business-web/app/(owner-auth)/workspaces/team/team.tsx>) · [Employee service](../../apps/api/src/employees/service.ts)
+
+**Impact and acceptance** Keep the existing passkey action for a known session that needs elevation. For a generic 403, use safe access-denied or feature-unavailable messaging and an authorized workspace recovery path. Use verified session information or existing explicit responses to distinguish expiration and step-up. Preserve clearing of stale employee, invitation and selection data after denial or workspace changes. The employee service remains authoritative for Owner, entitlement, branch and role checks. No new error envelope, provider, grant or role is proposed.
+
+**Verification and rollback** Cover unelevated Owner, elevated-but-unentitled Owner, Staff denial, session expiry and scope loss in Team browser coverage, and rerun the existing native permissions checks in an approved fixture environment. Verify accessible alert text and reachable keyboard action. Revert only the proposed Team presentation and its regression tests. No employee or invitation data migration is needed.
+
+## Product Experience Amendment screen review
+
+| Current scope | Review disposition |
+| --- | --- |
+| M00 and M01 platform foundations | Apply the experience and shared component requirements during applicable work. Continue existing evidence and approval checks; no new M00 screen or platform UI work is implied. |
+| Sign-in, recovery and account | Retain the approved Amibey authentication visuals and existing verified flows. Candidate-level provider and recovery verification remains in M02.01. |
+| Workspaces and onboarding | Apply the approved review process to TR-M02-004 and the existing TR-M02-002. Preserve the ten server-backed steps and all readiness checks. |
+| Branches, roles and business profile | Keep existing scoped actions and protected controls. This pass established no additional presentation change for these screens. Candidate-level entitlement, grant and review evidence remains due. |
+| Import preview and commit | TR-M02-001 is implemented and locally verified. Connected verification remains pending. Preserve the explicit preview/commit boundary and existing M02.08 hosted authority blocker. |
+| Team, audit history, and data/privacy | Team’s access recovery is TR-M02-005. Retain the existing audit and privacy workflow surfaces within their scope, with the original candidate and release verification still due. |
+| Sidebar v1.0 | Preserve the approved pattern and the current surfaces. Verify the exact reference and labels before proposing a sidebar implementation adjustment. |
+
+[Approved Product Experience Amendment](../design/PRODUCT_UX_AMENDMENT.md) · [27-item review matrix](M00_M02_RECONCILIATION_MATRIX.csv)
+
+## Blocked decisions and regression gates
+
+| Open checkpoint decision | Evidence required before making the affected claim |
+| --- | --- |
+| Exact M01 signoff evidence | Reconcile the unavailable closeout SHA with archived signoff, scope and the ancestry of the actual tested candidate. Record the explicit outcome and approvers with the newer M01 delivery records. |
+| RG1 and hosted feature coverage | Security and QA record the gate decision for an identified candidate. Use PR #4 approval and successful release CI as pipeline evidence. Add candidate-bound Tenant A/B and branch results, privileged MFA, staff grant and revoke, audit and scope, and applicable hosted onboarding/import/egress evidence. G-01 hosted linking evidence, G-07 branch entitlement, G-11 recovery and G-12 retention remain scoped separately. |
+| M02.08 / M03.05 and complete SC-01 | Retain fixture preview/commit and approved local opening-stock history. Inventory and Architecture need an authorized domain-owned posting path and migration/compatibility review under existing scope. Use authoritative pricing, payments, inventory, test sale and receipt according to the original scenario. Record the setup/import segment separately from those pending dependencies. |
+| Sidebar artifact and product expansion | Product and Design must attach the exact approved seven-group reference and surface/entitlement scope. The local prototype and workspace links remain the observed reference. FIN-EXP-01, POS-EXP-01, UX-EXP-01/02/03, OPS-EXP-01 and GROWTH-EXP-01 retain their decisions and separate approval. |
+| Native PostgreSQL/Redis regression | This host did not have an available Docker engine. Use an isolated native test environment, rerun migration apply/status/drift and old-data preservation, context/security and queue replay, M02 feature acceptance and integrated browser workflows. Keep hosted preparation and approval outside ASSESS. [Regression matrix](M02_ASSESSMENT_EVIDENCE.md#regressions-due-before-checkpoint-verification) |
+
+### Navigation reference
+
+Sidebar v1.0 remains the approved pattern, including seven parent groups, direct child links, group-level expansion, fixed header and plan footer, and independently scrolling navigation. The standalone sample-data overview illustrates five domain groupings and a collapse action. The authenticated workspace reviewed in Chromium has capability-filtered workspace actions. The exact approved seven-group asset, label order and target surface still need repository confirmation before any sidebar implementation comparison. [ADS shell](../design/DESIGN_SYSTEM.md#3-shell-and-navigation) · [Standalone overview](../design/businessos-overview.html)
+
+The next authorized action is review of these specific proposals and evidence. If approved, invoke only the selected `APPLY_DELTA TR-M02-###`. Checkpoint verification follows applicable approved deltas and original gates. M03.01 remains conditional on verified checkpoint readiness and a separate request. [Prompt 02](02_RECONCILE_EXISTING_BUILD.md)

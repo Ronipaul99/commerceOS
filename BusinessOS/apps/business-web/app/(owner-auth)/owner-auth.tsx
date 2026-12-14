@@ -119,9 +119,9 @@ export function OwnerGoogleConflict() {
 }
 
 export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = false, passwordAdded = false,
-  initialEmail = "", googleSignup = false }:
+  initialEmail = "", googleSignup = false, openWorkspaceList = false }:
   { mode: Mode; stageGoogleOnly?: boolean; stagePassword?: boolean; passwordAdded?: boolean;
-    initialEmail?: string; googleSignup?: boolean }) {
+    initialEmail?: string; googleSignup?: boolean; openWorkspaceList?: boolean }) {
   const { run, pending, message, setMessage, actionFailed } = useAction();
   const [email, setEmail] = useState(initialEmail);
   const [challenge, setChallenge] = useState<EmailChallenge>();
@@ -204,7 +204,11 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
       if (!challengeId) { await start(); return; }
       const { next } = await auth().verifyOwnerEmail({ challengeId, code: String(code) });
       if (next === "RECOVERY_PROOF") { setRecovery(true); setFeedbackField(undefined); return; }
-      window.location.assign(next === "ACCOUNT" ? "/account" : "/sign-in?result=recovered");
+      if (next === "ACCOUNT") {
+        window.location.assign(mode === "LOGIN" && openWorkspaceList ? "/workspaces" : "/account");
+      } else {
+        window.location.assign("/sign-in?result=recovered");
+      }
     });
   }
   async function google() {

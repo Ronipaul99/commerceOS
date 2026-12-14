@@ -1,6 +1,12 @@
-# BusinessOS
+# Amibey BusinessOS
 
-The M01.01 workspace provides independent application shells for the BusinessOS SaaS foundation. See the [v3.3 M01.01 prompt](prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/prompts/M01/M01.01.md) for work-item scope.
+Amibey BusinessOS is a proactive operating system for small and growing stock-led businesses. **Complete by capability. Simple by experience. Automated by design. Controlled by the owner.** The initial market focus is social and live sellers and small omnichannel retailers.
+
+- [Product direction](docs/product/PRODUCT_VISION.md) · [Feature inventory](docs/product/MASTER_FEATURE_INVENTORY.md) · [Design system](docs/design/DESIGN_SYSTEM.md)
+- [Canonical v3.4 Master Blueprint](prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/MASTER_BLUEPRINT.md) · [Engineering roadmap](prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/ENGINEERING_EXECUTION_ROADMAP.md) · [Execution entry](prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/00_START_HERE.md)
+- [M02 closeout](docs/M02_CLOSEOUT.md) · [v3.4 adoption review](docs/transition/M02_RECONCILIATION_PLAN.md) · [Live tracker](prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/WORK_ITEM_STATUS.csv)
+
+The repository contains six independently deployable apps and the M02 identity, workspace and setup implementation. Work-item evidence identifies the synthetic fixtures and hosted pilots that were exercised. The M02 adoption review is pending.
 
 ## Run locally
 
@@ -32,7 +38,7 @@ Run `node infra/local/manage.mjs up` with a local Docker engine and Compose v2. 
 
 - `packages/config` provides the shared strict TypeScript presets.
 - `packages/design-tokens` provides platform-independent visual tokens. `packages/ui-web` consumes them in web components and exports its stylesheet.
-- `packages/api-contracts` and `packages/api-client` reserve typed public package entry points for M01.03.
+- `packages/api-contracts` and `packages/api-client` provide the checked-in OpenAPI contract, generated types and typed clients for the implemented APIs.
 - `pnpm lint:boundaries` checks the dependency graph. Apps consume shared package entry points. Domain modules expose their public interface through their `index.ts`. The check rejects direct imports of private implementation files, imports between apps, and circular dependencies.
 
 The foundation shells require no credentials or backing services. The [v3.3 RG0 record](docs/RG0_SIGNOFF.md) and [ADR-024](docs/adr/ADR-024.md) cover the approved design and toolchain. The POS shell serves a web app manifest and icons. Register operations and transaction flows belong to later work items.

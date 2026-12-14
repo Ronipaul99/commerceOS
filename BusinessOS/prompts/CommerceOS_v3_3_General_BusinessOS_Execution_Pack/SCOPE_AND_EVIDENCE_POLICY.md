@@ -1,4 +1,4 @@
-# CommerceOS v3.3 — Scope and evidence policy
+# Amibey BusinessOS v3.4 — Scope and evidence policy
 
 ## Product target
 CommerceOS is a modular, multi-tenant Business OS intended to accommodate different **commerce-oriented** organizations without presuming any reference business. The initial source blueprint is strongly oriented toward inventory-led transactions, but organization and customer domains must not hardcode a particular business vertical.
@@ -21,3 +21,7 @@ CommerceOS is a modular, multi-tenant Business OS intended to accommodate differ
 
 ## Architecture
 Preserve locked existing NestJS/Node.js/TypeScript modular-monolith, Postgres/Prisma, Redis/BullMQ, outbox/inbox and Expo choices. New technology choices must be approved through ADR-024/G-18 rather than silently treated as final.
+
+
+## v3.4 product direction and revision
+Product direction: prioritize social/live sellers and small omnichannel retailers for initial validation; retain other small/growing stock-led businesses. Complete independent modules and simplify daily work. No full accounting engine or authoritative offline POS until separately approved; no changes to G/RG gates or future storefront. Target market is not verified demand.

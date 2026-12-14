@@ -11,3 +11,7 @@ Read actual v3.0 master, v3.1 execution roadmap/work-item list/release gates, v3
 **Technology:** Node/NestJS/Postgres/Prisma/Redis/BullMQ and outbox preserved. ADR-024/G-18 holds unfinalized UI/auth/testing/provider choices until approval.
 
 Originals under `archive/` are historical and explicitly superseded by `MASTER_BLUEPRINT.md` in the pack.
+
+## v3.4 repository adoption
+
+The [repository adoption audit](../../docs/transition/REPOSITORY_ADOPTION_AUDIT.md) records the live checkout, upstream source, approval differences and evidence. The v3.4 transition pack at its sibling path is a source snapshot. The master in this directory carries forward the repository's approved sections 23.4 and 23.5 and is the sole active master.

@@ -30,5 +30,6 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
   );
   return <OwnerSignIn mode="LOGIN" stageGoogleOnly={stageGoogleOnly}
     stagePassword={stagePassword}
+    openWorkspaceList={!stageGoogleOnly && process.env.BUSINESSOS_WORKSPACES_FIXTURE_UI === "1"}
     passwordAdded={result === "password-added"} />;
 }

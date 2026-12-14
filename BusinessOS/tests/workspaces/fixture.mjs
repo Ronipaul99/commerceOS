@@ -31,7 +31,7 @@ export function databaseAdapter(db) {
   };
 }
 
-async function seed(db, identity, key, userId, elevated) {
+export async function seedWorkspaceSession(db, identity, key, userId, elevated) {
   const sessionId = randomUUID();
   const identityId = randomUUID();
   const now = Date.now();
@@ -59,7 +59,7 @@ async function seed(db, identity, key, userId, elevated) {
 }
 
 export async function withWorkspaceFixture({ origin, probes = [], testUpgrade = false, branchPolicy, rolePolicy,
-  profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy, merchantExportPolicy }, run) {
+  profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy, merchantExportPolicy, catalogPolicy }, run) {
   const nodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "test";
   try {
@@ -107,12 +107,12 @@ export async function withWorkspaceFixture({ origin, probes = [], testUpgrade = 
             exchange: async () => undefined,
           },
           passkeys: { register: async () => undefined, verify: async () => undefined },
-        }, probes, branchPolicy, rolePolicy, profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy, merchantExportPolicy);
+        }, probes, branchPolicy, rolePolicy, profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy, merchantExportPolicy, catalogPolicy);
         app = result.app;
         await app.listen(0, "127.0.0.1");
         await run({
           app, db, dbPort, identity: result.identity, version, localDatabase: fixture, ensureUnavailable: value => { unavailable = value; },
-          session: (user, elevated = true) => seed(db, result.identity, keys.jwt, user, elevated),
+          session: (user, elevated = true) => seedWorkspaceSession(db, result.identity, keys.jwt, user, elevated),
         });
       } finally {
         try { if (app) await app.close(); }

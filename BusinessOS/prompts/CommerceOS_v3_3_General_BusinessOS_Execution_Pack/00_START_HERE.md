@@ -1,13 +1,7 @@
-# CommerceOS v3.3 — First Codex invocation
+# Amibey BusinessOS v3.4 execution entry
 
-You are configuring an engineering project for a general-purpose commerce Business OS. No reference merchants exist. Do not invent observations, customer signoff or sector-specific rules.
+The existing BusinessOS repository is at the M02 transition checkpoint. Review the [adoption diff](../../docs/transition/ADOPTION_DIFF_SUMMARY.md), [repository audit](../../docs/transition/REPOSITORY_ADOPTION_AUDIT.md) and [reconciliation plan](../../docs/transition/M02_RECONCILIATION_PLAN.md). After adoption approval, the next invocation is [Prompt 02 in ASSESS mode](../../docs/transition/02_RECONCILE_EXISTING_BUILD.md#invocation-modes).
 
-1. Read `README.md`, `MASTER_BLUEPRINT.md`, `SCOPE_AND_EVIDENCE_POLICY.md`, `AGENTS.md`, `ENGINEERING_EXECUTION_ROADMAP.md`, `MILESTONE_GATES.md`, `TECHNOLOGY_DECISIONS.md`, `WORK_ITEMS.csv`, and `UNIFIED_PROMPT_STANDARD.md`.
-2. Inspect repository status, existing apps/source, git history, any approved ADRs, toolchain and test environment. Describe findings truthfully. Do not state that no code exists without verifying.
-3. Confirm single normative master and no accidental older duplicate. Flag conflicting assumptions in older docs.
-4. Produce a proposed (not automatically approved) `ADR-024` for the remaining technology choices: web architecture, UI, client state, forms/validation, tests, auth, security, cloud and deployment. Preserve existing locked stack.
-5. Enumerate remaining G-01…G-18 decisions and which work items truly block on them. Do not choose a legal rule, tax, subscription price or provider without approval.
-6. Initialize `WORK_ITEM_STATUS.csv` from this package if absent. Do not modify statuses or invent test evidence for unfinished work.
-7. Explain how to run M00.01. DO NOT implement the application, DO NOT run M00.01 automatically, DO NOT proceed to M01.
+Before any authorized work item, read the [canonical Master Blueprint](MASTER_BLUEPRINT.md), [agent rules](AGENTS.md), [scope and evidence policy](SCOPE_AND_EVIDENCE_POLICY.md), [technology decisions](TECHNOLOGY_DECISIONS.md), [engineering roadmap](ENGINEERING_EXECUTION_ROADMAP.md), [milestone gates](MILESTONE_GATES.md) and [unified prompt standard](UNIFIED_PROMPT_STANDARD.md). Locate the exact work-item definition, sequence, live status and prompt. Apply the [product UX contract](../../docs/product/PROACTIVE_OPERATIONS_AND_UX.md) and [ADS 1.0](../../docs/design/DESIGN_SYSTEM.md) as applicable. Inspect the approved ADRs, existing code, migrations, contracts and tests.
 
-Output `REPOSITORY_PREFLIGHT.md` with actual inspected paths, environment results, conflicts, decision blockers, and precise next prompt path `prompts/M00/M00.01.md`.
+Use [live status](WORK_ITEM_STATUS.csv), scoped approvals and exact-revision evidence together. M00–M02 remain under checkpoint review. M03.01 is the first conditional continuation candidate after the checkpoint and original prerequisites are satisfied. A separate user invocation is required to advance. MF remains deferred.

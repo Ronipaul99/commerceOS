@@ -5,6 +5,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
 import { test } from "node:test";
+import { URL } from "node:url";
 import { seedBrowserMember, withWorkspaceBrowser } from "../workspaces/browser-fixture.mjs";
 import { authority, importFixture, withImportWorker } from "./fixtures.mjs";
 
@@ -34,10 +35,76 @@ test("M027-06: browser upload, mapping, preview, download and resume", { timeout
       await page.getByLabel("Name", { exact: true }).selectOption({ label: "Display name" });
       await page.getByRole("button", { name: "Run dry run" }).press("Enter");
       await page.getByRole("heading", { name: "Preview ready" }).waitFor();
-      await page.getByRole("list", { name: "Preview rows" }).getByText("Row 3", { exact: true }).waitFor();
+      const previewRows = page.getByRole("list", { name: "Preview rows" });
+      const rowRequests = /\/api\/v1\/imports\/[^/]+\/rows(?:\?|$)/;
+      await previewRows.getByText("Row 3", { exact: true }).waitFor();
+
+      const recoveryWrites = [];
+      const trackWrites = request => {
+        if (new URL(request.url()).pathname.startsWith("/api/v1/imports/") && request.method() !== "GET") {
+          recoveryWrites.push(request.method());
+        }
+      };
+      page.on("request", trackWrites);
+      await page.route(rowRequests, route => route.fulfill({ status: 503 }), { times: 1 });
       await page.getByLabel("Row status").selectOption("REJECTED");
-      await page.getByRole("list", { name: "Preview rows" }).getByText("Row 3", { exact: true }).waitFor();
-      assert.equal(await page.getByRole("list", { name: "Preview rows" }).getByText("Row 2", { exact: true }).count(), 0);
+      const rowRegion = page.getByRole("region", { name: "Preview row results" });
+      await rowRegion.getByRole("alert").getByText("Preview rows could not be loaded.").waitFor();
+      assert.equal(await rowRegion.getByText("Loading rows…").count(), 0);
+      const retry = page.waitForResponse(response => rowRequests.test(response.url()) && response.ok());
+      await rowRegion.getByRole("button", { name: "Retry loading rows" }).press("Enter");
+      assert.equal(new URL((await retry).url()).searchParams.get("status"), "REJECTED");
+      await previewRows.getByText("Row 3", { exact: true }).waitFor();
+
+      await page.route(/\/api\/v1\/imports\/[^/]+\/errors$/, route => route.fulfill({ status: 409 }), { times: 1 });
+      await page.getByRole("button", { name: "Download rejected rows" }).press("Enter");
+      const reload = page.waitForResponse(response => rowRequests.test(response.url()) && response.ok());
+      await page.getByRole("button", { name: "Reload import" }).press("Enter");
+      assert.equal(new URL((await reload).url()).searchParams.get("status"), "REJECTED");
+      await previewRows.getByText("Row 3", { exact: true }).waitFor();
+      assert.equal(await previewRows.getByText("Row 2", { exact: true }).count(), 0);
+
+      const singleRowPage = route => {
+        const url = new URL(route.request().url());
+        url.searchParams.set("limit", "1");
+        return route.continue({ url: url.href });
+      };
+      await page.route(rowRequests, singleRowPage);
+      await page.getByLabel("Row status").selectOption("");
+      await previewRows.getByText("Row 2", { exact: true }).waitFor();
+      const nextPage = page.getByRole("button", { name: "Next page" });
+      await page.route(rowRequests, route => route.fulfill({ status: 503 }), { times: 1 });
+      const failedPage = page.waitForResponse(response => rowRequests.test(response.url()) && response.status() === 503);
+      await nextPage.click();
+      const failedCursor = new URL((await failedPage).url()).searchParams.get("cursor");
+      assert.ok(failedCursor);
+      const retryPage = page.waitForResponse(response => rowRequests.test(response.url()) && response.ok());
+      await rowRegion.getByRole("button", { name: "Retry loading rows" }).press("Enter");
+      assert.equal(new URL((await retryPage).url()).searchParams.get("cursor"), failedCursor);
+      await previewRows.getByText("Row 3", { exact: true }).waitFor();
+      await page.unroute(rowRequests, singleRowPage);
+
+      const acceptedQuery = /\/api\/v1\/imports\/[^/]+\/rows\?.*\bstatus=ACCEPTED\b/;
+      const delayed = Promise.withResolvers(), release = Promise.withResolvers(), finished = Promise.withResolvers();
+      await page.route(acceptedQuery, async route => {
+        delayed.resolve();
+        await release.promise;
+        try {
+          await route.fulfill({ json: { items: [{ rowNumber: 2, status: "ACCEPTED", values: { sku: "A-1" }, issues: [] }], nextCursor: null } });
+        }
+        finally { finished.resolve(); }
+      }, { times: 1 });
+      try {
+        await page.getByLabel("Row status").selectOption("ACCEPTED");
+        await delayed.promise;
+        await page.getByLabel("Row status").selectOption("REJECTED");
+        await previewRows.getByText("Row 3", { exact: true }).waitFor();
+      } finally { release.resolve(); }
+      await finished.promise;
+      assert.equal(await previewRows.getByText("Row 2", { exact: true }).count(), 0);
+      assert.deepEqual(recoveryWrites, []);
+      page.off("request", trackWrites);
+
       const downloading = page.waitForEvent("download");
       await page.getByRole("button", { name: "Download rejected rows" }).press("Enter");
       assert.equal((await downloading).suggestedFilename(), "rejected-rows.csv");

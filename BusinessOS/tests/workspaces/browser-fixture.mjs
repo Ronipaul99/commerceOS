@@ -41,7 +41,7 @@ export async function seedBrowserMember(fixture, tenant, session, kind) {
   return id;
 }
 
-export async function withWorkspaceBrowser(t, { path, flags, ...options }, run) {
+export async function withWorkspaceBrowser(t, { path, flags, fixtureFactory = withWorkspaceFixture, ...options }, run) {
   const browserModule = process.env.M0202_PLAYWRIGHT_MODULE;
   if (!browserModule) return t.skip("Set M0202_PLAYWRIGHT_MODULE to the installed Playwright entrypoint.");
   const { chromium } = await import(pathToFileURL(resolve(browserModule)).href);
@@ -76,7 +76,7 @@ export async function withWorkspaceBrowser(t, { path, flags, ...options }, run) 
       req.pipe(upstream);
     });
     const origin = "https://127.0.0.1:" + await listen(proxy);
-    await withWorkspaceFixture({ origin, ...options }, async fixture => {
+    await fixtureFactory({ origin, ...options }, async fixture => {
       apiPort = fixture.app.getHttpServer().address().port;
       browser = await chromium.launch({ headless: true });
       async function open(actor) {

@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>BusinessOS · Overview design</title>
+    <link rel="stylesheet" href="tokens.css">
+    <style>
+      @font-face { font-family: Inter; src: url('../../packages/ui-web/src/fonts/inter-variable.woff2') format('woff2'); font-display: swap; font-weight: 100 900; }
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; background: var(--ads-canvas); color: var(--ads-text); font: 400 var(--ads-type-body)/var(--ads-line-body) var(--ads-font); }
+      button, input, select { font: inherit; }
+      button, summary, select { cursor: pointer; }
+      a { color: var(--ads-primary-pressed); text-decoration: none; }
+      button { color: inherit; }
+      :where(button, a, summary, input, select, [tabindex]):focus-visible { outline: 2px solid var(--ads-focus); outline-offset: 3px; }
+      :where(h1, h2, h3, p, dl, dd, ul, ol) { margin: 0; }
+      ul, ol { list-style: none; padding: 0; }
+      [hidden] { display: none !important; }
+      .skip { position: fixed; inset: var(--ads-space-4) auto auto var(--ads-space-4); z-index: 100; transform: translateY(-200%); background: var(--ads-surface); padding: var(--ads-space-3); border-radius: var(--ads-radius-control); }
+      .skip:focus { transform: none; }
+      .icon { inline-size: 20px; block-size: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      .icon.small { inline-size: 16px; block-size: 16px; }
+      .layout { --rail: var(--ads-sidebar); min-block-size: 100dvh; padding-inline-start: var(--rail); }
+      .layout[data-collapsed] { --rail: var(--ads-sidebar-collapsed); }
+      .sidebar { position: fixed; inset: 0 auto 0 0; inline-size: var(--rail); display: flex; flex-direction: column; background: var(--ads-surface); border-inline-end: 1px solid var(--ads-border); }
+      .brand { min-block-size: var(--ads-topbar); display: flex; align-items: center; gap: var(--ads-space-2); padding-inline: var(--ads-space-5); color: var(--ads-text); }
+      .brand-mark { inline-size: 26px; block-size: 23px; flex: 0 0 auto; }
+      .wordmark { display: grid; font-size: var(--ads-type-panel); line-height: 1.05; font-weight: 760; letter-spacing: -.035em; }
+      .wordmark small { color: var(--ads-text-secondary); font-size: var(--ads-type-caption); font-weight: 600; letter-spacing: 0; margin-block-start: var(--ads-space-1); }
+      .nav { flex: 1; overflow-y: auto; padding: var(--ads-space-2) var(--ads-space-3) var(--ads-space-4); scrollbar-width: thin; }
+      .nav-group + .nav-group { margin-block-start: var(--ads-space-4); }
+      .nav-caption { display: block; margin: 0 0 var(--ads-space-1) var(--ads-space-2); color: var(--ads-text-muted); font-size: var(--ads-type-caption); font-weight: 650; }
+      .nav a { position: relative; display: flex; align-items: center; gap: var(--ads-space-3); min-block-size: var(--ads-control); padding-inline: var(--ads-space-3); border-radius: var(--ads-radius-control); color: var(--ads-text-secondary); font-weight: 545; }
+      .nav a:hover { background: var(--ads-surface-subtle); color: var(--ads-text); }
+      .nav a[aria-current='page'] { background: var(--ads-primary-soft); color: var(--ads-primary-pressed); font-weight: 650; }
+      .nav a[aria-current='page']::before { position: absolute; inset: var(--ads-space-2) auto var(--ads-space-2) 0; content: ''; inline-size: 3px; background: var(--ads-primary); border-radius: var(--ads-radius-round); }
+      .nav a .end { margin-inline-start: auto; color: var(--ads-text-muted); }
+      .sidebar-footer { border-block-start: 1px solid var(--ads-border); padding: var(--ads-space-2) var(--ads-space-3); }
+      .sidebar-footer button { inline-size: 100%; justify-content: start; }
+      [data-collapsed] .sidebar .wordmark, [data-collapsed] .sidebar .nav-label, [data-collapsed] .sidebar .nav-caption, [data-collapsed] .sidebar .end { display: none; }
+      [data-collapsed] .sidebar .brand, [data-collapsed] .sidebar .nav a, [data-collapsed] .sidebar-footer button { justify-content: center; padding-inline: 0; }
+      [data-collapsed] .sidebar-footer .icon { transform: rotate(180deg); }
+      .topbar { position: sticky; inset-block-start: 0; z-index: var(--ads-z-sticky); min-block-size: var(--ads-topbar); display: flex; align-items: center; justify-content: space-between; gap: var(--ads-space-4); padding-inline: var(--ads-space-8); background: var(--ads-surface); border-block-end: 1px solid var(--ads-border); }
+      .toolbar { display: flex; align-items: center; gap: var(--ads-space-2); min-inline-size: 0; }
+      .toolbar.end { justify-content: end; }
+      .button { display: inline-flex; justify-content: center; align-items: center; gap: var(--ads-space-2); min-block-size: var(--ads-control); padding: 0 var(--ads-space-3); border: 1px solid var(--ads-border); border-radius: var(--ads-radius-control); background: var(--ads-surface); color: var(--ads-text); font-weight: 600; text-align: start; }
+      .button:hover { background: var(--ads-surface-subtle); }
+      .button.primary { color: var(--ads-on-primary); background: var(--ads-primary); border-color: var(--ads-primary); }
+      .button.primary:hover { background: var(--ads-primary-hover); border-color: var(--ads-primary-hover); }
+      .button.ghost { border-color: transparent; color: var(--ads-text-secondary); background: transparent; }
+      .button.ghost:hover { background: var(--ads-surface-subtle); color: var(--ads-text); }
+      .button.icon-button { padding: 0; inline-size: var(--ads-control); flex: 0 0 auto; }
+      .button.text-button { padding-inline: var(--ads-space-1); min-block-size: var(--ads-touch); }
+      .menu-trigger, .mobile-only { display: none !important; }
+      .workspace-initials, .avatar { display: grid; place-items: center; font-size: var(--ads-type-caption); font-weight: 680; flex: 0 0 auto; }
+      .workspace-initials { inline-size: 27px; block-size: 27px; border-radius: var(--ads-radius-status); background: var(--ads-primary-soft); color: var(--ads-primary-pressed); }
+      .avatar { inline-size: 34px; block-size: 34px; border-radius: var(--ads-radius-round); background: var(--ads-primary-soft); color: var(--ads-primary-pressed); border: 1px solid var(--ads-border); }
+      .workspace-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .topbar .separator { inline-size: 1px; block-size: 24px; flex: 0 0 1px; background: var(--ads-border); }
+      .breadcrumb { display: flex; align-items: center; gap: var(--ads-space-2); white-space: nowrap; color: var(--ads-text-secondary); font-size: var(--ads-type-caption); }
+      .scope { position: relative; color: var(--ads-text-secondary); }
+      .search { min-inline-size: 192px; justify-content: flex-start; color: var(--ads-text-secondary); }
+      kbd { margin-inline-start: auto; padding-inline: var(--ads-space-1); border: 1px solid var(--ads-border); border-radius: var(--ads-radius-status); font: 500 var(--ads-type-caption)/1.5 var(--ads-font); color: var(--ads-text-muted); white-space: nowrap; }
+      .notifications { position: relative; }
+      .notifications::after { content: ''; position: absolute; inset: 8px 8px auto auto; inline-size: 8px; block-size: 8px; border-radius: var(--ads-radius-round); border: 2px solid var(--ads-surface); background: var(--ads-primary); }
+      details { position: relative; min-inline-size: 0; }
+      summary { list-style: none; }
+      summary::-webkit-details-marker { display: none; }
+      .menu { position: absolute; z-index: var(--ads-z-overlay); inset: calc(100% + var(--ads-space-2)) auto auto 0; min-inline-size: 208px; max-inline-size: min(270px, calc(100vw - 32px)); padding: var(--ads-space-1); background: var(--ads-surface); border: 1px solid var(--ads-border); border-radius: var(--ads-radius-card); box-shadow: var(--ads-shadow-overlay); }
+      .menu.right { inset-inline: auto 0; }
+      .menu button { display: flex; align-items: center; justify-content: space-between; gap: var(--ads-space-3); inline-size: 100%; min-block-size: var(--ads-touch); padding-inline: var(--ads-space-3); background: transparent; border: 0; border-radius: var(--ads-radius-control); text-align: start; }
+      .menu button:hover, .menu button[aria-pressed='true'] { background: var(--ads-primary-soft); color: var(--ads-primary-pressed); }
+      .menu p { padding: var(--ads-space-2) var(--ads-space-3); color: var(--ads-text-secondary); }
+      main { max-inline-size: 1600px; margin-inline: auto; padding: var(--ads-space-8); }
+      .page-head { display: flex; align-items: end; justify-content: space-between; gap: var(--ads-space-4); margin-block-end: var(--ads-space-6); }
+      .page-head h1 { font-size: var(--ads-type-page); line-height: var(--ads-line-page); font-weight: 650; letter-spacing: -.035em; }
+      .page-head p { margin-block-start: var(--ads-space-1); color: var(--ads-text-secondary); }
+      .page-actions { display: flex; align-items: center; gap: var(--ads-space-2); }
+      .page-actions .button { white-space: nowrap; }
+      .panel, .metric { min-inline-size: 0; background: var(--ads-surface); border: 1px solid var(--ads-border); border-radius: var(--ads-radius-card); }
+      .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ads-space-4); margin-block-end: var(--ads-space-5); }
+      .metric { position: relative; display: grid; align-content: start; gap: var(--ads-space-2); padding: var(--ads-space-4); }
+      .metric-label { display: flex; justify-content: space-between; align-items: center; gap: var(--ads-space-1); color: var(--ads-text-secondary); font-size: var(--ads-type-body); line-height: var(--ads-line-body); font-weight: 550; }
+      .metric-icon, .task-icon { display: grid; place-items: center; inline-size: 34px; block-size: 34px; flex: 0 0 auto; background: var(--ads-primary-soft); color: var(--ads-primary-pressed); border-radius: var(--ads-radius-control); }
+      .metric-icon.good { color: var(--ads-success); background: var(--ads-success-soft); }
+      .metric-icon.warn, .task-icon.warn { color: var(--ads-warning); background: var(--ads-warning-soft); }
+      .metric-icon.neutral, .task-icon.neutral { color: var(--ads-neutral); background: var(--ads-neutral-soft); }
+      .metric-value { margin-block-start: var(--ads-space-1); font-size: var(--ads-type-kpi); line-height: var(--ads-line-kpi); font-weight: 650; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+      .metric-caption { color: var(--ads-text-secondary); font-size: var(--ads-type-caption); }
+      .positive { color: var(--ads-success); font-weight: 630; margin-inline-end: var(--ads-space-1); }
+      .overview-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: var(--ads-space-5); align-items: start; }
+      .overview-grid > * { min-inline-size: 0; }
+      .overview-grid + .overview-grid { margin-block-start: var(--ads-space-5); }
+      .panel { overflow: clip; }
+      .panel-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--ads-space-3); padding: var(--ads-space-4) var(--ads-space-5); }
+      .panel-heading h2 { font-size: var(--ads-type-section); line-height: var(--ads-line-section); font-weight: 630; letter-spacing: -.02em; }
+      .panel-heading p { margin-block-start: var(--ads-space-1); color: var(--ads-text-secondary); }
+      .panel-detail { color: var(--ads-text-secondary); font-size: var(--ads-type-caption); font-weight: 550; text-align: end; }
+      .legend { display: inline-flex; align-items: center; gap: var(--ads-space-2); white-space: nowrap; }
+      .legend::before { content: ''; inline-size: 8px; block-size: 8px; border-radius: var(--ads-radius-status); background: var(--ads-primary); }
+      .chart { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: var(--ads-space-2) var(--ads-space-5) var(--ads-space-5); column-gap: var(--ads-space-3); }
+      .chart-axis { display: flex; flex-direction: column; justify-content: space-between; padding-block-end: var(--ads-space-6); color: var(--ads-text-muted); font-size: var(--ads-type-caption); line-height: .8; font-variant-numeric: tabular-nums; }
+      .plot { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); height: 210px; }
+      .gridlines { position: absolute; inset: 0 0 var(--ads-space-6); display: grid; grid-template-rows: repeat(4, 1fr) 0; pointer-events: none; }
+      .gridlines span { border-block-start: 1px solid var(--ads-border); }
+      .day { z-index: 1; min-inline-size: 0; display: grid; grid-template-rows: 1fr var(--ads-space-6); justify-items: center; align-items: end; }
+      .bar { position: relative; width: min(46%, 46px); height: var(--height); min-height: 4px; padding: 0; border: 1px solid var(--ads-primary); border-block-end: 0; border-radius: var(--ads-space-1) var(--ads-space-1) 0 0; background: var(--ads-primary-soft); }
+      .bar:hover, .bar:focus-visible { background: var(--ads-primary-hover); }
+      .day:last-child .bar { background: var(--ads-primary); }
+      .bar span { display: none; position: absolute; z-index: 2; inset: auto 50% calc(100% + var(--ads-space-1)) auto; transform: translateX(50%); color: var(--ads-on-primary); background: var(--ads-text); font-size: var(--ads-type-caption); white-space: nowrap; padding: var(--ads-space-1) var(--ads-space-2); border-radius: var(--ads-radius-status); }
+      .bar:hover span, .bar:focus-visible span { display: block; }
+      .day > span { align-self: end; color: var(--ads-text-secondary); font-size: var(--ads-type-caption); white-space: nowrap; }
+      .task-list { padding-inline: var(--ads-space-5); }
+      .task-list li + li { border-block-start: 1px solid var(--ads-border); }
+      .task { display: flex; align-items: center; gap: var(--ads-space-3); inline-size: 100%; background: transparent; color: var(--ads-text); border: 0; padding: var(--ads-space-3) 0; text-align: start; }
+      .task:hover strong { color: var(--ads-primary-pressed); }
+      .task > span:nth-child(2) { flex: 1; }
+      .task strong, .task small { display: block; }
+      .task small, .table-secondary { color: var(--ads-text-secondary); font-size: var(--ads-type-caption); }
+      .panel-footer { border-block-start: 1px solid var(--ads-border); padding: var(--ads-space-1) var(--ads-space-5); }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; text-align: start; font-variant-numeric: tabular-nums; }
+      th, td { padding: var(--ads-space-3) var(--ads-space-4); border-block-start: 1px solid var(--ads-border); text-align: start; }
+      th { background: var(--ads-canvas); color: var(--ads-text-secondary); font-size: var(--ads-type-caption); font-weight: 630; white-space: nowrap; }
+      td strong, td small { display: block; }
+      th:last-child, td:last-child { text-align: end; }
+      .status { display: inline-flex; gap: var(--ads-space-1); align-items: center; color: var(--ads-info); background: var(--ads-info-soft); border-radius: var(--ads-radius-status); padding: 2px var(--ads-space-2); font-size: var(--ads-type-caption); font-weight: 650; white-space: nowrap; }
+      .status.success { color: var(--ads-success); background: var(--ads-success-soft); }
+      .status.warning { color: var(--ads-warning); background: var(--ads-warning-soft); }
+      .status.neutral { color: var(--ads-neutral); background: var(--ads-neutral-soft); }
+      .activity-list { padding: 0 var(--ads-space-5) var(--ads-space-4); }
+      .activity-list li { display: flex; align-items: flex-start; gap: var(--ads-space-3); padding-block: var(--ads-space-3); }
+      .activity-list li + li { border-block-start: 1px solid var(--ads-border); }
+      .activity-list .icon { color: var(--ads-text-muted); }
+      .activity-list p { color: var(--ads-text-secondary); font-size: var(--ads-type-caption); }
+      .setup { max-inline-size: 760px; }
+      .setup .panel-heading { align-items: center; flex-wrap: wrap; }
+      .setup-list { padding: 0 var(--ads-space-5) var(--ads-space-4); }
+      .setup-list li { border-block-start: 1px solid var(--ads-border); }
+      .setup-list .task { min-block-size: 56px; }
+      .section-links { padding: 0 var(--ads-space-5) var(--ads-space-5); display: grid; gap: var(--ads-space-2); }
+      .section-links .button { justify-content: space-between; }
+      dialog { color: var(--ads-text); border: 1px solid var(--ads-border); border-radius: var(--ads-radius-panel); box-shadow: var(--ads-shadow-overlay); max-inline-size: min(460px, calc(100% - 32px)); inline-size: 100%; padding: var(--ads-space-5); }
+      dialog::backdrop { background: color-mix(in srgb, var(--ads-text) 38%, transparent); }
+      .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ads-space-3); margin-block-end: var(--ads-space-3); }
+      .dialog-head h2 { font-size: var(--ads-type-section); }
+      .dialog-content { display: grid; gap: var(--ads-space-3); }
+      .dialog-content p { color: var(--ads-text-secondary); }
+      .dialog-content label { display: grid; gap: var(--ads-space-1); font-weight: 550; }
+      .dialog-content :is(input, select) { min-block-size: var(--ads-touch); inline-size: 100%; padding: 0 var(--ads-space-3); background: var(--ads-surface); color: var(--ads-text); border: 1px solid var(--ads-control-border); border-radius: var(--ads-radius-control); }
+      .dialog-content form { display: grid; gap: var(--ads-space-3); }
+      .dialog-results a { display: flex; min-block-size: var(--ads-touch); align-items: center; gap: var(--ads-space-3); padding-inline: var(--ads-space-2); border-radius: var(--ads-radius-control); }
+      .dialog-results a:hover { background: var(--ads-primary-soft); }
+      .toast { position: fixed; z-index: var(--ads-z-toast); inset: auto var(--ads-space-4) var(--ads-space-4) auto; max-width: calc(100% - 32px); padding: var(--ads-space-3) var(--ads-space-4); background: var(--ads-success-soft); border: 1px solid var(--ads-border); color: var(--ads-success); border-radius: var(--ads-radius-control); box-shadow: var(--ads-shadow-card); font-weight: 600; }
+      .signed-out { width: min(100% - 32px, 416px); margin: var(--ads-space-16) auto; padding: var(--ads-space-6); display: grid; gap: var(--ads-space-3); }
+      .signed-out h1 { font-size: var(--ads-type-section); line-height: var(--ads-line-section); }
+      @media (max-width: 1100px) { .search { min-inline-size: 0; } .search kbd { display: none; } .overview-grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); } }
+      @media (max-width: 960px) {
+        .layout, .layout[data-collapsed] { padding-inline-start: 0; }
+        .sidebar { display: none; }
+        .menu-trigger { display: inline-flex !important; }
+        .topbar, main { padding-inline: var(--ads-space-5); }
+        .breadcrumb { display: none; }
+        .drawer { margin: 0; inset: 0 auto 0 0; inline-size: min(300px, 90vw); max-inline-size: none; max-block-size: none; block-size: 100%; padding: 0; border-radius: 0; }
+        .drawer[open] { display: flex; flex-direction: column; }
+        .drawer header { display: flex; align-items: center; justify-content: space-between; padding-inline-end: var(--ads-space-3); border-block-end: 1px solid var(--ads-border); }
+        .drawer .nav a { min-block-size: var(--ads-touch); }
+      }
+      @media (max-width: 690px) {
+        .topbar { gap: var(--ads-space-1); padding-inline: var(--ads-space-2); }
+        .toolbar { gap: 2px; }
+        .topbar .separator, .topbar .branch, .topbar .help, .desktop-only { display: none !important; }
+        .mobile-only { display: flex !important; }
+        .topbar .button { min-block-size: var(--ads-touch); }
+        .topbar .icon-button { inline-size: var(--ads-touch); }
+        .search { inline-size: var(--ads-touch); padding-inline: 0; justify-content: center; border-color: transparent; }
+        .workspace-label { max-inline-size: clamp(84px, 28vw, 160px); }
+        main { padding: var(--ads-space-5) var(--ads-space-4); }
+        .page-head { align-items: start; flex-direction: column; margin-block-end: var(--ads-space-4); }
+        .page-actions { inline-size: 100%; justify-content: space-between; }
+        .page-actions .button { min-block-size: var(--ads-touch); }
+        .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ads-space-3); }
+        .metric { padding: var(--ads-space-3); }
+        .metric-icon { width: 26px; height: 26px; }
+        .metric-value { font-size: var(--ads-type-section); line-height: var(--ads-line-section); }
+        .overview-grid { grid-template-columns: minmax(0, 1fr); gap: var(--ads-space-4); }
+        .panel-heading, .chart { padding-inline: var(--ads-space-4); }
+        .task-list, .activity-list, .panel-footer { padding-inline: var(--ads-space-4); }
+        .overview-grid .action-center { grid-row: 1; }
+        th, td { padding-inline: var(--ads-space-2); }
+        th:first-child, td:first-child { padding-inline-start: var(--ads-space-3); }
+      }
+      @media (max-width: 359px) {
+        #workspace-picker summary { gap: var(--ads-space-1); padding-inline: var(--ads-space-2); }
+        .workspace-initials { display: none; }
+        .workspace-label { max-inline-size: 24vw; }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+      <symbol id="logo" viewBox="114 114 2010 1595"><path fill="#1040f2" d="M941 222c73-104 217-132 324-62 110 71 139 213 65 318L552 1594c-73 104-219 128-325 66-107-62-135-200-67-303L941 222Z M1327 681c70-108 218-110 288-9l454 657c75 108 51 248-50 320-102 75-247 59-326-46l-169-237c-93-125-281-113-376-11-38 40-43 79-83 104-52 31-146 42-196-9-31-32-35-72-7-110l465-659Z"/></symbol>
+    </svg>
+    <div class="layout" id="layout">
+      <aside class="sidebar" aria-label="BusinessOS sidebar">
+        <a class="brand" href="#overview" aria-label="Amibey BusinessOS overview"><svg class="brand-mark" aria-hidden="true"><use href="#logo"/></svg><span class="wordmark">Amibey<small>BusinessOS</small></span></a>
+        <nav class="nav" aria-label="Main navigation" id="sidebar-nav"></nav>
+        <div class="sidebar-footer"><button class="button ghost" id="collapse" type="button" aria-label="Collapse sidebar" aria-expanded="true"><span id="collapse-icon"></span><span class="nav-label">Collapse sidebar</span></button></div>
+      </aside>
+      <header class="topbar">
+        <div class="toolbar">
+          <button class="button ghost icon-button menu-trigger" type="button" data-dialog="navigation" aria-label="Open navigation" aria-haspopup="dialog" data-icon="menu"></button>
+          <details id="workspace-picker"><summary class="button"><span class="workspace-initials" id="workspace-initials" aria-hidden="true">HR</span><span class="workspace-label" id="workspace-label">Harbor Retail</span><span data-icon="chevron-down" data-small></span></summary>
+            <div class="menu"><p>Sample workspaces</p><button data-workspace="retail" aria-pressed="true">Harbor Retail</button><button data-workspace="setup" aria-pressed="false">New workspace</button></div>
+          </details>
+          <div class="separator" aria-hidden="true"></div>
+          <details class="branch" id="branch-picker"><summary class="button ghost scope"><span data-icon="pin" data-small></span><span id="branch-label">All branches</span><span data-icon="chevron-down" data-small></span></summary>
+            <div class="menu"><button data-branch="all" aria-pressed="true">All branches</button><button data-branch="main" aria-pressed="false">Main branch</button></div>
+          </details>
+          <nav class="breadcrumb" id="breadcrumbs" aria-label="Breadcrumb" hidden></nav>
+        </div>
+        <div class="toolbar end">
+          <button type="button" class="button search" data-dialog="search" aria-label="Search navigation" aria-haspopup="dialog"><span data-icon="search" data-small></span><span class="desktop-only">Search</span><kbd>Ctrl K</kbd></button>
+          <button type="button" class="button ghost icon-button notifications" data-dialog="notifications" data-icon="bell" aria-label="Notifications" aria-haspopup="dialog"></button>
+          <button type="button" class="button ghost icon-button help" data-dialog="help" data-icon="help" aria-label="Help" aria-haspopup="dialog"></button>
+          <details><summary class="button ghost icon-button" aria-label="Account menu"><span class="avatar" aria-hidden="true">AO</span></summary>
+            <div class="menu right"><p>Alex, workspace owner</p><button data-dialog="account">My account</button><button data-dialog="security">Security</button><button class="mobile-only" data-dialog="branch">Branch</button><button class="mobile-only" data-dialog="help">Help</button><button data-dialog="sign-out">Sign out</button></div>
+          </details>
+        </div>
+      </header>
+      <main id="main" tabindex="-1"></main>
+    </div>
+    <section class="panel signed-out" id="signed-out" hidden><h1>Preview session ended</h1><button class="button primary" type="button" data-resume>Return to preview</button></section>
+    <dialog class="drawer" id="navigation" aria-labelledby="drawer-label">
+      <header><a class="brand" href="#overview" id="drawer-label" aria-label="Amibey BusinessOS navigation"><svg class="brand-mark" aria-hidden="true"><use href="#logo"/></svg><span class="wordmark">Amibey<small>BusinessOS</small></span></a><button class="button icon-button ghost" data-close aria-label="Close navigation" data-icon="close"></button></header>
+      <nav class="nav" aria-label="Mobile navigation" id="drawer-nav"></nav>
+    </dialog>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <header class="dialog-head"><h2 id="dialog-title"></h2><button class="button icon-button ghost" type="button" data-close aria-label="Close" data-icon="close"></button></header>
+      <div class="dialog-content" id="dialog-content"></div>
+    </dialog>
+    <p class="toast" role="status" id="notice" hidden></p>
+    <script>
+      'use strict';
+      const icons = {
+        home: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+        tasks: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 5V3h6v2m-7 8 2 2 6-6"/>', sales: '<path d="M3 4h2l2.5 12H19l2-8H6m3 12h.01m8 0h.01"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/>',
+        catalog: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16m4-10h5m-5 4h5"/>', users: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m4-10a3 3 0 0 0-2-5m4 15v-2a4 4 0 0 0-3-4"/>',
+        box: '<path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm-9 5 9 5 9-5m-9 5v8M7.5 5.5l9 5"/>', truck: '<path d="M1.5 5h13v12h-13zm13 5h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
+        money: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-6 5h3"/>', people: '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m-5 6h2m-10 0h18"/>',
+        chart: '<path d="M4 3v17h17m-13-4v-4m5 4V8m5 8V5"/>', bolt: '<path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.7l.1.1-1.4 1.4-.1-.1a1.6 1.6 0 0 0-1.7-.3 1.6 1.6 0 0 0-1 1.5v.2h-2v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.7.3l-.1.1-1.4-1.4.1-.1a1.6 1.6 0 0 0 .3-1.7 1.6 1.6 0 0 0-1.5-1H8v-2h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.7l-.1-.1 1.4-1.4.1.1a1.6 1.6 0 0 0 1.7.3 1.6 1.6 0 0 0 1-1.5V6.5h2v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.7-.3l.1-.1 1.4 1.4-.1.1a1.6 1.6 0 0 0-.3 1.7 1.6 1.6 0 0 0 1.5 1h.2v2h-.2a1.6 1.6 0 0 0-1.4 1Z" transform="translate(-2 -1) scale(1.02)"/>',
+        panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/>', pin: '<path d="M20 10c0 5-8 10-8 10s-8-5-8-10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+        search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>', bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1.3.6-1 1.5-1 2m0 3h.01"/>',
+        calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>', plus: '<path d="M12 5v14M5 12h14"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>', menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+        'chevron-down': '<path d="m6 9 6 6 6-6"/>', 'chevron-right': '<path d="m9 6 6 6-6 6"/>', right: '<path d="M4 12h15m-6-6 6 6-6 6"/>', check: '<path d="m5 12 4 4L19 6"/>',
+        arrow: '<path d="M7 17 17 7m-8 0h8v8"/>', stock: '<path d="M7 7h10m-8-4h6M4 7h16l1 14H3l1-14Z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+      };
+      const icon = (name, small = false) => `<svg class="icon${small ? ' small' : ''}" viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
+      const groups = [
+        ['Workspace', [['overview', 'Overview', 'home'], ['action', 'Action Center', 'tasks']]],
+        ['Sell', [['sales', 'Sales', 'sales'], ['catalog', 'Catalog', 'catalog'], ['customers', 'Customers', 'users']]],
+        ['Operate', [['inventory', 'Inventory', 'box'], ['purchasing', 'Purchasing', 'truck'], ['money', 'Money', 'money'], ['people', 'People', 'people']]],
+        ['Grow', [['insights', 'Insights', 'chart'], ['automations', 'Automations', 'bolt']]],
+        ['Admin', [['settings', 'Settings', 'settings']]]
+      ];
+      const modulePages = {
+        sales: ['Orders', 'Quotes', 'Fulfilment', 'Returns', 'POS sessions'], catalog: ['Products', 'Categories and attributes', 'Price lists', 'Import Center'],
+        customers: ['Customer directory', 'Enquiries', 'Follow-ups'], inventory: ['Stock by location', 'Stock ledger', 'Transfers', 'Stock counts', 'Adjustments'],
+        purchasing: ['Suppliers', 'Purchase orders', 'Receiving'], money: ['Collections', 'Invoices', 'Cashbook', 'Expenses'], people: ['Team', 'Invitations', 'Roles and branch access'],
+        insights: ['Sales reports', 'Inventory reports', 'Collections reports'], automations: ['Rules', 'Run history'],
+        settings: ['Business profile', 'Branches and registers', 'Security', 'Audit history', 'Data and privacy']
+      };
+      const snapshots = {
+        all: { sales: 48240, orders: 38, stock: 7, dues: 12680, packing: 5, payments: 3, chart: [26300, 31800, 28500, 35700, 33100, 41600, 48240] },
+        main: { sales: 32600, orders: 24, stock: 4, dues: 8940, packing: 3, payments: 2, chart: [15100, 21800, 19500, 23400, 21300, 28400, 32600] }
+      };
+      const orders = [
+        { id: '1042', contact: 'Sample customer A', branch: 'Main branch', value: 3420, status: 'To pack', tone: 'warning' },
+        { id: '1041', contact: 'Sample customer B', branch: 'Main branch', value: 1850, status: 'Paid', tone: 'success' },
+        { id: '1040', contact: 'Sample customer C', branch: 'East branch', value: 5280, status: 'Payment due', tone: 'info' }
+      ];
+      const steps = ['Business details', 'Billing profile', 'First location', 'Review setup'];
+      const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+      const state = { workspace: 'retail', branch: 'all', period: 'today', setup: 1 };
+      const main = document.querySelector('main');
+      const dialog = document.querySelector('#dialog');
+      const drawer = document.querySelector('#navigation');
+      const activeGroups = () => state.workspace === 'setup' ? groups.filter(([group]) => ['Workspace', 'Admin'].includes(group)) : groups;
+      const route = () => location.hash.slice(1).split('/')[0] || 'overview';
+      const pageTitle = key => groups.flatMap(([, entries]) => entries).find(([id]) => id === key)?.[1] ?? 'Overview';
+      const iconButton = (name, classes, action, label) => `<button class="button ${classes}" type="button" ${action}>${icon(name, true)}${label}</button>`;
+      const setText = (selector, value) => { document.querySelector(selector).textContent = value; };
+      const clearMenus = () => document.querySelectorAll('details[open]').forEach(item => item.removeAttribute('open'));
+      const branchName = () => state.branch === 'all' ? 'All branches' : 'Main branch';
+
+      function updateNavigation(selected) {
+        const markup = activeGroups().map(([group, entries]) => `<div class="nav-group"><span class="nav-caption">${group}</span><ul>${entries.map(([key, title, glyph]) =>
+          `<li><a href="#${key}" aria-label="${title}" title="${title}"${key === selected ? ' aria-current="page"' : ''}>${icon(glyph)}<span class="nav-label">${title}</span></a></li>`).join('')}</ul></div>`).join('');
+        for (const id of ['sidebar-nav', 'drawer-nav']) document.getElementById(id).innerHTML = markup;
+      }
+
+      function header(title, description, controls = '') {
+        return `<header class="page-head"><div><h1>${title}</h1><p>${description}</p></div>${controls ? `<div class="page-actions">${controls}</div>` : ''}</header>`;
+      }
+
+      function tasks(data) {
+        const items = [
+          ['sales', 'stock', '', `${data.packing} orders ready to pack`, 'Fulfilment'],
+          ['inventory', 'box', 'warn', `${data.stock} products low in stock`, 'Inventory'],
+          ['money', 'money', 'neutral', `${data.payments} payments to verify`, 'Collections']
+        ];
+        return `<ul class="task-list">${items.map(([key, glyph, tint, title, area]) => `<li><button class="task" type="button" data-dialog="${key}-task"><span class="task-icon ${tint}">${icon(glyph, true)}</span><span><strong>${title}</strong><small>${area}</small></span>${icon('chevron-right', true)}</button></li>`).join('')}</ul>`;
+      }
+
+      function chart(values) {
+        const days = ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
+        return `<section class="panel" aria-labelledby="sales-activity"><header class="panel-heading"><div><h2 id="sales-activity">Sales activity</h2><p>Net sales · 3–9 December</p></div><div class="panel-detail legend">Net sales</div></header>
+          <div class="chart"><div class="chart-axis" aria-hidden="true"><span>₹50k</span><span>₹37.5k</span><span>₹25k</span><span>₹12.5k</span><span>₹0</span></div><div class="plot"><div class="gridlines" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+            ${values.map((value, index) => `<div class="day"><button class="bar" style="--height:${value / 500}%" aria-label="${days[index]} net sales ${money.format(value)}" type="button" data-chart="${index}"><span aria-hidden="true">${money.format(value)}</span></button><span aria-hidden="true">${days[index]}</span></div>`).join('')}
+          </div></div></section>`;
+      }
+
+      function orderTable() {
+        const filtered = state.branch === 'all' ? orders : orders.filter(order => order.branch === 'Main branch');
+        return `<div class="table-wrap"><table><thead><tr><th scope="col">Order</th><th scope="col">Branch</th><th scope="col">Status</th><th scope="col">Amount</th></tr></thead><tbody>${filtered.map(order => `<tr><td><strong><a href="#sales/order-${order.id}">#${order.id}</a></strong><small class="table-secondary">${order.contact}</small></td><td>${order.branch}</td><td><span class="status ${order.tone}">${order.status}</span></td><td>${money.format(order.value)}</td></tr>`).join('')}</tbody></table></div>`;
+      }
+
+      function overview() {
+        if (state.workspace === 'setup') return header('Overview', 'New workspace · Sample data') + `<section class="panel setup"><header class="panel-heading"><div><h2>Set up your workspace</h2><p>${state.setup} of 4 steps complete</p></div>${iconButton('right', 'primary', `data-dialog="setup-${Math.min(state.setup, 3)}"`, state.setup < 4 ? 'Continue setup' : 'Review setup')}</header><ol class="setup-list">${steps.map((step, index) => `<li><button class="task" type="button" data-dialog="setup-${index}"><span class="task-icon">${icon(index < state.setup ? 'check' : 'tasks', true)}</span><span><strong>${step}</strong><small>${index < state.setup ? 'Complete' : index === state.setup ? 'Next step' : 'Pending'}</small></span>${icon('chevron-right', true)}</button></li>`).join('')}</ol></section>`;
+        const data = snapshots[state.branch];
+        const weekly = state.period === 'week';
+        const netSales = weekly ? data.chart.reduce((sum, value) => sum + value, 0) : data.sales;
+        const metrics = [
+          ['Net sales', 'chart', '', money.format(netSales), `<span class="positive">${weekly ? '7 days' : 'Today'}</span> after refunds`],
+          ['Orders', 'sales', 'good', weekly ? (state.branch === 'all' ? 214 : 138) : data.orders, weekly ? 'Orders in the last 7 days' : 'Orders placed today'],
+          ['Low-stock products', 'box', 'warn', data.stock, 'Below their stock threshold'],
+          ['Outstanding payments', 'money', 'neutral', money.format(data.dues), 'Across unpaid orders']
+        ];
+        const controls = `<details id="period"><summary class="button">${icon('calendar', true)}${weekly ? 'Last 7 days' : 'Today'}${icon('chevron-down', true)}</summary><div class="menu right"><button data-period="today" aria-pressed="${!weekly}">Today</button><button data-period="week" aria-pressed="${weekly}">Last 7 days</button></div></details>` + iconButton('plus', 'primary', 'data-dialog="new-order"', 'New order');
+        return header('Overview', `${weekly ? '3–9 December 2026' : 'Wednesday, 9 December 2026'} · ${branchName()} · Sample data`, controls) +
+          `<section class="metrics" aria-label="Business metrics">${metrics.map(([label, glyph, tint, value, caption]) => `<article class="metric"><h2 class="metric-label">${label}<span class="metric-icon ${tint}">${icon(glyph, true)}</span></h2><p class="metric-value">${value}</p><p class="metric-caption">${caption}</p></article>`).join('')}</section>` +
+          `<div class="overview-grid">${chart(data.chart)}<section class="panel action-center" aria-labelledby="action-center"><header class="panel-heading"><div><h2 id="action-center">Action Center</h2><p>Open tasks for ${branchName().toLowerCase()}</p></div></header>${tasks(data)}<div class="panel-footer"><a href="#action" class="button ghost text-button">View all tasks ${icon('right', true)}</a></div></section></div>` +
+          `<div class="overview-grid"><section class="panel" aria-labelledby="recent-orders"><header class="panel-heading"><h2 id="recent-orders">Recent orders</h2><a href="#sales" class="button ghost text-button">All orders ${icon('right', true)}</a></header>${orderTable()}</section><section class="panel" aria-labelledby="activity"><header class="panel-heading"><h2 id="activity">Recent activity</h2></header><ul class="activity-list"><li>${icon('check', true)}<div><strong>Catalog import completed</strong><p>Workspace owner · Today, 09:10</p></div></li><li>${icon('pin', true)}<div><strong>Opening stock recorded</strong><p>Main branch · Yesterday, 16:40</p></div></li></ul></section></div>`;
+      }
+
+      function render({ focus = false } = {}) {
+        let key = route();
+        if (!activeGroups().some(([, entries]) => entries.some(([id]) => id === key))) key = 'overview';
+        updateNavigation(key);
+        const title = pageTitle(key);
+        const order = key === 'sales' ? orders.find(item => location.hash === `#sales/order-${item.id}`) : undefined;
+        const breadcrumbs = document.querySelector('#breadcrumbs');
+        breadcrumbs.hidden = !order;
+        breadcrumbs.innerHTML = order ? `<a href="#sales">Sales</a>${icon('chevron-right', true)}<span aria-current="page">Order #${order.id}</span>` : '';
+        if (key === 'overview') main.innerHTML = overview();
+        else if (key === 'action') main.innerHTML = header(title, branchName()) + `<section class="panel setup">${state.workspace === 'setup' ? '<header class="panel-heading"><p>Finish workspace setup to start receiving operational tasks.</p><a href="#overview">View setup</a></header>' : tasks(snapshots[state.branch])}</section>`;
+        else {
+          main.innerHTML = header(order ? `Order #${order.id}` : title, `${branchName()} · Sample data`) + (order
+            ? `<section class="panel setup"><header class="panel-heading"><div><h2>${order.contact}</h2><p>${order.branch} · ${money.format(order.value)}</p></div><span class="status ${order.tone}">${order.status}</span></header><div class="panel-footer"><a class="button ghost text-button" href="#sales">Back to sales</a></div></section>`
+            : `<section class="panel setup"><header class="panel-heading"><h2>${key === 'sales' ? 'Orders' : 'In this section'}</h2></header>${key === 'sales' ? orderTable() : `<div class="section-links">${modulePages[key].map(item => `<button type="button" class="button ghost" data-panel="${item}">${item}${icon('chevron-right', true)}</button>`).join('')}</div>`}</section>`);
+        }
+        if (focus) main.focus();
+      }
+
+      function openDialog(key, value) {
+        clearMenus();
+        if (key === 'navigation') { drawer.showModal(); return; }
+        const content = document.querySelector('#dialog-content');
+        let title, body;
+        if (key === 'search') {
+          title = 'Search navigation';
+          body = '<label>Search sections<input type="search" id="navigation-search" autocomplete="off"></label><div class="dialog-results" id="search-results"></div>';
+        } else if (key === 'new-order') {
+          title = 'New order';
+          body = '<form id="order-form"><label>Product<select name="product" required><option value="">Select a product</option><option value="720">Sample product A · ₹720</option><option value="485">Sample product B · ₹485</option></select></label><label>Quantity<input name="quantity" type="number" min="1" max="999" value="1" required></label><button class="button primary" type="submit">Save sample draft</button></form>';
+        } else if (key === 'notifications') {
+          title = 'Notifications';
+          body = state.workspace === 'setup' ? '<p>No notifications yet.</p>' : '<p>Catalog import completed today at 09:10.</p><a href="#catalog">Open Catalog</a>';
+        } else if (key === 'branch') {
+          title = 'Choose a branch';
+          body = '<button class="button" data-branch="all">All branches</button><button class="button" data-branch="main">Main branch</button>';
+        } else if (key === 'help') {
+          title = 'Help'; body = '<p>Open Workspace setup to review required steps, or open Action Center to see tasks for the selected branch.</p><a href="#action">Open Action Center</a>';
+        } else if (key === 'account' || key === 'security') {
+          title = key === 'account' ? 'My account' : 'Security'; body = '<p>Alex · Workspace owner</p><a href="#settings">Open Settings</a>';
+        } else if (key === 'sign-out') {
+          title = 'Sign out'; body = '<p>End this sample session?</p><button class="button primary" data-sign-out>End preview session</button>';
+        } else if (key.startsWith('setup-')) {
+          const index = Number(key.split('-')[1]);
+          title = steps[index];
+          body = `<p>${index < state.setup ? 'This example step is complete.' : 'This example uses a fictional workspace.'}</p>${index === state.setup ? `<button class="button primary" data-complete="${index}">Mark sample step complete</button>` : ''}`;
+        } else if (key.endsWith('-task')) {
+          const section = key.replace('-task', '');
+          title = pageTitle(section);
+          const data = snapshots[state.branch];
+          const labels = { sales: `${data.packing} orders are ready to pack.`, inventory: `${data.stock} products are below their stock threshold.`, money: `${data.payments} payments are awaiting verification.` };
+          body = `<p>${labels[section]}</p><a href="#${section}">Open ${title}</a>`;
+        } else {
+          title = value; body = '<p>Navigation and layout preview.</p>';
+        }
+        setText('#dialog-title', title);
+        content.innerHTML = body;
+        if (key === 'search') renderSearch('');
+        if (!dialog.open) dialog.showModal();
+        content.querySelector('input')?.focus();
+      }
+
+      function renderSearch(query) {
+        const results = activeGroups().flatMap(([, entries]) => entries).filter(([, title]) => title.toLowerCase().includes(query.toLowerCase().trim()));
+        document.querySelector('#search-results').innerHTML = results.length ? results.map(([key, title, glyph]) => `<a href="#${key}">${icon(glyph, true)}${title}</a>`).join('') : '<p>No matching sections.</p>';
+      }
+
+      function announce(message) {
+        const notice = document.querySelector('#notice');
+        notice.textContent = message;
+        notice.hidden = false;
+        clearTimeout(announce.timer);
+        announce.timer = setTimeout(() => { notice.hidden = true; }, 3500);
+      }
+
+      document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon, element.hasAttribute('data-small')); });
+      document.querySelector('#collapse-icon').innerHTML = icon('panel');
+      document.querySelector('#collapse').addEventListener('click', event => {
+        const collapsed = document.querySelector('#layout').toggleAttribute('data-collapsed');
+        event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
+        event.currentTarget.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      });
+      window.addEventListener('hashchange', () => render({ focus: true }));
+      window.addEventListener('resize', () => { if (innerWidth > 960 && drawer.open) drawer.close(); }, { passive: true });
+      document.addEventListener('input', event => { if (event.target.id === 'navigation-search') renderSearch(event.target.value); });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') clearMenus();
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !drawer.open) { event.preventDefault(); openDialog('search'); }
+      });
+      document.addEventListener('click', event => {
+        const action = event.target.closest('button, a[href^="#"], summary');
+        if (!event.target.closest('details')) clearMenus();
+        if (!action) return;
+        const data = action.dataset;
+        if (data.close !== undefined) action.closest('dialog').close();
+        if (data.dialog) openDialog(data.dialog);
+        if (data.panel) openDialog('section', data.panel);
+        if (data.workspace) {
+          state.workspace = data.workspace;
+          state.branch = 'all';
+          state.period = 'today';
+          document.querySelector('#notice').hidden = true;
+          setText('#workspace-label', data.workspace === 'retail' ? 'Harbor Retail' : 'New workspace');
+          setText('#workspace-initials', data.workspace === 'retail' ? 'HR' : 'NW');
+          setText('#branch-label', branchName());
+          document.querySelector('#branch-picker').hidden = data.workspace === 'setup';
+          document.querySelector('[data-dialog="branch"]').hidden = data.workspace === 'setup';
+          document.querySelectorAll('[data-workspace]').forEach(button => button.setAttribute('aria-pressed', String(button === action)));
+          document.querySelectorAll('#branch-picker [data-branch]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.branch === 'all')));
+          clearMenus();
+          location.hash = 'overview';
+          render({ focus: true });
+        }
+        if (data.branch) {
+          state.branch = data.branch;
+          setText('#branch-label', branchName());
+          document.querySelectorAll('#branch-picker [data-branch]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.branch === data.branch)));
+          clearMenus();
+          if (dialog.open) dialog.close();
+          render({ focus: true });
+        }
+        if (data.period) { state.period = data.period; render({ focus: true }); }
+        if (data.chart !== undefined) { const index = Number(data.chart); announce(action.getAttribute('aria-label') || money.format(snapshots[state.branch].chart[index])); }
+        if (data.complete !== undefined) { state.setup = Number(data.complete) + 1; dialog.close(); render({ focus: true }); announce('Sample setup updated.'); }
+        if (data.signOut !== undefined) {
+          dialog.close();
+          document.querySelector('#layout').hidden = true;
+          document.querySelector('#signed-out').hidden = false;
+          document.querySelector('[data-resume]').focus();
+        }
+        if (data.resume !== undefined) {
+          document.querySelector('#signed-out').hidden = true;
+          document.querySelector('#layout').hidden = false;
+          render({ focus: true });
+        }
+        if (action.matches('a[href^="#"]') && action.closest('dialog')) action.closest('dialog').close();
+      });
+      document.addEventListener('submit', event => {
+        if (event.target.id !== 'order-form') return;
+        event.preventDefault();
+        const form = new FormData(event.target);
+        orders.unshift({ id: String(1043 + orders.filter(order => order.status === 'Draft').length), contact: 'Sample draft', branch: 'Main branch', value: Number(form.get('product')) * Number(form.get('quantity')), status: 'Draft', tone: 'neutral' });
+        dialog.close(); render({ focus: true }); announce('Sample draft saved in this preview.');
+      });
+      render();
+    </script>
+  </body>
+</html>

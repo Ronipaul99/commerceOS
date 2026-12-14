@@ -1,24 +1,10 @@
-# CommerceOS v3.3 — Generalized Business OS · Unified Prompt Pack
+# Amibey BusinessOS v3.4 execution pack
 
-**Purpose:** one comprehensive end-to-end executable prompt per verified v3.1 work item, generalized to configurable commerce-oriented businesses.
+This is the active execution pack. Its directory name retains the original v3.3 path so existing work-item, tracker and evidence links resolve. The [Master Blueprint](MASTER_BLUEPRINT.md) is the sole product and architecture authority. The [supplied transition pack](../Amibey_BusinessOS_v3_4_M02_Transition_Pack/README.md) and earlier versions are reference snapshots.
 
-## What is in the package
+- [Start here](00_START_HERE.md) · [Binding agent rules](AGENTS.md) · [Scope and evidence](SCOPE_AND_EVIDENCE_POLICY.md) · [Technology decisions](TECHNOLOGY_DECISIONS.md)
+- [Engineering roadmap](ENGINEERING_EXECUTION_ROADMAP.md) · [Milestone gates](MILESTONE_GATES.md) · [Unified prompt standard](UNIFIED_PROMPT_STANDARD.md)
+- [Prompt atlas](PROMPT_ATLAS.md) · [Work-item definitions](WORK_ITEMS.csv) · [Queue](PROMPT_QUEUE.csv) · [Live status](WORK_ITEM_STATUS.csv)
+- [Product definition](../../docs/product/PRODUCT_VISION.md) · [Feature inventory and expansion decisions](../../docs/product/MASTER_FEATURE_INVENTORY.md) · [v3.4 changelog](CHANGELOG_v3_4.md)
 
-- `MASTER_BLUEPRINT.md` — v3.3 generalized authoritative source (new scope and validation policy; prior v3 master retained only in archive).
-- `SCOPE_AND_EVIDENCE_POLICY.md` — what general-purpose means, supported vs gated capabilities, truthful synthetic research status.
-- `ENGINEERING_EXECUTION_ROADMAP.md`, `WORK_ITEMS.csv`, `MILESTONE_GATES.md` — revised source-derived execution guidance; M00/M08 no longer claim real reference merchants.
-- `AGENTS.md`, `TECHNOLOGY_DECISIONS.md`, `UNIFIED_PROMPT_STANDARD.md` — coding agent rules and technology governance.
-- `prompts/M00/M00.01.md` ... `prompts/MF/MF.03.md` — 123 self-contained unified work-item prompts: 120 planned Business OS and 3 future, deferred storefront items.
-- `PROMPT_ATLAS.md`, `PROMPT_QUEUE.csv`, `WORK_ITEM_STATUS.csv` — sequence and evidence tracking.
-- `00_START_HERE.md`, `CHANGELOG_v3_3.md`, `SOURCE_AUDIT.md`.
-- `archive/` — unchanged historical v3 sources, not normative.
-
-## Exact execution
-
-1. Extract this package into the project repository. Do not retain an older `MASTER_BLUEPRINT.md` at an equal authority path.
-2. Paste/execute `00_START_HERE.md` in Codex. It must inspect current code and identify blockers, not claim any work done.
-3. Execute `prompts/M00/M00.01.md`; review document hypotheses and sign internally. Continue one file at a time, in `PROMPT_QUEUE.csv` order.
-4. Each prompt runs Design → Implement/Produce → Verify (with human design stop for high risk). Human approves before merge and before advancing. Record links to real test evidence in `WORK_ITEM_STATUS.csv`.
-5. Never start future `MF` work without separate authorization.
-
-**Important:** The prompt pack is a design/execution specification, not implemented software or evidence of merchant acceptance, compliance or performance.
+The work-item inventory has 120 BusinessOS items and three deferred MF items. Invoke one explicitly authorized prompt at a time. This checkpoint is at [adoption review](../../docs/transition/M02_RECONCILIATION_PLAN.md). The original milestones, risks, approval gates and technical contracts govern delivery.

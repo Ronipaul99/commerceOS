@@ -1,16 +1,21 @@
 # MF.03 — Future customer checkout and channel experience | UNIFIED EXECUTION PROMPT
 
-**Pack:** CommerceOS v3.3 General Business OS  ·  **Order:** 123/123  ·  **Milestone:** MF  ·  **Risk:** DEFERRED — design only after separate future authorization  
+**Pack:** Amibey BusinessOS v3.4  ·  **Order:** 123/123  ·  **Milestone:** MF  ·  **Risk:** DEFERRED — design only after separate future authorization
+
 **Requirement trace:** `15.4 STR-F02; INT-009`  ·  **Previous:** `MF.02`  ·  **Next step:** manual approval, never automatic.
 
 > Execute **this one work item only**: Design → Implement/Produce → Test → Verify → Evidence. This file is an invocation-ready prompt, not itself proof the product exists.
 
 ## 0. Mandatory source and repository preflight
 
-1. Read `MASTER_BLUEPRINT.md` (v3.3, binding), `SCOPE_AND_EVIDENCE_POLICY.md`, `AGENTS.md`, `ENGINEERING_EXECUTION_ROADMAP.md`, `WORK_ITEMS.csv`, `MILESTONE_GATES.md`, `TECHNOLOGY_DECISIONS.md`, and already approved ADRs. Inspect relevant current code and tests. If a source is absent or conflicts, **STOP**.
+1. Read `MASTER_BLUEPRINT.md` (v3.4, binding), `SCOPE_AND_EVIDENCE_POLICY.md`, `AGENTS.md`, `ENGINEERING_EXECUTION_ROADMAP.md`, `WORK_ITEMS.csv`, `MILESTONE_GATES.md`, `TECHNOLOGY_DECISIONS.md`, and already approved ADRs. Inspect relevant current code and tests. If a source is absent or conflicts, **STOP**.
 2. Find exact row `MF.03` in `WORK_ITEMS.csv`; trace its requirements, prerequisites and milestone gate. Check the real current repository state, work-item tracker and prior accepted features; do not assume any prior implementation has happened.
 3. Use fictional synthetic Tenant A/B organizations only. No reference merchant, sector-specific workflow, real customer data, interview, approved market/industry law, business operating hours or signoff may be invented. Generalizable business configuration takes precedence over legacy examples. Capabilities beyond stock-led commerce require explicit G-02/G-15/G-17 approval.
 4. Preserve locked NestJS/TypeScript, PostgreSQL/Prisma, Redis/BullMQ, modular-monolith, outbox/inbox, tenant isolation and typed REST/OpenAPI patterns. UI/testing/provider selections that are merely proposed require ADR-024/G-18 approval before use.
+
+### Existing-repository checkpoint preflight (M02 transition)
+
+This item remains deferred. The M02 transition does not authorize storefront implementation; retain original future-scope gate.
 
 ## 1. EXACT feature contract — what to deliver
 
@@ -29,6 +34,14 @@
 **Mandatory adverse/failure scenario:** No merchant browser secrets, stock/payment authority or live checkout endpoint.
 
 **Domain-specific additional contract:** Derive and document the complete typed, tenant-safe data/API/UI contract from this feature and its master requirement IDs. Treat unstated tax, money, service-item and provider behavior as decision gates, not opportunities to invent policy.
+
+## 1A. Product and operational acceptance overlay (PROD-034)
+
+**Module trace:** `F01` · **Feature:** Future customer checkout and channel experience · **Legacy trace:** `15.4 STR-F02; INT-009`. Read master §0.2, [operational UX](../../../../docs/product/PROACTIVE_OPERATIONS_AND_UX.md), [feature inventory](../../../../docs/product/MASTER_FEATURE_INVENTORY.md) and the applicable [ADS amendment](../../../../docs/design/PRODUCT_UX_AMENDMENT.md).
+
+Deferred contract only; no storefront runtime or customer-facing implementation. Preserve native core authority and approval boundary.
+
+In Phase A record persona, business outcome, default vs advanced path, human/system/approval responsibility, source command/event, next action and error recovery where applicable. In Phase C verify observable completion, required handoffs, duplicate/retry protection, permitted scope, clarity of failure and existing exact feature acceptance. Record observed usability measures or NOT_RUN; no invented merchant results. For documentation/assurance/future items, remain within their original allowed activity. Preserve exact risk gate, work-item ID, contracts, order, evidence and stop condition. New scope remains pending; do not implement it merely because the product direction mentions it.
 
 ## 2. Phase A — design the complete vertical behavior
 
