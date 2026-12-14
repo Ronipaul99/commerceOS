@@ -143,3 +143,7 @@ This derived list is not an independent release policy. Master Sections 21–23 
 - [ ] Financial/stock/HR/partner controls and release gate as applicable: Separate storefront release gates
 - [ ] Product/QA/internal operations reviewer accepts: No storefront runtime delivered under Business OS pilot or paid-launch scope.
 - [ ] Rollback, alerting, open risks and next milestone status documented
+
+
+## v3.4 product direction and revision
+In addition to unchanged gate criteria, review applicable PROD-034 operational acceptance from each work item: role-based task usability, correct cross-domain handoffs, safe automation and exception/recovery evidence. This is not external customer validation or permission to change gate definitions.

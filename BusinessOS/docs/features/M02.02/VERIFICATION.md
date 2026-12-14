@@ -1,5 +1,11 @@
 # M02.02 verification
 
+## Local sign-in handoff on 9 December 2026 IST
+
+The original disposable preview reproduced separate outcomes for the same fresh session. `GET /api/v1/auth/session` returned `200` and `GET /api/v1/me/workspaces` returned `401`. The preview was still running after the one-hour lifetime of its temporary protected API verification key. A new loopback fixture has a 50-minute lifetime. Returning email-code users go straight to the workspace list when the local workspace UI is enabled. Each session still uses explicit workspace selection through the existing API.
+
+`pnpm.cmd --filter @businessos/business-web build` and focused ESLint passed. `node --test tests/workspaces/browser.test.mjs` passed with connected Chromium and disposable PostgreSQL. The fresh preview also passed `node .turbo/m02-workspace-preview/auth-smoke.mjs --workspace-check` with a fictional account. The smoke verified OTP signup, passkey enrollment and step-up, draft creation, explicit workspace selection, onboarding, and returning OTP sign-in with the same workflow. The browser received `200` for workspace list, current workspace, and onboarding requests.
+
 **Result** `PASS_REVIEW_REQUIRED` for local synthetic testing. On 2 December 2026 IST, the automated tests ran in a working tree based on `5c280b54f3c2200c0b48b85ddcae41de879b54ee` on `businessos/m02-01`. Tests used Windows, Node.js 22.22.2, pnpm 9.4.0, fictional Tenant A/B, Docker PostgreSQL 17.9 and Redis 7.4.8, plus loopback Chromium and TLS. The local implementation commit is `70618c0618a3ca6abedd5b596fc2d0b1d7cca178`. Independent review is pending. [Approval](APPROVAL.md) · [Implementation evidence and rollback](IMPLEMENTATION_EVIDENCE.md)
 
 | Check | Exact command and result |

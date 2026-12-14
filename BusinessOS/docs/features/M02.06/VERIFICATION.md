@@ -1,5 +1,18 @@
 # M02.06 verification
 
+## Guided setup refresh
+
+Verified locally on 9 December 2026 IST from `main` at `6bd41a4` with the uncommitted UI and browser test updates. The guided path shows Business details, Billing profile, First location and Review setup. Next saves and advances. Back keeps in-page edits. Optional tasks stay collapsed by default. The review links to the existing checks required for activation under OWN-003 and OWN-007. The UI uses the published profile and scoped branch locations without asking for their technical references. This refresh uses the existing API, database schema and activation policy.
+
+| Check | Result |
+| --- | --- |
+| `pnpm.cmd --filter @businessos/business-web build` | Passed the production build and TypeScript checks. |
+| `pnpm.cmd exec eslint 'tests/onboarding/browser.test.mjs' 'apps/business-web/app/(owner-auth)/workspaces/onboarding/onboarding.tsx' 'apps/business-web/app/(owner-auth)/workspaces/onboarding/page.tsx' --max-warnings 0` | Passed. |
+| `node --test --test-concurrency=2 tests/onboarding/native.test.mjs tests/onboarding/browser.test.mjs` | Two passed with zero failures or skips. The native suite used disposable PostgreSQL 17.9. The browser suite exercised Back and Next, keyboard focus, optional skips, draft resume, missing profile, stale and offline saves, readiness and expired sessions. |
+| Visual inspection | Chromium captures at 1280, 768 and 390 px were reviewed. The step navigation reflowed on mobile and the focused heading stayed visible. [Desktop](../../../.turbo/m0206-guided-setup/onboarding-desktop.png) · [Tablet](../../../.turbo/m0206-guided-setup/onboarding-tablet.png) · [Mobile](../../../.turbo/m0206-guided-setup/onboarding-mobile.png) |
+
+The test run used a local Playwright installation via `M0202_PLAYWRIGHT_MODULE`, Git's OpenSSL via `M0202_OPENSSL`, and `.turbo/m0206-guided-setup` as `M0206_EVIDENCE_DIR`. `M0104_ADMIN_URL` was cleared. Hosted verification and manual screen-reader testing are `NOT_RUN` for this refresh.
+
 ## Current branch requalification
 
 **Result** `PASS_REVIEW_REQUIRED` for the synthetic wizard on `businessos/m02-01` at `2802fdb294add4693f4dad89fa18dd62b5fd1df6` plus the local readiness-display correction. Checked on 5 December 2026 IST. The tracker remains `IN_REVIEW`.

@@ -1,11 +1,15 @@
-> **v3.3 scope correction:** This roadmap supersedes v3.1 assumptions about named industry pilots. All organizations in test scenarios are fictional. M00 is hypothesis/process modeling; M08 is reproducible synthetic internal readiness. Real customer validation, compliance readiness and paid launch require separate evidence and approved gates. `MASTER_BLUEPRINT.md` v3.3 is authoritative.
+> **v3.4 product amendment:** Preserve all engineering milestones and release gates. Apply master §0.2, `../../docs/product/RELEASE_AND_VALUE_ROADMAP.md`, `../../docs/product/PROACTIVE_OPERATIONS_AND_UX.md` and per-item `../../docs/product/FEATURE_TRACEABILITY.csv`. Existing technical stories remain binding as derived from the master; no new scope or reordering without approval.
+
+> **v3.3 scope correction:** This roadmap supersedes v3.1 assumptions about named industry pilots. All organizations in test scenarios are fictional. M00 is hypothesis/process modeling; M08 is reproducible synthetic internal readiness. Real customer validation, compliance readiness and paid launch require separate evidence and approved gates. `MASTER_BLUEPRINT.md` v3.4 is authoritative.
 
 # CommerceOS — Engineering Execution Roadmap & Feature Delivery Playbook
 
 **Companion ID:** COS-EXEC-031  
-**Version:** 3.1 planning companion | **Prepared:** 24 November 2026  
+**Version:** 3.4 planning companion | **Prepared:** 9 December 2026
+
 **Status:** Implementation roadmap **only**, not evidence of built or tested software  
-**Primary normative source:** `MASTER_BLUEPRINT.md` v3.0.0 (COS-MASTER-003, 23 November 2026)  
+**Primary normative source:** `MASTER_BLUEPRINT.md` v3.4.0 (COS-MASTER-003-GENERAL, 9 December 2026)
+
 **Audience:** Product owner, architect, full-stack/QA/SRE/security engineers and coding agents.
 
 > **Authority and conflicts.** `MASTER_BLUEPRINT.md` is the sole binding product/architecture specification. This roadmap decomposes its M00–M12 and M-F milestones into executable stories and verification tasks; it does not independently approve G-01…G-18, alter a master state machine, set a price/tax rate, or authorize a storefront launch. If this companion and the master differ, stop the affected story, record an ADR, approve and amend the master **first**, then adjust this plan. `AGENTS.md`, API contracts, migrations and tests remain derived artifacts. No requirements, routes, policies or release gates herein are claims of existing code.
@@ -2385,7 +2389,7 @@ Use exactly one story from `WORK_ITEMS.csv` or a narrowly split sub-story, plus 
 
 ```text
 You are implementing CommerceOS story <WORK_ITEM_ID>: <FEATURE>.
-Authorities (read first): MASTER_BLUEPRINT.md v3.0.0, AGENTS.md,
+Authorities (read first): MASTER_BLUEPRINT.md v3.4.0, AGENTS.md,
 then ENGINEERING_EXECUTION_ROADMAP.md story and approved ADR log.
 The master overrides derived work-items if they conflict. Do not invent
 providers, tax law, pricing, permissions or future storefront implementation.
@@ -2448,3 +2452,6 @@ The core product scope and decisions come from the uploaded CommerceOS v3 master
 - PostgreSQL documentation, transaction isolation — https://www.postgresql.org/docs/current/transaction-iso.html (isolation/locking behavior varies by version and query; test actual deployed version).
 
 **Document completion status:** roadmap and test plan authored; **no application source, CI test, infrastructure capacity, compliance review, merchant UAT or signoff has been performed by producing these documents**.
+
+## Existing-repository M02 transition (procedural overlay)
+See `../../docs/transition/M02_TRANSITION_SPECIFICATION.md` for compatibility review before resuming. This does not change milestone dependencies or G/RG gates. [Current checkpoint disposition](../../docs/transition/M02_RECONCILIATION_PLAN.md). M03.01 is conditional on actual readiness.

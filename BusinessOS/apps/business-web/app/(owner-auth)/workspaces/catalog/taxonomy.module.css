@@ -1,0 +1,41 @@
+.fields {
+  display: grid;
+  gap: var(--ads-space-3);
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.fields > legend {
+  margin-block-end: var(--ads-space-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+.fields select,
+.fields input:not([type="checkbox"]) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.section {
+  padding-block-start: var(--ads-space-3);
+  border-block-start: 1px solid var(--ads-border);
+}
+
+.section summary {
+  min-block-size: var(--ads-control-target);
+  align-content: center;
+}
+
+.field { display: grid; gap: var(--ads-space-1); }
+
+.card {
+  padding: var(--ads-space-3);
+  border: 1px solid var(--ads-border);
+  border-radius: var(--ads-radius-control);
+}
+
+.muted { color: var(--ads-text-secondary); }
+.row { display: flex; flex-wrap: wrap; gap: var(--ads-space-2); }

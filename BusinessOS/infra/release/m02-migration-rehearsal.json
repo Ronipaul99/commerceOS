@@ -50,5 +50,9 @@
   {
     "migration": "20261208000500_merchant_export",
     "sha256": "a1d403ca8cafe2bf83bddd4d4ce864906129d4d43abf46fd622499415cf85531"
+  },
+  {
+    "migration": "20261209000100_catalog_taxonomy",
+    "sha256": "3e94669d5b5b24748ec7c3b6b76c6f3832323fe5f5f109eeccf7b78be57748d2"
   }
 ]

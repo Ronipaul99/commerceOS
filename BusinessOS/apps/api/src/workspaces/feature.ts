@@ -10,6 +10,9 @@ import type { BranchPolicy } from "../branch-settings/service.js";
 import { BusinessProfileController } from "../business-profile/controller.js";
 import { BusinessProfileService } from "../business-profile/service.js";
 import type { BusinessProfilePolicy } from "../business-profile/service.js";
+import { CatalogTaxonomyController } from "../catalog-taxonomy/controller.js";
+import { CatalogTaxonomyService } from "../catalog-taxonomy/service.js";
+import type { CatalogTaxonomyPolicy } from "../catalog-taxonomy/service.js";
 import { EmployeeController, StaffInviteAcceptanceController } from "../employees/controller.js";
 import { EmployeeService } from "../employees/service.js";
 import type { EmployeeFixturePolicy } from "../employees/service.js";
@@ -42,16 +45,18 @@ type WorkspaceOptions = {
   employeePolicy?: EmployeeFixturePolicy;
   auditPolicy?: AuditFixturePolicy;
   merchantExportPolicy?: MerchantExportPolicy;
+  catalogPolicy?: CatalogTaxonomyPolicy;
 };
 
 export function workspaceFeature(identity: OwnerIdentity,
   { probes = [], branchPolicy, rolePolicy, profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy,
-    merchantExportPolicy }: WorkspaceOptions) {
+    merchantExportPolicy, catalogPolicy }: WorkspaceOptions) {
   if (identity.stageGoogleOnly && (!identity.stageRolePilot || !rolePolicy || profilePolicy || onboardingPolicy || importPolicy || employeePolicy
-      || auditPolicy || merchantExportPolicy || probes.length)) {
+      || auditPolicy || merchantExportPolicy || catalogPolicy || probes.length)) {
     throw new Error("Staging workspace composition requires the isolated role pilot");
   }
   const service = new WorkspaceService(identity);
+  const catalog = catalogPolicy && new CatalogTaxonomyService(identity, service, catalogPolicy);
   const capture = auditPolicy ? new AuditCapture(identity.keys.lookup, auditPolicy.capture) : undefined;
   const audit = auditPolicy && capture ? new AuditHistoryService(identity, service, auditPolicy, capture) : undefined;
   if (merchantExportPolicy && (!auditPolicy || !importPolicy?.commitEnabled || merchantExportPolicy.artifactKey.length !== 32
@@ -89,13 +94,14 @@ export function workspaceFeature(identity: OwnerIdentity,
   const commits = importPolicy && targets ? new ImportCommitService(identity, service, importPolicy, targets, branches, capture) : undefined;
   class Workspaces {}
   Module({
-    controllers: [WorkspaceController, ...probes, ...(branches ? [BranchSettingsController] : []),
+    controllers: [WorkspaceController, ...probes, ...(catalog ? [CatalogTaxonomyController] : []), ...(branches ? [BranchSettingsController] : []),
       ...(roles ? [RoleAdministrationController] : []), ...(profile ? [BusinessProfileController] : []),
       ...(onboarding ? [OnboardingController] : []), ...(imports ? [ImportController] : []), ...(commits ? [ImportCommitController] : []),
       ...(employees ? [EmployeeController, StaffInviteAcceptanceController] : []), ...(audit ? [AuditHistoryController] : []),
       ...(reports && privacy ? [MerchantExportController, MerchantPrivacyController] : [])],
     providers: [
       { provide: WorkspaceService, useValue: service },
+      ...(catalog ? [{ provide: CatalogTaxonomyService, useValue: catalog }] : []),
       ...(branches ? [{ provide: BranchSettingsService, useValue: branches }] : []),
       ...(roles ? [{ provide: RoleAdministrationService, useValue: roles }] : []),
       ...(profile ? [{ provide: BusinessProfileService, useValue: profile }] : []),

@@ -1,35 +1,22 @@
-# ADS 1.0 — Codex adoption and permanent instructions
+# ADS 1.0 Codex UI instructions · Product Experience Amendment v3.4
 
-## Repository placement (suggested)
+## Governing sources
 
-- `docs/design/DESIGN_SYSTEM.md` — copy from this pack.
-- `docs/design/tokens.css` — proposed token seed; not a runtime stylesheet until mapped to approved stack.
-- `docs/design/CODEX_UI_INSTRUCTIONS.md` — this file.
+Read the [repository instructions](../../AGENTS.md), [Amibey Design System 1.0](DESIGN_SYSTEM.md), [Product Experience Amendment](PRODUCT_UX_AMENDMENT.md), [canonical Master Blueprint](../../prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/MASTER_BLUEPRINT.md), applicable [ADR-024](../adr/ADR-024.md) decisions and the active approved work item. Use [the checkpoint plan](../transition/M02_RECONCILIATION_PLAN.md) for existing M00–M02 adjustments.
 
-## Run once: adoption prompt
+## Design and implement the authorized task
 
-Read the current root AGENTS.md, MASTER_BLUEPRINT.md (v3.3), TECHNOLOGY_DECISIONS.md, current approved ADRs, roadmap, current feature queue and docs/design/DESIGN_SYSTEM.md. Inspect the actual repository, existing component library and tests. We want Amibey Design System 1.0 as the default operational UI standard. Do not implement the whole application or skip the current work item. Keep BusinessOS independent from the public marketing theme; preserve all feature gates, role/tenant/branch boundaries and backend choices. No sector-specific business defaults.
+1. Inspect the existing entry point, shared components, API contract and permissions. Reuse the current logo, colors, typography, SVG assets, interaction patterns and Sidebar v1.0. Keep the signed-in experience within ADS and use the existing shared styles and tokens. [Component contracts](DESIGN_SYSTEM.md#5-component-library-contracts)
+2. Specify the persona and business outcome. Choose the standard next action and show the approved advanced, exception and recovery paths. Preserve complete workflows and necessary controls through progressive disclosure. Establish which actions the Owner, Manager, Staff and system can perform.
+3. Trace current state and each authorized handoff to its owning API command, event or read model. Show relevant status, freshness and next actions from actual available data. Use typed clients and server authorization. Clear scoped data when the tenant, branch, session or access changes. Keep mandatory checks and regulated or high-risk actions within their approval boundaries.
+4. Reuse the existing primitives and variants first. Extend shared behavior only inside the approved change scope and review existing consumers. Preserve the Sidebar v1.0 structure. If the exact approved reference or a conflicting design decision is needed, record the evidence gap and resolve it before making that change. Request high-risk design or tooling approval at the original gate.
 
-1. Identify any conflicts with the master §19.5 and ADR-024/G-18. Prepare a proposed amendment and technology selection list. Next.js, Tailwind, shadcn/ui/Radix, Lucide, TanStack Query, React Hook Form/Zod, Zustand and component catalogue/chart/testing libraries require approved selection; do not install unapproved dependencies. If owner approves the design and applicable ADR, record the versioned reference in master and root AGENTS in the same reviewed change. If approval is not recorded, stop at proposal.
-2. Propose exact token/primitive/pattern package placement based on the existing monorepo. Map the supplied CSS variables to the approved theme; preserve platform-specific boundaries. Design the common shell, page headers, navigation, forms, tables, status mappings, feedback states and responsive rules before creating isolated screen variants.
-3. In the relevant already-approved foundation work item only, implement reusable foundations, accessible primitives and component state examples; build actual application screens only in their approved work-item order. Do not create live API behavior, placeholder navigation, demo metrics in real workspaces, mock authentication or unauthorized data access.
-4. Add component, responsive, accessibility, visual regression and E2E checks using the approved tooling. Use isolated fictional fixtures, record observed test outputs, and explicitly flag failures or unavailable checks. Preserve risk-based design and review stops. Report files changed, screenshot evidence and remaining blockers. Stop and await human review; never start the next work item or merge automatically.
+## Review and verify
 
-## Permanent block to append to root AGENTS.md after approval
+- For an existing screen review, record which behaviors already meet the amendment. Add supported gaps to the reconciliation plan with the route, affected persona, original work item, source or UI evidence, smallest change, acceptance, risk and rollback. Execute changes only under an individually approved work item or delta.
+- For an approved implementation, verify normal, pending, empty, error, denied, conflict, stale, offline and recovery states as they apply. Test permitted and denied roles, duplicate actions, authorized approval and safe retries or handoffs. Check visible keyboard focus, contrast, reflow, reduced motion and relevant mobile, tablet and desktop widths against ADS.
+- Report actual functional, responsive, accessibility and visual results, with screenshots where relevant. Label unavailable checks, keep fixture evidence distinct from merchant validation, preserve original review and release gates, and stop after the approved work item or delta.
 
-```markdown
-## Amibey BusinessOS UI/UX standard — ADS 1.0
+## Reusable invocation
 
-For every UI-related task, read `docs/design/DESIGN_SYSTEM.md` and the approved UI ADR alongside the normative master blueprint and active work item. The design system is the default visual and interaction contract, not permission to change product scope or implement deferred features. Resolve conflicts through approved amendments.
-
-- Build professional, restrained, light-theme premium SaaS UI using Amibey blue, neutral surfaces, Inter typography, consistent SVG icons and shared semantic tokens. Marketing 3D/mascot styling is excluded from the authenticated product. No sector-specific default merchants, fabricated metrics, testimonials or disconnected demo widgets in production.
-- Reuse approved shared primitives and patterns; extend them centrally if required. No random colors, fonts, radii, shadows, duplicated buttons, inconsistent icons or unapproved libraries. Follow the approved shell, responsive behavior, hierarchy and component state contracts.
-- Implement complete authorized workflows with real typed API data, loading, empty, error, retry, stale, conflict, success, permission and entitlement states as applicable. Never equate order/payment/fulfilment states. Never show success for unconfirmed critical operations. Backend authorization is mandatory; UI gates only improve experience. Protect tenant-scoped caches and sensitive data.
-- Target WCAG 2.2 AA, keyboard access, visible focus, contrast, translated text/reflow, reduced motion and mobile touch usability. Verify desktop, tablet and mobile widths; POS and native mobile use their own task-appropriate layouts and shared semantic tokens.
-- Before coding, include UI layout, states, reused components and responsive/accessibility test plan in the feature design. After coding, execute applicable build/lint/typecheck, component, accessibility, visual, API/E2E and security tests. Attach actual evidence and screenshots; do not mark PASS when tests fail or cannot run. Require independent review where the master says so.
-- Do not autonomously merge, amend the blueprint, skip a gate or start another feature. If design approval or a technology/business decision is missing, stop and report it.
-```
-
-## Reusable invocation for later work items
-
-Execute only the current approved unified feature prompt. In addition to its existing engineering requirements, apply the ADS 1.0 root AGENTS rules. Inspect and reuse existing tokens/components first; document any missing shared pattern and build the smallest approved extension. In your design report specify page hierarchy, responsive variants, screen states and permission behavior. In your verification report include real screenshots, tests and unresolved UI issues. Do not proceed to the next item automatically.
+> Apply ADS 1.0 and the approved v3.4 Product Experience Amendment to the current authorized work item. Identify the existing component, authoritative state, scope and next action. Preserve the current visual and navigation standards. Verify the normal and adverse paths with actual evidence. For review-only work, update the reconciliation plan and stop before implementation.

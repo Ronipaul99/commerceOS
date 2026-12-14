@@ -10,3 +10,10 @@ One work item = one saved prompt containing Phase A (design), Phase B (implement
 - **Block:** when the master conflicts with code, a provider/financial rule is undecided, mandatory tests can't run, or a real external approval is needed. Never silently lower standards or claim completion.
 
 Each prompt asks for exact design specs, domain invariants, migration, OpenAPI, UI states, access control, retry/failure handling, tests and actual run results, scaled to feature applicability.
+
+
+## v3.4 product direction and revision
+Read master §0.2 and each prompt’s §1A operational acceptance. Preserve complete feature contracts, human/system split, routine action and adverse recovery checks. Capture usability measures or NOT_RUN. Never replace the full technical design with a simplified UI. New behavior requires an approved delta; planning/assurance/deferred work retains its original limits.
+
+## Checkpoint adoption
+Use the [transition specification](../../docs/transition/M02_TRANSITION_SPECIFICATION.md) for existing M00–M02 work. Retain original exact feature contracts, preserve status history, and require approved delta and applicable regression evidence. Never interpret migration as permission to execute later prompts.
