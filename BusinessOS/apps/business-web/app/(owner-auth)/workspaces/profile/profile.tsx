@@ -1,6 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { WorkspaceHeader } from "../navigation/workflows";
+import { Facts, Panel, SectionLinks, StatusBadge } from "@businessos/ui-web";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError, BusinessOSApiClient } from "@businessos/api-client";
@@ -264,29 +266,42 @@ export function BusinessProfile() {
 
   const current = view?.profile.current, latest = view?.profile.latest;
   return <main className={styles.page}>
-    <header className={styles.header}><h1>Business profile</h1><Link href="/workspaces">Back to workspaces</Link></header>
+    <WorkspaceHeader title="Business profile">
+      {view?.profile.capabilities.canPropose && <a href="#edit-profile">Edit profile</a>}
+    </WorkspaceHeader>
     {(notice || loading) && <p tabIndex={-1} ref={status} role="status" className={styles.notice}>{loading ? "Loading business profile…" : notice}</p>}
-    {!view && !loading && <div className={styles.grid}><section className={styles.panel}><button onClick={() => void load()}>Reload profile</button></section></div>}
+    {!view && !loading && <div className={styles.grid}><Panel className={styles.panel}><button onClick={() => void load()}>Reload profile</button></Panel></div>}
     {view && <div className={styles.grid}>
       <div className={styles.details}>
-        <section className={styles.panel} aria-labelledby="effective-profile"><h2 id="effective-profile">Effective profile</h2>
-          {current ? <><p><strong>{current.profile.tradeName}</strong> · {current.profile.legalName}</p>
-            <p>{current.profile.legalAddress.line1}, {current.profile.legalAddress.city}, {current.profile.legalAddress.countryCode}</p>
-            <p>{current.profile.locale} · {current.profile.timeZone}</p>
-            <p>Version {current.version}, effective {new Date(current.effectiveAt).toLocaleString()}</p>
+        <Panel className={styles.panel} aria-labelledby="effective-profile"><h2 id="effective-profile">Effective profile</h2>
+          <SectionLinks sections={[
+            ...(view.profile.capabilities.canPropose ? [["edit-profile","Edit details"] as [string,string]] : []),
+            ...(view.profile.capabilities.canPropose || view.profile.capabilities.canReview ? [["profile-proposals","Proposals"] as [string,string]] : []),
+            ["profile-history","History"],
+          ]} />
+          {current ? <><div className={styles.subject}>
+            <strong>{current.profile.tradeName}</strong><StatusBadge tone="success">Published</StatusBadge>
+          </div>
+          <Facts items={[
+            ["Legal name",current.profile.legalName],
+            ["Address",[current.profile.legalAddress.line1,current.profile.legalAddress.city,current.profile.legalAddress.countryCode].join(", ")],
+            ["Region",[current.profile.locale,current.profile.timeZone].join(" / ")],
+            ["Version",current.version],
+            ["Effective",new Date(current.effectiveAt).toLocaleString()],
+          ]} />
             {current.protectedIndicators && <p>Tax reference {current.protectedIndicators.taxRegistration === "PRESENT" ? "on file" : "unset"} · Bank instructions {current.protectedIndicators.bankInstructions === "PRESENT" ? "on file" : "unset"}</p>}
           </> : <p>No business profile is effective yet.</p>}
           <p>Statutory tax and invoicing are disabled.</p>
           {latest && latest.version !== current?.version && <p>Version {latest.version} is scheduled for {new Date(latest.effectiveAt).toLocaleString()}.</p>}
-        </section>
-        {view.profile.capabilities.canPropose && <section className={styles.panel} aria-labelledby="edit-profile"><h2 id="edit-profile">Propose a change</h2>
+        </Panel>
+        {view.profile.capabilities.canPropose && <Panel className={styles.panel} aria-labelledby="edit-profile"><h2 tabIndex={-1} id="edit-profile">Propose a change</h2>
           {latest && <p>Editing from version {latest.version}.</p>}
           <ProfileForm values={latest?.profile} name={view.name} capabilities={view.profile.capabilities} busy={busy} error={error}
             onChange={() => { submitKey.current = undefined; setError(undefined); }} onSubmit={review} />
-        </section>}
+        </Panel>}
       </div>
       <div className={styles.details}>
-        {(view.profile.capabilities.canPropose || view.profile.capabilities.canReview) && <section className={styles.panel} aria-labelledby="profile-proposals">
+        {(view.profile.capabilities.canPropose || view.profile.capabilities.canReview) && <Panel className={styles.panel} aria-labelledby="profile-proposals">
           <h2 id="profile-proposals">Change proposals</h2>
           {view.proposals.items.length === 0 && <p>No proposals to show.</p>}
           {view.proposals.items.map(proposal => <article key={proposal.id} className={local.record}>
@@ -300,15 +315,15 @@ export function BusinessProfile() {
             </div>
           </article>)}
           {view.proposals.nextCursor && <button disabled={busy} onClick={() => void more("proposals")}>More proposals</button>}
-        </section>}
-        <section className={styles.panel} aria-labelledby="profile-history"><h2 id="profile-history">Version history</h2>
+        </Panel>}
+        <Panel className={styles.panel} aria-labelledby="profile-history"><h2 id="profile-history">Version history</h2>
           {!view.history.items.length && <p>No versions have been published.</p>}
           {view.history.items.map(item => <article className={local.record} key={item.version.version}>
             <h3>Version {item.version.version}</h3><p>Effective {new Date(item.version.effectiveAt).toLocaleString()}</p><Changes item={item} />
           </article>)}
           {view.history.nextCursor && <button disabled={busy} onClick={() => void more("history")}>More versions</button>}
           <button disabled={busy} onClick={() => void load()}>Reload profile</button>
-        </section>
+        </Panel>
       </div>
     </div>}
     {preview && <dialog ref={previewDialog} className={local.dialog} aria-labelledby="profile-preview-title" onCancel={event => { if (busy) event.preventDefault(); }}

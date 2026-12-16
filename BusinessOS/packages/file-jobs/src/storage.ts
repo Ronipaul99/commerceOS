@@ -15,9 +15,11 @@ export class S3PrivateStorage implements PrivateStorage {
   constructor(
     endpoint: string, private readonly bucket: string, private readonly sign: SignS3Request,
     private readonly fetchObject: typeof fetch = fetch,
+    private readonly objectLimit = limitBytes,
   ) {
     let url: URL;
     try { url = new URL(endpoint); } catch { throw new FileError("UNAVAILABLE"); }
+    if (!Number.isInteger(objectLimit) || objectLimit < 1 || objectLimit > 2097152) throw new FileError("UNAVAILABLE");
     if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash
       || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9](?![\s\S])/.test(bucket)) throw new FileError("UNAVAILABLE");
     this.endpoint = url.origin;
@@ -46,7 +48,7 @@ export class S3PrivateStorage implements PrivateStorage {
   }
 
   async putIfAbsent(key: string, bytes: Uint8Array, signal: AbortSignal): Promise<void> {
-    if (bytes.byteLength < 1 || bytes.byteLength > limitBytes) throw new FileError("UNAVAILABLE");
+    if (bytes.byteLength < 1 || bytes.byteLength > this.objectLimit) throw new FileError("UNAVAILABLE");
     const response = await this.request("PUT", key, signal, bytes);
     try {
       if (response.status !== 412 && (response.status !== 200 || !encrypted.has(response.headers.get(encryptionHeader) ?? ""))) {
@@ -58,12 +60,12 @@ export class S3PrivateStorage implements PrivateStorage {
   }
 
   async read(key: string, maxBytes: number, signal: AbortSignal): Promise<Uint8Array | undefined> {
-    if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > limitBytes) throw new FileError("UNAVAILABLE");
+    if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > this.objectLimit) throw new FileError("UNAVAILABLE");
     const response = await this.request("GET", key, signal);
     const declared = response.headers.get("content-length");
     const encoding = response.headers.get("content-encoding");
     if (response.status !== 200 || !response.body || !encrypted.has(response.headers.get(encryptionHeader) ?? "")
-      || (encoding && encoding !== "identity") || (declared !== null && !/^[0-9]{1,5}$/.test(declared))
+      || (encoding && encoding !== "identity") || (declared !== null && !/^[0-9]{1,7}$/.test(declared))
       || (declared !== null && Number(declared) > maxBytes)) {
       await response.body?.cancel();
       if (response.status === 404) return undefined;

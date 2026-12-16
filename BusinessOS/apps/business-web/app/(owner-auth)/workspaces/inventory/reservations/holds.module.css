@@ -1,0 +1,18 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ads-space-3);
+  align-items: end;
+}
+.row label { display: grid; min-inline-size: 0; flex: 1 1 14rem; gap: var(--ads-space-1); }
+.row select { min-inline-size: 0; max-inline-size: 100%; white-space: nowrap; text-overflow: ellipsis; }
+.table { border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding-block: var(--ads-space-3); text-align: end; border-block-end: 1px solid var(--ads-border); }
+.table :is(th,td):first-child { text-align: start; }
+.mobile { display: none; }
+@media (max-width: 40rem) {
+  .table { display: none; }
+  .mobile { display: grid; margin: 0; font-variant-numeric: tabular-nums; }
+  .mobile div { display: flex; justify-content: space-between; gap: var(--ads-space-3); padding-block: var(--ads-space-2); border-block-end: 1px solid var(--ads-border); }
+  .mobile dd { margin: 0; font-weight: 600; }
+}

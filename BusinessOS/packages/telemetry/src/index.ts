@@ -17,6 +17,8 @@ const operations = [
   "permissions.read", "permissions.write",
   "profile.read", "profile.write",
   "onboarding.read", "onboarding.save", "onboarding.validate", "onboarding.activate",
+  "inventory.mismatch", "inventory.replay", "inventory.low", "inventory.drift", "inventory.sweep", "inventory.investigation", "inventory.transfer", "inventory.transfer_replay", "inventory.count_save", "inventory.count_post",
+  "inventory.count_replay", "inventory.count_stale", "inventory.count_commitment",
   "imports.process", "imports.dispatch", "imports.commit",
   "employees.read", "employees.write", "employees.accept", "employees.delivery",
   "audit-history.read", "audit-history.export",
@@ -45,6 +47,7 @@ const alerts = {
   "queue.files_stalled": ["FILE_QUEUE_STALLED", "Platform On-call"],
   "queue.outbox_failed": ["OUTBOX_JOB_FAILED", "Platform On-call"],
   "queue.files_failed": ["FILE_JOB_FAILED", "Platform On-call"],
+  "inventory.mismatch": ["STOCK_MISMATCH", "Data Recovery On-call"],
   "outbox.dead_letter": ["OUTBOX_DEAD_LETTER", "Platform On-call"],
 } as const satisfies Partial<Record<Operation, readonly [string, string]>>;
 type AlertOperation = keyof typeof alerts;

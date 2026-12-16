@@ -1,4 +1,10 @@
 "use client";
+import { Icon } from "../navigation/icons";
+
+import { WorkspaceHeader } from "../navigation/workflows";
+import { DataTable, Panel, StatusBadge } from "@businessos/ui-web";
+
+import { useNavigationGuard } from "../navigation/context";
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -135,7 +141,24 @@ export function CatalogTaxonomy() {
 
   useEffect(() => { if (draft?.id) editor.current?.focus(); }, [draft?.id]);
 
+  function hasUnsavedChanges() {
+    if (!view?.snapshot.canEdit || !draft) return false;
+    const published = view.snapshot.categories.find(category => category.id === draft.id);
+    const categoryChanged = published
+      ? draft !== published && JSON.stringify(draft) !== JSON.stringify(published)
+      : Boolean(draft.label || draft.slug || draft.parentId || draft.translations.length || draft.attributes.length);
+    return categoryChanged || Boolean(presetName.trim())
+      || (presets !== view.snapshot.presets && JSON.stringify(presets) !== JSON.stringify(view.snapshot.presets));
+  }
+
+  useNavigationGuard(confirmDiscard);
+  function confirmDiscard() {
+    return !hasUnsavedChanges() || window.confirm("Discard unsaved catalog changes?");
+  }
+
   function open(category?: CatalogCategory) {
+    if (category && category.id === draft?.id) return;
+    if (!confirmDiscard()) return;
     setDraft(category);
     setPresetName("");
     setPresetId("");
@@ -220,27 +243,30 @@ export function CatalogTaxonomy() {
   const canEdit = view?.snapshot.canEdit === true;
   const saved = categories.some(category => category.id === draft?.id);
   return <main className={styles.page} aria-labelledby="catalog-title">
-    <header className={styles.header}>
-      <div><h1 id="catalog-title">Catalog categories</h1>{view && <p>{view.workspace}</p>}</div>
-      <Link href="/workspaces">Back to workspaces</Link>
-    </header>
+    <WorkspaceHeader title="Catalog categories" titleId="catalog-title">
+      <Link href="/workspaces" onNavigate={event => { if (!confirmDiscard()) event.preventDefault(); }}>Back to workspaces</Link>
+      {canEdit && <button data-variant="primary" type="button" disabled={busy || categories.length >= 60} onClick={() => open(blank())}><Icon name="plus" size={18}/>Add category</button>}
+    </WorkspaceHeader>
     {error && <p className={styles.notice} role="alert">{error}</p>}
     <div className={styles.notice} role="status">{loading ? "Loading catalog categories…" : status}</div>
-    <div className={styles.grid}>
-      <section className={styles.panel} aria-labelledby="categories">
+    <div className={styles.grid+" "+styles.inspector}>
+      <Panel className={styles.panel} aria-labelledby="categories">
         <h2 id="categories">Categories</h2>
         {view && !canEdit && <p>Read-only access. <Link href="/account">Verify with a passkey</Link> to edit catalog categories.</p>}
-        {view && (categories.length ? <ul className={styles.list}>{categories.map(category => <li key={category.id}>
-          <span>{categoryName(category, categories)}</span>
-          <button type="button" aria-pressed={draft?.id === category.id} disabled={busy} onClick={() => open(category)}>
-            {canEdit ? "Edit " : "View "}{category.label}
-          </button>
-        </li>)}</ul> : <p>No categories yet. Add one to organize stock-tracked products.</p>)}
+        {view && (categories.length ? <DataTable label="Category directory" rows={categories} rowKey={row => row.id}
+          columns={[
+            { name: "Category path", render: row => categoryName(row, categories) },
+            { name: "Attributes", render: row => <StatusBadge>{row.attributes.length}</StatusBadge> },
+            { name: "Details", numeric: true, render: row =>
+              <button type="button" data-variant="ghost" aria-pressed={draft?.id === row.id} disabled={busy} onClick={() => open(row)}>
+                {canEdit ? "Edit " : "View "}{row.label}
+              </button> },
+          ]} /> : <p>No categories yet. Add one to organize stock-tracked products.</p>)}
         <div className={local.row}>
-          {canEdit && <button type="button" disabled={busy || categories.length >= 60} onClick={() => open(blank())}>Add category</button>}
+
           {view && <button type="button" disabled={busy} onClick={download}>Export taxonomy</button>}
           {!loading && <button type="button" disabled={busy} onClick={() => {
-            if (draft && canEdit) setConfirmReload(true);
+            if (hasUnsavedChanges()) setConfirmReload(true);
             else void reload(true);
           }}>Reload catalog</button>}
         </div>
@@ -251,8 +277,8 @@ export function CatalogTaxonomy() {
             <button type="button" onClick={() => setConfirmReload(false)}>Keep editing</button>
           </div>
         </div>}
-      </section>
-      {draft && <section className={styles.panel} aria-labelledby="category-editor">
+      </Panel>
+      {draft && <Panel className={styles.panel} aria-labelledby="category-editor">
         <h2 id="category-editor" ref={editor} tabIndex={-1}>{canEdit ? saved ? "Edit category" : "New category" : draft.label}</h2>
         <form className={styles.form} onSubmit={save} onInvalidCapture={event => {
           let container = event.target instanceof HTMLElement ? event.target.closest("details") : null;
@@ -315,7 +341,7 @@ export function CatalogTaxonomy() {
             <button type="button" disabled={busy} onClick={() => open()}>{canEdit ? "Cancel edit" : "Close category"}</button>
           </div>
         </form>
-      </section>}
+      </Panel>}
     </div>
   </main>;
 }

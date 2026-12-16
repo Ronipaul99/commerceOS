@@ -294,9 +294,18 @@
 .codeResend time { font-weight: 600; font-variant-numeric: tabular-nums; }
 .codeResend button:disabled { background: transparent; border-color: transparent; }
 .codeBack { justify-self: center; }
-.verification .submit:not(:disabled) {
-  background-image: linear-gradient(105deg, var(--ads-primary), var(--ads-chart-3));
-}
-.verification .submit:not(:disabled):hover {
-  background-image: linear-gradient(105deg, var(--ads-primary-hover), var(--ads-chart-3));
-}
+
+.signature { display:flex; gap:10px; align-items:center; text-align:start; padding-block-end:20px; margin-block-end:24px; border-bottom:1px solid var(--ads-border); }
+.signature div {display:grid;}
+.signature strong {font-size:20px;line-height:22px;letter-spacing:-.02em;}
+.signature span {font-size:13px;line-height:18px;color:var(--ads-text-secondary);}
+.surface .signature .mark {height:34px;width:auto;}
+.surface .header {text-align:start;}
+.surface .header h1 {font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.02em;}
+
+.surface .header p {margin-top:6px;}
+.surface .provider {inline-size:100%; justify-self:stretch;}
+.surface .card :where(button,input) {min-height:var(--ads-control-target);}
+.surface .card input[type=checkbox] {min-height:0;}
+
+.surface .card [id="account-sign-out"] {margin-top:12px;}

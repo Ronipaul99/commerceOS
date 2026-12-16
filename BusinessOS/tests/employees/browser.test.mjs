@@ -44,6 +44,7 @@ test("M029-06: Team, verified acceptance and scoped offboarding in Chromium", { 
       assert.ok(await ownerPage.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), "overflow at " + width);
       if (evidence && [390, 768, 1440].includes(width)) {
         await mkdir(evidence, { recursive: true });
+        await ownerPage.evaluate(() => globalThis.scrollTo({ top: 0, behavior: "instant" }));
         await ownerPage.screenshot({ path: join(evidence, "team-" + width + ".png"), fullPage: true });
       }
     }
@@ -61,6 +62,7 @@ test("M029-06: Team, verified acceptance and scoped offboarding in Chromium", { 
         await staffPage.goto(message.url);
         await staffPage.getByRole("button", { name: "Accept invitation" }).waitFor();
         assert.equal(new URL(staffPage.url()).hash, "");
+        if (evidence) await staffPage.screenshot({ path: join(evidence, "invitation-390.png"), fullPage: true });
         await staffPage.getByRole("button", { name: "Accept invitation" }).press("Enter");
         await staffPage.getByRole("heading", { name: "Invitation accepted" }).waitFor();
         await staffPage.waitForFunction(() => globalThis.document.activeElement.id === "invite-heading");

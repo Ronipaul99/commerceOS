@@ -1098,3 +1098,991 @@ export type CatalogValidation = {
   "valid": boolean;
   "issues": Array<CatalogValueIssue>;
 };
+
+export type ProductStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
+
+export type ProductVariant = {
+  "id": string;
+  "sku": string;
+  "label": string;
+  "barcode": string | null;
+  "status": ProductStatus;
+  "onePiece": boolean;
+  "attributes": Record<string, unknown>;
+};
+
+export type ProductWrite = {
+  "categoryId": string;
+  "name": string;
+  "description": string | null;
+  "brand": string | null;
+  "tags": Array<string>;
+  "status": ProductStatus;
+  "taxonomyRevision": number;
+  "variants": Array<ProductVariant>;
+};
+
+export type ProductSummary = {
+  "id": string;
+  "categoryId": string;
+  "name": string;
+  "description": string | null;
+  "brand": string | null;
+  "tags": Array<string>;
+  "status": ProductStatus;
+  "version": number;
+};
+
+export type ProductDetail = {
+  "id": string;
+  "categoryId": string;
+  "name": string;
+  "description": string | null;
+  "brand": string | null;
+  "tags": Array<string>;
+  "status": ProductStatus;
+  "version": number;
+  "variants": Array<ProductVariant>;
+  "canEdit": boolean;
+};
+
+export type ProductReceipt = {
+  "id": string;
+  "version": number;
+  "status": ProductStatus;
+};
+
+export type ProductPage = {
+  "items": Array<ProductSummary>;
+  "nextCursor": string | null;
+  "canEdit": boolean;
+};
+
+export type ProductMediaIntent = {
+  "alt": string;
+  "mediaType": "image/jpeg" | "image/png";
+  "sizeBytes": number;
+  "sha256": string;
+};
+
+export type ProductMediaReceipt = {
+  "id": string;
+};
+
+export type ProductMediaEntry = {
+  "id": string;
+  "alt": string;
+  "grant": string;
+};
+
+export type ProductMediaPage = {
+  "version": number;
+  "items": Array<ProductMediaEntry>;
+};
+
+export type ProductMediaEdit = {
+  "id": string;
+  "alt": string;
+};
+
+export type ProductMediaArrangement = {
+  "items": Array<ProductMediaEdit>;
+};
+
+export type ProductMediaVersion = {
+  "version": number;
+};
+
+export type PriceWindow = {
+  "priceId": string;
+  "revision": number;
+  "validFrom": string;
+  "validUntil": string | null;
+  "saleMinor": string;
+  "comparisonMinor": string | null;
+  "taxDisplay": "UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE";
+  "costMinor"?: string | null;
+  "currency": string;
+  "exponent": number;
+  "policyVersion": number;
+};
+
+export type PriceHistoryItem = {
+  "priceId": string;
+  "revision": number;
+  "validFrom": string;
+  "validUntil": string | null;
+  "saleMinor": string;
+  "comparisonMinor": string | null;
+  "taxDisplay": "UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE";
+  "costMinor"?: string | null;
+  "currency": string;
+  "exponent": number;
+  "policyVersion": number;
+  "actor": string;
+  "recordedAt": string;
+};
+
+export type PriceHistory = {
+  "items": Array<PriceHistoryItem>;
+  "nextCursor": string | null;
+};
+
+export type PriceSchedule = {
+  "currency": string;
+  "exponent": number;
+  "policyVersion": number;
+  "revision": number;
+  "evaluatedAt": string;
+  "taxDisplayOptions": Array<"UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE">;
+  "windows": Array<PriceWindow>;
+  "capabilities": {
+  "edit": boolean;
+  "readCost": boolean;
+  "writeCost": boolean;
+  "override": boolean;
+  "discount": boolean;
+  "channels": Array<string>;
+  "branches": Array<string>;
+};
+};
+
+export type PriceWrite = {
+  "branchId"?: string;
+  "channelCode"?: string;
+  "validFrom": string | "NOW";
+  "validUntil": string | null;
+  "saleMinor": string;
+  "comparisonMinor"?: string;
+  "costMinor"?: string | null;
+  "replacePriceId"?: string;
+  "taxDisplay": "UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE";
+  "reason": string;
+};
+
+export type PriceReceipt = {
+  "priceId": string;
+  "revision": number;
+  "policyVersion": number;
+  "effectiveFrom": string;
+};
+
+export type PriceDiscount = {
+  "amountMinor": string;
+} | {
+  "basisPoints": number;
+};
+
+export type PriceLineInput = {
+  "variantId": string;
+  "quantity": string;
+  "discount"?: PriceDiscount;
+};
+
+export type PricePreviewInput = {
+  "branchId": string;
+  "channelCode": string;
+  "lines": Array<PriceLineInput>;
+  "orderDiscount"?: PriceDiscount;
+  "priorProof"?: string;
+};
+
+export type PriceLine = {
+  "variantId": string;
+  "priceId": string;
+  "revision": number;
+  "sourceScope": string;
+  "quantity": string;
+  "unitMinor": string;
+  "taxDisplay": "UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE";
+  "subtotalMinor": string;
+  "discountMinor": string;
+  "taxMinor": string | null;
+  "payableMinor": string | null;
+};
+
+export type PricePreview = {
+  "currency": string;
+  "exponent": number;
+  "policyVersion": number;
+  "evaluatedAt": string;
+  "lines": Array<PriceLine>;
+  "subtotalMinor": string;
+  "discountMinor": string;
+  "taxMinor": string | null;
+  "payableMinor": string | null;
+  "taxStatus": "UNAVAILABLE" | "FIXTURE";
+  "proof": string;
+};
+
+export type PriceOverrideInput = {
+  "previewInput": PricePreviewInput;
+  "priorProof": string;
+  "variantId": string;
+  "replacementMinor": string;
+  "reason": string;
+};
+
+export type PriceOverride = {
+  "overrideId": string;
+  "preview": PricePreview;
+};
+
+export type StockMovementInput = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "reference": string;
+  "expectedVersion": number;
+  "quantity": string;
+  "operation": "OPENING" | "RECEIPT" | "ISSUE";
+};
+
+export type StockAdjustmentInput = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "reference": string;
+  "expectedVersion": number;
+  "reversesId": string;
+  "reasonCode": "ENTRY_ERROR";
+};
+
+export type StockMovement = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "id": string;
+  "sku": string;
+  "unit": string;
+  "version": number;
+  "operation": "OPENING" | "RECEIPT" | "ISSUE" | "ADJUSTMENT";
+  "signedQuantity": string;
+  "quantityAfter": string;
+  "sourceType": "MANUAL" | "IMPORT";
+  "reference": string;
+  "reasonCode": string;
+  "reversesId": string | null;
+  "occurredAt": string;
+  "postedAt": string;
+};
+
+export type StockBalance = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "version": number | null;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "journalTotal": string | null;
+  "status": "EMPTY" | "MATCHED" | "MISMATCH";
+};
+
+export type StockBalancePage = {
+  "items": Array<StockBalance>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type StockMovementPage = {
+  "items": Array<StockMovement>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type Availability = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "sourceId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "checkedAt": string;
+  "ttlSeconds": number;
+  "status": "EMPTY" | "MATCHED" | "MISMATCH";
+};
+
+export type Hold = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "id": string;
+  "sourceId": string;
+  "sourceType": "SOCIAL" | "ORDER" | "POS" | "API";
+  "quantity": string;
+  "unit": string;
+  "state": "ACTIVE" | "EXPIRED" | "RELEASED" | "CONSUMED";
+  "version": number;
+  "createdAt": string;
+  "expiresAt": string;
+  "terminalAt": string | null;
+  "checkedAt": string;
+  "expiryPending": boolean;
+};
+
+export type ReservationReceipt = {
+  "reservation": Hold;
+  "availability": Availability;
+};
+
+export type ReserveInput = {
+  "sourceId": string;
+  "quantity": string;
+};
+
+export type ReleaseInput = {
+  "expectedVersion": number;
+  "reasonCode": "CANCELLED";
+};
+
+export type AvailabilityPage = {
+  "items": Array<ReservationLine>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type HoldPage = {
+  "items": Array<Hold>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type ReservationLine = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "sourceId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "checkedAt": string;
+  "ttlSeconds": number;
+  "status": "EMPTY" | "MATCHED" | "MISMATCH";
+  "canHold": boolean;
+  "canRelease": boolean;
+  "onePiece": boolean;
+};
+
+export type AdjustmentPosition = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "pendingDamage": string | null;
+  "quarantined": string | null;
+  "available": string | null;
+  "stockVersion": number | null;
+  "quarantineVersion": number | null;
+  "policyVersion": number;
+  "status": "MATCHED" | "EMPTY" | "MISMATCH";
+  "allowedKinds": Array<"QUARANTINE" | "DAMAGED_INBOUND" | "WRITE_OFF" | "CORRECTION">;
+  "writeOffReviewFrom": string | null;
+};
+
+export type AdjustmentSource = {
+  "id": string;
+  "type": "INSPECTED_LINE" | "QUARANTINE" | "MOVEMENT" | "DISPOSITION";
+  "reference": string;
+  "quantity": string;
+  "unit": string;
+  "reasonCode": "DAMAGED" | "DEFECTIVE" | "UNUSABLE" | "ENTRY_ERROR";
+  "version": number;
+};
+
+export type AdjustmentEffect = {
+  "sellableDelta": string;
+  "quarantineDelta": string;
+  "restrictionDelta": string;
+};
+
+export type AdjustmentReview = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "id": string;
+  "sku": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "reference": string;
+  "unit": string;
+  "quantity": string;
+  "kind": "QUARANTINE" | "DAMAGED_INBOUND" | "WRITE_OFF" | "CORRECTION";
+  "reasonCode": "DAMAGED" | "DEFECTIVE" | "UNUSABLE" | "ENTRY_ERROR";
+  "status": "PENDING" | "POSTED" | "CANCELLED" | "REJECTED";
+  "version": number;
+  "requiresReview": boolean;
+  "submittedAt": string;
+  "resolvedAt": string | null;
+  "decisionReason": string | null;
+  "effect": AdjustmentEffect;
+  "canApprove": boolean;
+  "canReject": boolean;
+  "canCancel": boolean;
+  "checkedAt": string;
+};
+
+export type AdjustmentReceipt = {
+  "requestId": string;
+  "status": "PENDING" | "POSTED" | "CANCELLED" | "REJECTED";
+  "version": number;
+  "recordedAt": string;
+  "entryId": string | null;
+};
+
+export type QuarantineRecord = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "id": string;
+  "intakeAdjustmentId": string;
+  "sku": string;
+  "unit": string;
+  "condition": "DAMAGED" | "DEFECTIVE";
+  "received": string;
+  "remaining": string;
+  "receivedAt": string;
+};
+
+export type AdjustmentEntry = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "id": string;
+  "adjustmentId": string;
+  "movementId": string | null;
+  "quarantineId": string | null;
+  "reversesEntryId": string | null;
+  "kind": "QUARANTINE" | "DAMAGED_INBOUND" | "WRITE_OFF" | "CORRECTION";
+  "reasonCode": "DAMAGED" | "DEFECTIVE" | "UNUSABLE" | "ENTRY_ERROR";
+  "reference": string;
+  "sku": string;
+  "unit": string;
+  "signedSellable": string;
+  "signedQuarantine": string;
+  "occurredAt": string;
+  "postedAt": string;
+};
+
+export type AdjustmentApproval = {
+  "version": number;
+};
+
+export type AdjustmentRejection = {
+  "version": number;
+  "reasonCode": "REPORT_ERROR" | "INVALID_SOURCE";
+};
+
+export type AdjustmentCancellation = {
+  "version": number;
+  "reasonCode": "WITHDRAWN";
+};
+
+export type AdjustmentInput = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedStockVersion": number;
+  "expectedQuarantineVersion": number;
+  "policyVersion": number;
+  "kind": "QUARANTINE";
+  "reference": string;
+  "quantity": string;
+  "reasonCode": "DAMAGED" | "DEFECTIVE";
+  "replacesId"?: string;
+} | {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedStockVersion": number;
+  "expectedQuarantineVersion": number;
+  "policyVersion": number;
+  "kind": "DAMAGED_INBOUND";
+  "inspectedLineId": string;
+  "reasonCode": "DAMAGED" | "DEFECTIVE";
+  "replacesId"?: string;
+} | {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedStockVersion": number;
+  "expectedQuarantineVersion": number;
+  "policyVersion": number;
+  "kind": "WRITE_OFF";
+  "quarantineId": string;
+  "reasonCode": "UNUSABLE";
+  "intent": "REQUEST_REVIEW" | "CONFIRM_WRITE_OFF";
+  "replacesId"?: string;
+} | {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedStockVersion": number;
+  "expectedQuarantineVersion": number;
+  "policyVersion": number;
+  "kind": "CORRECTION";
+  "sourceType": "MOVEMENT" | "DISPOSITION";
+  "sourceId": string;
+  "reasonCode": "ENTRY_ERROR";
+  "replacesId"?: string;
+};
+
+export type AdjustmentPositionPage = {
+  "items": Array<AdjustmentPosition>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type AdjustmentSourcePage = {
+  "items": Array<AdjustmentSource>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type AdjustmentReviewPage = {
+  "items": Array<AdjustmentReview>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type QuarantineRecordPage = {
+  "items": Array<QuarantineRecord>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type AdjustmentEntryPage = {
+  "items": Array<AdjustmentEntry>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type CountSummary = {
+  "id": string;
+  "mode": "FULL" | "CYCLE";
+  "state": "OPEN" | "SECOND_COUNT" | "IN_REVIEW" | "NEEDS_RECOUNT" | "POSTED" | "CANCELLED";
+  "branchId": string;
+  "locationId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "round": number;
+  "version": number;
+  "view": "OWNER" | "COUNTER" | "VERIFIER" | "SUPERVISOR";
+  "updatedAt": string;
+  "completed": number;
+  "total": number;
+};
+
+export type CountLocation = {
+  "branchId": string;
+  "locationId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "policyVersion": number;
+  "maxLines": number;
+  "secondCount": boolean;
+};
+
+export type CountCandidate = {
+  "id": string;
+  "label": string;
+};
+
+export type CountSku = {
+  "variantId": string;
+  "sku": string;
+  "unit": string;
+};
+
+export type CountOptions = {
+  "locations": Array<CountLocation>;
+  "items": Array<CountSku>;
+  "counters": Array<CountCandidate>;
+  "nextCursor": string | null;
+};
+
+export type CountSummaryPage = {
+  "items": Array<CountSummary>;
+  "nextCursor": string | null;
+};
+
+export type CountReceipt = {
+  "countId": string;
+  "state": "OPEN" | "SECOND_COUNT" | "IN_REVIEW" | "NEEDS_RECOUNT" | "POSTED" | "CANCELLED";
+  "round": number;
+  "version": number;
+  "recordedAt": string;
+  "lineId": string | null;
+};
+
+export type CreateCountInput = {
+  "branchId": string;
+  "locationId": string;
+  "mode": "FULL" | "CYCLE";
+  "counterMembershipId": string;
+  "verifierMembershipId"?: string;
+  "policyVersion": number;
+  "variantIds"?: Array<string>;
+};
+
+export type SaveCountLineInput = {
+  "expectedVersion": number;
+  "quantity": string;
+};
+
+export type CountVersionInput = {
+  "expectedVersion": number;
+};
+
+export type CountRecountInput = {
+  "expectedVersion": number;
+  "reason": "STOCK_CHANGED" | "ROSTER_CHANGED" | "TALLY_MISMATCH" | "COUNT_ERROR";
+};
+
+export type CountCancelInput = {
+  "expectedVersion": number;
+  "reason": "COUNT_CANCELLED" | "ASSIGNMENT_UNAVAILABLE";
+};
+
+export type CountBlindLine = {
+  "id": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "quantity": string | null;
+  "savedAt": string | null;
+};
+
+export type CountReviewLine = {
+  "id": string;
+  "variantId": string;
+  "sku": string;
+  "unit": string;
+  "expected": string;
+  "quantity": string | null;
+  "verified": string | null;
+  "variance": string | null;
+  "onHand": string | null;
+  "held": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "changed": boolean;
+  "commitmentBlocked": boolean;
+  "pieceBlocked": boolean;
+  "movementId": string | null;
+};
+
+export type CountReview = {
+  "rows": Array<CountReviewLine>;
+  "rosterChanged": boolean;
+  "policyChanged": boolean;
+  "assignmentChanged": boolean;
+  "canApprove": boolean;
+};
+
+export type CountMovement = {
+  "id": string;
+  "sku": string;
+  "variantId": string;
+  "unit": string;
+  "variance": string;
+  "reference": string;
+};
+
+export type CountBlindDetail = {
+  "id": string;
+  "mode": "FULL" | "CYCLE";
+  "state": "OPEN" | "SECOND_COUNT" | "IN_REVIEW" | "NEEDS_RECOUNT" | "POSTED" | "CANCELLED";
+  "branchId": string;
+  "locationId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "round": number;
+  "version": number;
+  "view": "COUNTER" | "VERIFIER";
+  "updatedAt": string;
+  "completed": number;
+  "total": number;
+  "accepting": boolean;
+  "checkedAt": string;
+  "lines": Array<CountBlindLine>;
+};
+
+export type CountOversightDetail = {
+  "id": string;
+  "mode": "FULL" | "CYCLE";
+  "state": "OPEN" | "SECOND_COUNT" | "IN_REVIEW" | "NEEDS_RECOUNT" | "POSTED" | "CANCELLED";
+  "branchId": string;
+  "locationId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "round": number;
+  "version": number;
+  "view": "OWNER" | "SUPERVISOR";
+  "updatedAt": string;
+  "completed": number;
+  "total": number;
+  "accepting": boolean;
+  "checkedAt": string;
+  "review"?: CountReview;
+  "movements"?: Array<CountMovement>;
+};
+
+export type CountDetail = CountBlindDetail | CountOversightDetail;
+
+export type TransferRoute = {
+  "sourceLabel": string;
+  "destinationLabel": string;
+  "allowedActions": Array<"REQUEST" | "APPROVE" | "PICK" | "DISPATCH" | "CANCEL" | "RECEIVE" | "EXCEPTION" | "RESOLVE">;
+  "id": string;
+  "maxLines": number;
+  "policyVersion": number;
+};
+
+export type TransferStock = {
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "pickedAllocation": string | null;
+  "version": number | null;
+  "status": "EMPTY" | "MATCHED" | "MISMATCH";
+};
+
+export type TransferSku = {
+  "variantId": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "source": TransferStock;
+};
+
+export type TransferLine = {
+  "variantId": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "source"?: TransferStock;
+  "lineId": string;
+  "destination"?: TransferStock;
+  "requested": string;
+  "picked": string;
+  "accepted": string;
+  "damaged": string;
+  "dispatched": string;
+  "outstanding": string;
+  "missing": boolean;
+};
+
+export type TransferSummary = {
+  "sourceLabel": string;
+  "destinationLabel": string;
+  "allowedActions": Array<"REQUEST" | "APPROVE" | "PICK" | "DISPATCH" | "CANCEL" | "RECEIVE" | "EXCEPTION" | "RESOLVE">;
+  "id": string;
+  "routeId": string;
+  "state": "REQUESTED" | "APPROVED" | "PICKED" | "IN_TRANSIT" | "EXCEPTION" | "RECEIVED" | "CANCELLED";
+  "version": number;
+  "partial": boolean;
+  "lineCount": number;
+  "updatedAt": string;
+  "dispatchedAt": string | null;
+};
+
+export type TransferDetail = {
+  "sourceLabel": string;
+  "destinationLabel": string;
+  "allowedActions": Array<"REQUEST" | "APPROVE" | "PICK" | "DISPATCH" | "CANCEL" | "RECEIVE" | "EXCEPTION" | "RESOLVE">;
+  "id": string;
+  "routeId": string;
+  "state": "REQUESTED" | "APPROVED" | "PICKED" | "IN_TRANSIT" | "EXCEPTION" | "RECEIVED" | "CANCELLED";
+  "version": number;
+  "partial": boolean;
+  "lineCount": number;
+  "updatedAt": string;
+  "dispatchedAt": string | null;
+  "lines": Array<TransferLine>;
+  "checkedAt": string;
+};
+
+export type TransferEntry = {
+  "lineId": string;
+  "variantId": string;
+  "kind": "OUT" | "ACCEPTED" | "DAMAGED" | "MISSING";
+  "quantity": string;
+  "reference": string | null;
+  "branchId": string | null;
+  "locationId": string | null;
+};
+
+export type TransferFact = {
+  "action": "REQUEST" | "APPROVE" | "PICK" | "DISPATCH" | "CANCEL" | "RECEIVE" | "EXCEPTION" | "RESOLVE";
+  "version": number;
+  "reason": string;
+  "occurredAt": string;
+  "deliveryRef": string | null;
+  "entries": Array<TransferEntry>;
+};
+
+export type TransferPage = {
+  "items": Array<TransferSummary>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type TransferOptions = {
+  "items": Array<TransferSku>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+  "routes": Array<TransferRoute>;
+};
+
+export type TransferHistory = {
+  "items": Array<TransferFact>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type TransferReceipt = {
+  "transferId": string;
+  "commandId": string;
+  "version": number;
+  "state": "REQUESTED" | "APPROVED" | "PICKED" | "IN_TRANSIT" | "EXCEPTION" | "RECEIVED" | "CANCELLED";
+  "occurredAt": string;
+};
+
+export type TransferRequestLine = {
+  "variantId": string;
+  "quantity": string;
+};
+
+export type TransferRequest = {
+  "routeId": string;
+  "policyVersion": number;
+  "lines": Array<TransferRequestLine>;
+};
+
+export type TransferArrival = {
+  "lineId": string;
+  "accepted": string;
+  "damaged": string;
+};
+
+export type TransferMissing = {
+  "lineId": string;
+  "quantity": string;
+};
+
+export type TransferVersion = {
+  "expectedVersion": number;
+};
+
+export type TransferReceive = {
+  "expectedVersion": number;
+  "deliveryRef": string;
+  "reason": "COMPLETE" | "DAMAGED" | "PARTIAL_DELIVERY";
+  "lines": Array<TransferArrival>;
+};
+
+export type TransferCancel = {
+  "expectedVersion": number;
+  "returnedToShelf": boolean;
+  "reason": "DECLINED" | "PICK_ERROR" | "REQUEST_WITHDRAWN";
+};
+
+export type TransferException = {
+  "expectedVersion": number;
+  "reason": "MISSING";
+  "lines": Array<TransferMissing>;
+};
+
+export type TransferResolve = {
+  "expectedVersion": number;
+  "reason": "DAMAGE_SEGREGATED" | "MISSING_RECOVERED";
+};
+
+export type MonitorLocation = {
+  "branchId": string;
+  "locationId": string;
+  "label": string;
+  "canEdit": boolean;
+  "canInvestigate": boolean;
+};
+
+export type MonitorLocations = {
+  "items": Array<MonitorLocation>;
+  "accepting": boolean;
+  "completedAt": string | null;
+  "exhausted": boolean;
+};
+
+export type MonitorPosition = {
+  "variantId": string;
+  "state": "OK" | "LOW" | "OPEN" | "INVESTIGATING";
+  "reason": string | null;
+  "version": number;
+  "checkedAt": string;
+  "threshold": string | null;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "journal": string | null;
+};
+
+export type MonitorPage = {
+  "items": Array<MonitorPosition>;
+  "checkedAt": string;
+  "nextCursor": string | null;
+};
+
+export type MonitorReceipt = {
+  "variantId": string;
+  "state": "OK" | "LOW" | "OPEN" | "INVESTIGATING";
+  "reason": string | null;
+  "version": number;
+  "checkedAt": string;
+  "threshold": string | null;
+};
+
+export type MonitorThreshold = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedVersion": number;
+  "threshold": string | null;
+};
+
+export type MonitorInvestigation = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedVersion": number;
+  "action": "ACKNOWLEDGE" | "RECHECK";
+};

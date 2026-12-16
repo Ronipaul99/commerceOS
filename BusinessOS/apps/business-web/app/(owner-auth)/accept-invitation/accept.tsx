@@ -1,5 +1,7 @@
 "use client";
 
+import { Panel, StatusBadge } from "@businessos/ui-web";
+import { Icon } from "../workspaces/navigation/icons";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, BusinessOSApiClient } from "@businessos/api-client";
@@ -67,7 +69,9 @@ export function AcceptInvitation() {
     } finally { if (!signal.aborted) setBusy(false); }
   }
 
-  return <main className={styles.page}><section className={styles.panel + " " + local.accept} aria-labelledby="invite-heading">
+  return <main className={styles.page}><Panel className={styles.panel + " " + local.accept} aria-labelledby="invite-heading">
+    <div className={styles.subject}><Icon name="people" /><strong>Amibey BusinessOS</strong>
+      <StatusBadge tone={state==="accepted"?"success":"neutral"}>Team access</StatusBadge></div>
     <h1 id="invite-heading" ref={heading} tabIndex={-1}>{state === "accepted" ? "Invitation accepted"
       : state === "invalid" ? "Invitation unavailable" : "Accept workspace invitation"}</h1>
     {state === "loading" && <p role="status">Reading the invitation…</p>}
@@ -79,5 +83,5 @@ export function AcceptInvitation() {
     </>}
     {state === "invalid" && <p role="alert">Ask the workspace Owner to confirm your address or send a fresh invitation.</p>}
     {state === "accepted" && <><p role="status">Your assigned branch is available after you select the workspace.</p><Link href="/workspaces">Choose workspace</Link></>}
-  </section></main>;
+  </Panel></main>;
 }

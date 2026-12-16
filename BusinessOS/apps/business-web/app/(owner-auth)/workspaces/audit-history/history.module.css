@@ -66,3 +66,12 @@
 @media (max-width: 24rem) {
   .filters, .data { grid-template-columns: 1fr; }
 }
+
+@media(min-width:68rem) {
+ .layout {grid-template-columns:minmax(14rem,17rem) minmax(0,1fr); align-items:start;}
+ .layout > :not(section) {grid-column:1/-1;}
+ .layout > section[aria-labelledby="audit-filter-title"] {grid-column:1;grid-row:span 2;position:sticky;top:calc(var(--ads-topbar) + 12px);}
+ .layout > section:not([aria-labelledby="audit-filter-title"]) {grid-column:2;}
+ .filters {grid-template-columns:minmax(0,1fr);}
+ .filters input,.filters select {max-width:100%; min-width:0;}
+}

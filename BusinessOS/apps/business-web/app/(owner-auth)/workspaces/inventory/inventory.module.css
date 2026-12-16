@@ -1,0 +1,20 @@
+.row {
+  display: flex;
+  gap: var(--ads-space-3);
+  flex-wrap: wrap;
+  align-items: end;
+}
+.row label { display: grid; flex: 1 1 10rem; gap: var(--ads-space-1); min-inline-size: 0; }
+.row select, .row button, .table button { max-inline-size: 100%; min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; }
+.table { border-collapse: collapse; inline-size: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding-block: var(--ads-space-3); text-align: end; border-block-end: 1px solid var(--ads-border); }
+.table th:first-child { text-align: start; }
+@media (max-width: 40rem) {
+  .table { font-size: var(--ads-type-caption); }
+  .table th:first-child { width: 28%; }
+  .table button { padding-inline: var(--ads-space-1); }
+}
+
+.position { display:grid; gap:4px; padding:16px; border-radius:var(--ads-radius-control); background:var(--ads-primary-soft); }
+.position span { margin-top:8px; font-size:var(--ads-type-caption); color:var(--ads-text-secondary); }
+.position b { color:var(--ads-primary-pressed); font-size:var(--ads-type-section); line-height:var(--ads-line-section); font-weight:600; }

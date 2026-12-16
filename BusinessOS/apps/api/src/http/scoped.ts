@@ -12,8 +12,9 @@ export const SCOPED_ACCESS = Symbol("scoped access");
 export const RequireScope = (access: Access) => SetMetadata(SCOPED_ACCESS, configureAccess(access));
 export const BRANCH_BODY_TARGET = Symbol("validated branch body target");
 export const BRANCH_QUERY_TARGET = Symbol("validated branch query target");
-/** A top-level branchId is an object identifier validated by this handler, rather than an authority selector. */
-export const AllowBranchBodyTarget = () => SetMetadata(BRANCH_BODY_TARGET, true);
+/** Only the declared object may carry a branch target. Authority always comes from the verified context. */
+export type BranchTarget = boolean | "previewInput";
+export const AllowBranchBodyTarget = (field?: "previewInput") => SetMetadata(BRANCH_BODY_TARGET, field ?? true);
 export const AllowBranchQueryTarget = () => SetMetadata(BRANCH_QUERY_TARGET, true);
 export type ScopeOptions = Readonly<{ resolve: HttpAuthority; audit?: AuditSink }>;
 
@@ -23,13 +24,15 @@ function selector(name: string): boolean {
   return name.toLowerCase().split(/[.[\]]/).some((part) => selectors.has(part.replace(/[-_]/g, "")));
 }
 
-function hasSelector(value: unknown, branchBodyTarget = false): boolean {
+function hasSelector(value: unknown, branchBodyTarget: BranchTarget = false): boolean {
+  const target = branchBodyTarget === "previewInput" && value && typeof value === "object" && Object.hasOwn(value, "previewInput")
+    ? (value as Record<string, unknown>).previewInput : branchBodyTarget === true ? value : undefined;
   const pending = [value];
   while (pending.length) {
     const current = pending.pop();
     if (current === null || typeof current !== "object") continue;
     for (const [key, entry] of Object.entries(current)) {
-      if (branchBodyTarget && current === value && key === "branchId" && typeof entry === "string") continue;
+      if (current === target && key === "branchId" && typeof entry === "string") continue;
       if (selector(key)) return true;
       pending.push(entry);
     }
@@ -37,14 +40,14 @@ function hasSelector(value: unknown, branchBodyTarget = false): boolean {
   return false;
 }
 
-export function rejectScopeSelectors(request: ContractRequest, branchBodyTarget = false, branchQueryTarget = false): void {
+export function rejectScopeSelectors(request: ContractRequest, branchBodyTarget: BranchTarget = false, branchQueryTarget = false): void {
   if (Object.keys(request.headers).some(selector)) invalid("headers");
   if (hasSelector(request.query, branchQueryTarget)) invalid("query");
   if (hasSelector(request.body, branchBodyTarget)) invalid("body");
 }
 
 export async function requireScope(
-  request: ContractRequest, response: ServerResponse, access: Access, options?: ScopeOptions, branchBodyTarget = false, branchQueryTarget = false,
+  request: ContractRequest, response: ServerResponse, access: Access, options?: ScopeOptions, branchBodyTarget: BranchTarget = false, branchQueryTarget = false,
 ): Promise<void> {
   rejectScopeSelectors(request, branchBodyTarget, branchQueryTarget);
   const principal = request.principal;

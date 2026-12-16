@@ -10,6 +10,8 @@ The user confirmed Security and QA RG1 approval for [PR #4](https://github.com/R
 
 Open Catalog categories from the workspace actions, add a category name and code, optionally choose a parent, and save. Advanced settings expose translations, typed attributes and reusable presets. Copying a preset is an explicit action. Categories remain editable without changing their IDs. A draft in the browser has no effect until the Owner saves. A concurrent publish yields a conflict and an explicit reload path. Session, permissions and workspace-context changes fail through existing guards. Show a clear empty state, status, validation feedback and errors. Use the shared workspace controls, native labels, keyboard access and responsive reflow. These workflows are hypotheses until merchant validation.
 
+In the catalog editor, ask for confirmation before actions that discard unsaved category or preset edits. Dismissing that confirmation keeps the draft in place. A clean draft can be closed, switched or reloaded immediately.
+
 ## 3. Domain ownership
 
 Catalog taxonomy owns the definition, revision, validation and export. A future product command can consume the category schema and validate against an explicit revision. No product, inventory, import fixture, branch or finance records are written by this feature. There is no asynchronous consumer or external side effect. Revision and definition commit together.

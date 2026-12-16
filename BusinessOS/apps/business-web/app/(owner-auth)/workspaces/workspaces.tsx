@@ -1,5 +1,11 @@
 "use client";
 
+import { WorkspaceHeader } from "./navigation/workflows";
+import { Panel, StatusBadge, Toolbar } from "@businessos/ui-web";
+
+import { useWorkspaceHome, useNavigationGuard } from "./navigation/context";
+import { Today } from "./navigation/today";
+import { Shortcuts } from "./navigation/shortcuts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
@@ -13,10 +19,7 @@ type View = { session: ActiveSession; page: WorkspacePage };
 const client = () => new BusinessOSApiClient(window.location.origin, () => "");
 const channelName = "businessos-workspace-context";
 
-export function Workspaces({ branchSettings = false, roleAdministration = false, businessProfile = false, onboarding = false, importCenter = false,
-  employees = false, auditHistory = false, merchantData = false, catalogTaxonomy = false, stagePilot = false }:
-  { branchSettings?: boolean; roleAdministration?: boolean; businessProfile?: boolean; onboarding?: boolean; importCenter?: boolean;
-    employees?: boolean; auditHistory?: boolean; merchantData?: boolean; catalogTaxonomy?: boolean; stagePilot?: boolean }) {
+export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean; reviewEnabled: boolean }) {
   const [view, setView] = useState<View>();
   const [summary, setSummary] = useState<WorkspaceSummary>();
   const [loading, setLoading] = useState(true);
@@ -30,6 +33,9 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
   const summaryFocus = useRef(false);
   const request = useRef<AbortController | null>(null);
   const channel = useRef<BroadcastChannel | null>(null);
+
+  const allowed = useWorkspaceHome(summary);
+  useNavigationGuard(() => !busy && (!name.trim() || window.confirm("Discard the unsaved workspace name?")));
 
   const discard = useCallback(() => {
     request.current?.abort();
@@ -103,6 +109,12 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
       request.current?.abort();
     };
   }, [reload]);
+
+  useEffect(() => {
+    if (view && window.location.hash === "#workspace-list" && !summaryFocus.current) {
+      document.getElementById("workspace-list")?.focus();
+    }
+  }, [view]);
 
   useEffect(() => {
     if (summary && summaryFocus.current) {
@@ -181,10 +193,9 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
 
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <div><p>BusinessOS</p><h1>Workspaces</h1></div>
-        <Link href="/account">Your account</Link>
-      </header>
+      <WorkspaceHeader title="Workspaces">
+        {reviewEnabled && <Link href="/ui-review" target="_blank" rel="noopener">Preview planned screens</Link>}
+      </WorkspaceHeader>
       <p ref={hint} tabIndex={-1} className={styles.notice} role="status" hidden={!message}>{message}</p>
       {loading && !view ? <p role="status">Loading workspaces…</p> : null}
       {!loading && !view ? <div className={styles.actions}>
@@ -192,9 +203,22 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
         <button type="button" onClick={() => void reload()}>Refresh workspaces</button>
       </div> : null}
       {view ? (
-        <div className={styles.grid}>
-          <section className={styles.panel} aria-labelledby="workspace-list">
-            <h2 id="workspace-list">Your workspaces</h2>
+        <div className={styles.grid + " " + styles.home}>
+            <Panel className={styles.panel} aria-label="Current workspace">
+              <Toolbar>
+                <h2 tabIndex={-1} ref={heading}>{summary?.tenant.displayName ?? "Current workspace"}</h2>
+                {summary && <span>{summary.membership.kind === "OWNER" ? "Owner" : "Member"}</span>}
+                {summary && <StatusBadge tone={summary.tenant.status === "ACTIVE" ? "success" : "neutral"}>
+                  {summary.tenant.status === "DRAFT" ? "Draft workspace" : summary.tenant.status === "ACTIVE" ? "Active workspace" : "Suspended"}
+                </StatusBadge>}
+              </Toolbar>
+              {!summary && <p>{view.page.activeContext ? "Workspace details are updating." : "Choose Open next to a workspace to continue."}</p>}
+              {summary && <Today key={summary.membership.id + "/" + summary.contextVersion} summary={summary} />}
+              {summary && <Shortcuts allowed={allowed} draft={summary.tenant.status === "DRAFT"} />}
+            </Panel>
+          <div className={styles.details}>
+          <Panel className={styles.panel} aria-labelledby="workspace-list">
+            <h2 id="workspace-list" tabIndex={-1}>Your workspaces</h2>
             {view.page.items.length ? <ul className={styles.list}>
               {view.page.items.map(item => {
                 const selected = view.page.activeContext?.membershipId === item.membershipId;
@@ -214,9 +238,9 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
             </ul> : <p>{stagePilot ? "No test workspace is assigned to this account." : "Create a draft to start your first workspace."}</p>}
             {view.page.nextCursor ? <button type="button" disabled={busy || loading} onClick={more}>Show more</button> : null}
             <button type="button" disabled={busy || loading} onClick={() => void reload()}>Refresh workspaces</button>
-          </section>
-          <div className={styles.details}>
-            {!stagePilot && <section className={styles.panel} aria-labelledby="new-workspace">
+          </Panel>
+
+            {!stagePilot && <Panel className={styles.panel} aria-labelledby="new-workspace">
               <h2 id="new-workspace">Create a draft</h2>
               {view.session.assurance === "ELEVATED" ? (
                 <form onSubmit={create} className={styles.form}>
@@ -232,24 +256,10 @@ export function Workspaces({ branchSettings = false, roleAdministration = false,
                   await reload();
                 })}>Verify with passkey</button>
               </>}
-            </section>}
+            </Panel>}
             {stagePilot && summary?.membership.kind === "OWNER" && view.session.assurance !== "ELEVATED" &&
-              <section className={styles.panel} aria-label="Passkey verification"><Link href="/account">Verify with a passkey to change roles</Link></section>}
-            <section className={styles.panel} aria-label="Current workspace">
-              <h2 tabIndex={-1} ref={heading}>{summary?.tenant.displayName ?? "Current workspace"}</h2>
-              {summary ? <p>{summary.tenant.status === "DRAFT" ? "Draft workspace" : "Active workspace"}
-                {" · "}{summary.membership.kind === "OWNER" ? "Owner" : "Member"}</p>
-                : <p>{view.page.activeContext ? "Workspace details are updating." : "Choose Open next to a workspace to continue."}</p>}
-              {branchSettings && summary && <Link href="/workspaces/branches">Branches and locations</Link>}
-              {roleAdministration && summary && <Link href="/workspaces/roles">Roles and permissions</Link>}
-              {employees && summary?.membership.kind === "OWNER" && <Link href="/workspaces/team">Team</Link>}
-              {auditHistory && summary?.membership.kind === "OWNER" && <Link href="/workspaces/audit-history">Audit history</Link>}
-              {merchantData && summary?.membership.kind === "OWNER" && <Link href="/workspaces/data-and-privacy">Data and privacy</Link>}
-              {businessProfile && summary && <Link href="/workspaces/profile">Business profile</Link>}
-              {onboarding && summary?.membership.kind === "OWNER" && <Link href="/workspaces/onboarding">Workspace onboarding</Link>}
-              {importCenter && summary?.membership.kind === "OWNER" && <Link href="/workspaces/imports">Import Center</Link>}
-              {catalogTaxonomy && summary?.membership.kind === "OWNER" && <Link href="/workspaces/catalog">Catalog categories</Link>}
-            </section>
+              <Panel className={styles.panel} aria-label="Passkey verification"><Link href="/account">Verify with a passkey to change roles</Link></Panel>}
+
           </div>
         </div>
       ) : null}

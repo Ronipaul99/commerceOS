@@ -1,4 +1,8 @@
 "use client";
+import { Icon } from "../navigation/icons";
+
+import { WorkspaceHeader } from "../navigation/workflows";
+import { DataTable, EmptyState, Panel, StatusBadge } from "@businessos/ui-web";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -171,36 +175,47 @@ export function Team() {
   }
 
   const noTeam = !loading && !view && !failure;
+  const [search, setSearch] = useState("");
+  const visible = employees.filter(item => item.displayName.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   return <main className={styles.page} aria-busy={loading}>
-    <header className={styles.header}><div><h1>Team</h1><p>{view?.name ?? "Workspace access"}</p></div><Link href="/workspaces">Back to workspaces</Link></header>
+    <WorkspaceHeader title="Team">
+      {view && !showAdd && <button type="button" data-variant="primary" disabled={!!busy} onClick={() => { setShowAdd(true); setSelected(undefined); }}><Icon name="plus" size={18}/>Add employee</button>}
+    </WorkspaceHeader>
     {failure && <div className={styles.notice} role="alert">{failure.message}{" "}
       {failure.signIn ? <Link href="/sign-in">Sign in</Link> : failure.stepUp ? <Link href="/account">Verify with a passkey</Link>
         : <button type="button" disabled={!!busy} onClick={refresh}>Reload Team</button>}</div>}
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     {loading && <p role="status" className={styles.notice}>Loading Team…</p>}
     {noTeam && <p className={styles.notice}>Team is unavailable for this workspace.</p>}
-    {view && <div className={styles.grid}>
-      <section className={styles.panel} aria-labelledby="employees-title">
+    {view && <div className={styles.grid+" "+styles.inspector}>
+      <Panel className={styles.panel} aria-labelledby="employees-title">
         <h2 id="employees-title">Employees</h2>
-        {!showAdd && <button type="button" data-variant="primary" disabled={!!busy} onClick={() => { setShowAdd(true); setSelected(undefined); }}>Add employee</button>}
+
         {showAdd && <form className={styles.form} onSubmit={event => {
           event.preventDefault();
           if (name.trim()) void action("create", name.trim(), (api, options) => api.createEmployee({ displayName: name.trim() }, options));
         }}>
-          <label>Display name<input required maxLength={120} value={name} disabled={!!busy}
+          <label>Display name<input autoFocus required maxLength={120} value={name} disabled={!!busy}
             aria-invalid={failure?.field === "displayName"} onChange={event => setName(event.target.value)} /></label>
-          <div className={styles.actions}><button type="submit" disabled={!!busy || !name.trim()}>Save employee</button>
+          <div className={styles.actions}><button type="submit" data-variant="primary" disabled={!!busy || !name.trim()}>Save employee</button>
             <button type="button" disabled={!!busy} onClick={() => { setShowAdd(false); setName(""); }}>Cancel</button></div>
         </form>}
-        {employees.length ? <ul className={local.entries}>{employees.map(row => <li key={row.id}>
-          <div><strong>{row.displayName}</strong><small>{accessText(row)}</small></div>
-          <button type="button" aria-pressed={selected === row.id} disabled={!!busy}
-            aria-label={"Manage " + row.displayName}
-            onClick={() => { setSelected(row.id); setFailure(undefined); setNotice(""); setShowAdd(false); }}>Manage</button>
-        </li>)}</ul> : <p>No employees yet.</p>}
+        {!!employees.length && <label className={styles.form}>Find an employee
+          <input type="search" placeholder="Search loaded employees" value={search} onChange={e=>setSearch(e.target.value)} />
+        </label>}
+        {visible.length ? <DataTable label="Team directory" rows={visible} rowKey={row => row.id}
+          columns={[
+            { name: "Employee", render: row => <strong>{row.displayName}</strong> },
+            { name: "Access", render: row => <StatusBadge>{accessText(row)}</StatusBadge> },
+            { name: "Details", numeric: true, render: row =>
+              <button type="button" data-variant="ghost" aria-pressed={selected === row.id} disabled={!!busy}
+                aria-label={"Manage " + row.displayName}
+                onClick={() => { setSelected(row.id); setFailure(undefined); setNotice(""); setShowAdd(false); }}>Manage</button> },
+          ]} /> : employees.length ? <p role="status">No matches in the loaded employees.</p> :
+            <EmptyState title="No employees yet.">Add an employee to prepare an invitation and choose branch access.</EmptyState>}
         {nextCursor && <button type="button" disabled={loading || !!busy} onClick={() => void loadMore()}>Load more employees</button>}
-      </section>
-      {employee && <section className={styles.panel + " " + local.detail} aria-labelledby="employee-name">
+      </Panel>
+      {employee && <Panel className={styles.panel + " " + local.detail} aria-labelledby="employee-name">
         <h2 id="employee-name" ref={focus} tabIndex={-1}>{employee.displayName}</h2>
         <p className={local.meta}>{accessText(employee)}</p>
         {invite && <InvitationSummary invitation={invite} view={view} />}
@@ -217,7 +232,7 @@ export function Team() {
           <OffboardForm key={employee.id} busy={!!busy} offboard={reasonCode => void action("offboard", [employee.id, employee.version, reasonCode],
             (api, options) => api.offboardEmployee(employee.id, { reasonCode, acknowledged: true }, { ...options, ifMatch: revision(employee.version) }))} />
         </>}
-      </section>}
+      </Panel>}
     </div>}
   </main>;
 }

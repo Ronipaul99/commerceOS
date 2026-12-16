@@ -1,5 +1,8 @@
 "use client";
 
+import { WorkspaceHeader } from "../navigation/workflows";
+import { Panel, StatusBadge } from "@businessos/ui-web";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -210,17 +213,32 @@ export function RoleAdministration() {
   const disabled = busy || loading;
 
   return <main className={styles.page}>
-    <header className={styles.header}>
-      <div><p>Workspace settings</p><h1>Roles and permissions</h1></div>
-      <Link href="/workspaces">Workspaces</Link>
-    </header>
+    <WorkspaceHeader title="Roles and permissions">
+      {admin && <a href="#assign-role">Assign access</a>}
+    </WorkspaceHeader>
     <p className={styles.notice} ref={noticeRef} tabIndex={-1} role="status">
       {loading ? "Loading permissions…" : notice || (admin ? "" : "Read-only permission view.")}
       {!view && !loading && <> <Link href="/sign-in">Sign in</Link></>}
     </p>
     <div className={styles.grid}>
       <div className={styles.details}>
-        <section className={styles.panel} aria-labelledby="own-permissions">
+        {admin && <Panel className={styles.panel} aria-labelledby="history">
+          <div className={styles.actions}><h2 id="history">Assignments</h2><a href="#own-permissions">Check my access</a></div>
+          {admin.history.items.length ? <ul className={local.records}>{admin.history.items.map(assignment =>
+            <li key={assignment.id}>
+              <strong>{configuredLabels[assignment.roleCode]}</strong>
+              <span>{subject(assignment.membershipId)} · {choice(assignment.branchId)}</span>
+              <span><StatusBadge tone={assignment.status === "ACTIVE" ? "success" : "neutral"}>{assignment.status === "ACTIVE" ? "Active" : "Revoked"}</StatusBadge>
+                {assignment.maxApprovalQuantity && " · " + assignment.maxApprovalQuantity + " " + assignment.approvalUnitCode}</span>
+              {assignment.status === "ACTIVE" && <button disabled={disabled} onClick={event => {
+                returnFocus.current = event.currentTarget;
+                setNotice("");
+                setConfirmation({ kind: "revoke", assignment });
+              }}>Revoke {configuredLabels[assignment.roleCode]}</button>}
+            </li>)}</ul> : <p>No role assignments in this workspace.</p>}
+          {admin.history.nextCursor && <button disabled={disabled} onClick={() => void more("history")}>More assignments</button>}
+        </Panel>}
+        <Panel className={styles.panel} aria-labelledby="own-permissions">
           <h2 id="own-permissions">Your permissions</h2>
           {view?.permissions.items.length ? <ul className={local.records}>{view.permissions.items.map(permission =>
             <li key={[permission.roleCode, permission.resource, permission.action, permission.branchId].join(":")}>
@@ -231,26 +249,10 @@ export function RoleAdministration() {
             </li>)}</ul> : <p>{view ? "No branch roles are assigned to you." : "Select a workspace to load permissions."}</p>}
           {view?.permissions.nextCursor && <button disabled={disabled} onClick={() => void more("permissions")}>More permissions</button>}
           <button disabled={disabled} onClick={() => { setNotice(""); void load(); }}>Reload permissions</button>
-        </section>
-        {admin && <section className={styles.panel} aria-labelledby="history">
-          <h2 id="history">Assignments</h2>
-          {admin.history.items.length ? <ul className={local.records}>{admin.history.items.map(assignment =>
-            <li key={assignment.id}>
-              <strong>{configuredLabels[assignment.roleCode]}</strong>
-              <span>{subject(assignment.membershipId)} · {choice(assignment.branchId)}</span>
-              <span>{assignment.status === "ACTIVE" ? "Active" : "Revoked"}
-                {assignment.maxApprovalQuantity && " · " + assignment.maxApprovalQuantity + " " + assignment.approvalUnitCode}</span>
-              {assignment.status === "ACTIVE" && <button disabled={disabled} onClick={event => {
-                returnFocus.current = event.currentTarget;
-                setNotice("");
-                setConfirmation({ kind: "revoke", assignment });
-              }}>Revoke {configuredLabels[assignment.roleCode]}</button>}
-            </li>)}</ul> : <p>No role assignments in this workspace.</p>}
-          {admin.history.nextCursor && <button disabled={disabled} onClick={() => void more("history")}>More assignments</button>}
-        </section>}
+        </Panel>
       </div>
-      {admin && <section className={styles.panel} aria-labelledby="assign-role">
-        <h2 id="assign-role">Assign a role</h2>
+      {admin && <Panel className={styles.panel} aria-labelledby="assign-role">
+        <h2 tabIndex={-1} id="assign-role">Assign a role</h2>
         {!admin.members.items.length && <p>No active members are available.</p>}
         {!available.length && <p>No active branches on this page. <Link href="/workspaces/branches">Branch settings</Link></p>}
         <form className={styles.form} onSubmit={confirmGrant}>
@@ -292,7 +294,7 @@ export function RoleAdministration() {
               (selectedRole?.limitKind === "STOCK_QUANTITY" && !selectedRole.approvalUnitCodes.length)}>Review assignment</button>
           </fieldset>
         </form>
-      </section>}
+      </Panel>}
     </div>
     {confirmation && <dialog className={local.dialog} ref={dialog} aria-labelledby="confirm-role"
       onCancel={event => { event.preventDefault(); close(); }}>

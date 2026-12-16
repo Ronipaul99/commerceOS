@@ -1,5 +1,8 @@
 "use client";
 
+import { WorkspaceHeader } from "../../navigation/workflows";
+import { ProcessSteps, Panel } from "@businessos/ui-web";
+
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, BusinessOSApiClient } from "@businessos/api-client";
@@ -172,12 +175,15 @@ export function ImportCommitPanel({ jobId, initialReceipt }: { jobId?: string; i
   const source = receipt?.sourceImportId ?? review?.importId ?? jobId;
   const back = "/workspaces/imports" + (source ? "?job=" + encodeURIComponent(source) : "");
   return <main className={styles.page} aria-busy={loading}>
-    <header className={styles.header}><div><h1>{receipt ? "Import receipt" : "Review import"}</h1><p>{context?.name ?? "Import Center"}</p></div>
-      <Link href={back}>Back to Import Center</Link></header>
+    <WorkspaceHeader title={receipt ? "Import receipt" : "Review import"} description={receipt ? "Inspect the saved changes and source rows." : "Check the scope and affected records before confirming."}>
+      <Link href={back}>Back to Import Center</Link>
+    </WorkspaceHeader>
+    {context && <ProcessSteps label="Spreadsheet import" current={receipt ? 4 : 3}
+      steps={["Choose file","Match columns","Check records","Confirm import","Receipt"]} />}
     <div className={local.content}>
       {loading && <p role="status" className={styles.notice}>Loading the saved import…</p>}
       {error && <div role="alert" className={styles.notice}>{error} <button type="button" disabled={!!busy} onClick={reloadSaved}>Reload saved import</button></div>}
-      {context && review && <section className={styles.panel} aria-labelledby="review-title">
+      {context && review && <Panel className={styles.panel} aria-labelledby="review-title">
         <h2 id="review-title">{dataset[review.kind]}</h2>
         {branch && <p>Branch {branch}</p>}
         <p>Preview version {review.previewVersion}. Changes are written to the local test workspace.</p>
@@ -197,8 +203,8 @@ export function ImportCommitPanel({ jobId, initialReceipt }: { jobId?: string; i
           <button type="submit" data-variant="primary" disabled={!!busy || !confirmed || !context.elevated || !review.allowedPolicies.includes(policy)}>
             {busy === "approve" ? "Approving…" : "Approve import"}</button>
         </form>}
-      </section>}
-      {context && receipt && <section className={styles.panel} aria-labelledby="receipt-title">
+      </Panel>}
+      {context && receipt && <Panel className={styles.panel} aria-labelledby="receipt-title">
         <h2 id="receipt-title" ref={heading} tabIndex={-1}>{dataset[receipt.kind]} receipt</h2>
         {branch && <p>Branch {branch}</p>}
         <p role="status">{status[receipt.status]}{pending(receipt.status) && " · " + receipt.preparedCount + " of " + receipt.approvedCount + " rows"}</p>
@@ -238,7 +244,7 @@ export function ImportCommitPanel({ jobId, initialReceipt }: { jobId?: string; i
           {cursor && <button type="button" onClick={() => { setRows(undefined); setCursor(undefined); }}>First page</button>}
           {rows?.nextCursor && <button type="button" onClick={() => { setCursor(rows.nextCursor ?? undefined); setRows(undefined); }}>Next page</button>}
         </div>
-      </section>}
+      </Panel>}
     </div>
   </main>;
 }

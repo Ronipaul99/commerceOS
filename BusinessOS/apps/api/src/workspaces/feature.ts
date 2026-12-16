@@ -10,6 +10,37 @@ import type { BranchPolicy } from "../branch-settings/service.js";
 import { BusinessProfileController } from "../business-profile/controller.js";
 import { BusinessProfileService } from "../business-profile/service.js";
 import type { BusinessProfilePolicy } from "../business-profile/service.js";
+import { CatalogMediaController } from "../catalog-products/media.controller.js";
+import { CatalogMediaService } from "../catalog-products/media.js";
+import type { MediaPolicy } from "../catalog-products/images.js";
+import { PricingController } from "../pricing/controller.js";
+import { PricingService } from "../pricing/service.js";
+import type { InventoryFixture } from "../inventory/model.js";
+import { ReservationExpiry } from "../inventory/reservation-expiry.js";
+import { ReservationVerification } from "../inventory/verification.js";
+import { MonitorController } from "../inventory/monitor-controller.js";
+import { StockMonitor } from "../inventory/stock-monitor.js";
+import { StockSweep } from "../inventory/stock-sweep.js";
+import { MonitorVerification } from "../inventory/verification.js";
+import { StockTransfers } from "../inventory/stock-transfers.js";
+import { TransferController } from "../inventory/transfer-controller.js";
+import { TransferVerification } from "../inventory/verification.js";
+import { StockCounts } from "../inventory/stock-counts.js";
+import { CountController } from "../inventory/count-controller.js";
+import { CountVerification } from "../inventory/verification.js";
+import { Adjustments } from "../inventory/adjustments.js";
+import { AdjustmentController } from "../inventory/adjustment-controller.js";
+import { AdjustmentVerification } from "../inventory/verification.js";
+import { Reservations } from "../inventory/reservations.js";
+import { ReservationController } from "../inventory/reservation-controller.js";
+import { InventoryController } from "../inventory/controller.js";
+import { InventoryService } from "../inventory/service.js";
+import { OpeningTarget } from "../inventory/openings.js";
+import { StockVerification } from "../inventory/verification.js";
+import { Ledger } from "../inventory/ledger.js";
+import type { PricingFixture } from "../pricing/evaluator.js";
+import { CatalogProductsController } from "../catalog-products/controller.js";
+import { CatalogProductsService } from "../catalog-products/service.js";
 import { CatalogTaxonomyController } from "../catalog-taxonomy/controller.js";
 import { CatalogTaxonomyService } from "../catalog-taxonomy/service.js";
 import type { CatalogTaxonomyPolicy } from "../catalog-taxonomy/service.js";
@@ -46,17 +77,26 @@ type WorkspaceOptions = {
   auditPolicy?: AuditFixturePolicy;
   merchantExportPolicy?: MerchantExportPolicy;
   catalogPolicy?: CatalogTaxonomyPolicy;
+  pricing?: PricingFixture;
+  inventory?: InventoryFixture;
+  mediaPolicy?: MediaPolicy;
+  productPolicy?: CatalogTaxonomyPolicy;
 };
 
 export function workspaceFeature(identity: OwnerIdentity,
   { probes = [], branchPolicy, rolePolicy, profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy,
-    merchantExportPolicy, catalogPolicy }: WorkspaceOptions) {
+    merchantExportPolicy, catalogPolicy, productPolicy, mediaPolicy, pricing, inventory }: WorkspaceOptions) {
   if (identity.stageGoogleOnly && (!identity.stageRolePilot || !rolePolicy || profilePolicy || onboardingPolicy || importPolicy || employeePolicy
-      || auditPolicy || merchantExportPolicy || catalogPolicy || probes.length)) {
+      || auditPolicy || merchantExportPolicy || catalogPolicy || productPolicy || mediaPolicy || pricing || inventory || probes.length)) {
     throw new Error("Staging workspace composition requires the isolated role pilot");
   }
   const service = new WorkspaceService(identity);
   const catalog = catalogPolicy && new CatalogTaxonomyService(identity, service, catalogPolicy);
+  if (productPolicy && !catalogPolicy) throw new Error("Catalog products need a taxonomy policy");
+  const products = productPolicy && catalogPolicy && new CatalogProductsService(identity, service,
+    { entitled: tenant => catalogPolicy.entitled(tenant) && productPolicy.entitled(tenant) });
+  if (mediaPolicy && (!products || mediaPolicy.signingKey.length !== 32)) throw new Error("Invalid catalog media configuration");
+  const media = products && mediaPolicy && new CatalogMediaService(products, mediaPolicy);
   const capture = auditPolicy ? new AuditCapture(identity.keys.lookup, auditPolicy.capture) : undefined;
   const audit = auditPolicy && capture ? new AuditHistoryService(identity, service, auditPolicy, capture) : undefined;
   if (merchantExportPolicy && (!auditPolicy || !importPolicy?.commitEnabled || merchantExportPolicy.artifactKey.length !== 32
@@ -77,8 +117,23 @@ export function workspaceFeature(identity: OwnerIdentity,
   const profile = profilePolicy ? new BusinessProfileService(identity, service, profilePolicy, capture) : undefined;
   const branchAccess = roles?.branchAccess ?? branchPolicy;
   const branches = branchAccess ? new BranchSettingsService(identity, service, branchAccess, capture) : undefined;
+  if (pricing && (!products || !branches || !auditPolicy || pricing.key.length !== 32
+    || Object.values(identity.keys).some(key => pricing.key.equals(key)))) throw new Error("Pricing needs catalog, branches, audit and a dedicated key");
+  const prices = pricing && products && branches && capture && auditPolicy &&
+    new PricingService(products, branches, capture, auditPolicy.capture, pricing);
   const onboarding = onboardingPolicy ? new OnboardingService(identity, service, onboardingPolicy, branches, profile, capture) : undefined;
-  const targets = importPolicy?.commitEnabled ? new FixtureImportTargets(importPolicy, identity.keys.sealing, capture) : undefined;
+  const ledger = inventory && products && branches && capture && auditPolicy
+    && new Ledger(products,branches,capture,auditPolicy.capture,inventory);
+  if (inventory && (!ledger || inventory.key.length !== 32 || pricing?.key.equals(inventory.key)
+    || Object.values(identity.keys).some(key=>inventory.key.equals(key)))) throw new Error("Invalid inventory configuration");
+  const stock = ledger && new InventoryService(ledger,identity,service);
+  const monitor=stock && ledger && inventory?.monitor && roles && new StockMonitor(ledger,inventory.monitor,stock,service,roles);
+  const transfers=stock && ledger && inventory?.transfers && roles && new StockTransfers(ledger,inventory.transfers,stock,service,roles);
+  const counts=stock && ledger && inventory?.counts && roles && new StockCounts(ledger,inventory.counts,stock,service,roles);
+  const adjustments=stock && ledger && inventory?.adjustments && roles &&
+    new Adjustments(ledger,inventory.adjustments,stock,service,roles);
+  const holds = stock && ledger && inventory?.reservations && new Reservations(ledger,inventory.reservations,stock,service,roles);
+  const targets = importPolicy?.commitEnabled ? new FixtureImportTargets(importPolicy, identity.keys.sealing, new OpeningTarget(ledger), capture) : undefined;
   const previewPolicy: ImportFixturePolicy | undefined = importPolicy && targets ? {
     ...importPolicy,
     async readAuthority(tx, scope, kind) {
@@ -94,7 +149,10 @@ export function workspaceFeature(identity: OwnerIdentity,
   const commits = importPolicy && targets ? new ImportCommitService(identity, service, importPolicy, targets, branches, capture) : undefined;
   class Workspaces {}
   Module({
-    controllers: [WorkspaceController, ...probes, ...(catalog ? [CatalogTaxonomyController] : []), ...(branches ? [BranchSettingsController] : []),
+    controllers: [WorkspaceController, ...probes, ...(catalog ? [CatalogTaxonomyController] : []),
+      ...(monitor ? [MonitorController] : []), ...(transfers ? [TransferController] : []), ...(counts ? [CountController] : []), ...(adjustments ? [AdjustmentController] : []), ...(holds ? [ReservationController] : []), ...(stock ? [InventoryController] : []), ...(prices ? [PricingController] : []),
+      ...(media ? [CatalogMediaController] : []),
+      ...(products ? [CatalogProductsController] : []), ...(branches ? [BranchSettingsController] : []),
       ...(roles ? [RoleAdministrationController] : []), ...(profile ? [BusinessProfileController] : []),
       ...(onboarding ? [OnboardingController] : []), ...(imports ? [ImportController] : []), ...(commits ? [ImportCommitController] : []),
       ...(employees ? [EmployeeController, StaffInviteAcceptanceController] : []), ...(audit ? [AuditHistoryController] : []),
@@ -102,6 +160,33 @@ export function workspaceFeature(identity: OwnerIdentity,
     providers: [
       { provide: WorkspaceService, useValue: service },
       ...(catalog ? [{ provide: CatalogTaxonomyService, useValue: catalog }] : []),
+      ...(stock && inventory ? [{ provide: StockVerification, useValue: new StockVerification(identity.db, inventory.enabled) }] : []),
+      ...(monitor && ledger && inventory?.monitor ? [
+        {provide:StockMonitor,useValue:monitor},
+        {provide:StockSweep,useValue:new StockSweep(identity.db,ledger,inventory.monitor)},
+        {provide:MonitorVerification,useValue:new MonitorVerification(identity.db,inventory.enabled)},
+      ]:[]),
+      ...(transfers && inventory?.transfers ? [
+        {provide:StockTransfers,useValue:transfers},
+        {provide:TransferVerification,useValue:new TransferVerification(identity.db,inventory.enabled)},
+      ]:[]),
+      ...(counts && inventory?.counts ? [
+        {provide:StockCounts,useValue:counts},
+        {provide:CountVerification,useValue:new CountVerification(identity.db,inventory.enabled)},
+      ] : []),
+      ...(adjustments && inventory ? [
+        {provide:Adjustments,useValue:adjustments},
+        {provide:AdjustmentVerification,useValue:new AdjustmentVerification(identity.db,inventory.enabled)},
+      ] : []),
+      ...(holds && ledger && inventory ? [
+        {provide: ReservationExpiry, useValue: new ReservationExpiry(identity.db,ledger)},
+        {provide: ReservationVerification, useValue: new ReservationVerification(identity.db,inventory.enabled)},
+      ] : []),
+      ...(holds ? [{ provide: Reservations, useValue: holds }] : []),
+      ...(stock ? [{ provide: InventoryService, useValue: stock }] : []),
+      ...(prices ? [{ provide: PricingService, useValue: prices }] : []),
+      ...(media ? [{ provide: CatalogMediaService, useValue: media }] : []),
+      ...(products ? [{ provide: CatalogProductsService, useValue: products }] : []),
       ...(branches ? [{ provide: BranchSettingsService, useValue: branches }] : []),
       ...(roles ? [{ provide: RoleAdministrationService, useValue: roles }] : []),
       ...(profile ? [{ provide: BusinessProfileService, useValue: profile }] : []),

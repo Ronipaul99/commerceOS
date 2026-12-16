@@ -203,7 +203,7 @@ export class ImportService {
         }
         after = Number(decoded[1]);
       }
-      const { rows } = await tx.query<PreviewRow>("SELECT row_number AS \"rowNumber\",status,display_values AS \"values\",issues FROM import_rows"
+      const { rows } = await tx.query<PreviewRow>("SELECT row_number AS \"rowNumber\",status,(display_values - 'inventoryBinding') AS \"values\",issues FROM import_rows"
         + " WHERE tenant_id=$1 AND job_id=$2 AND mapping_version=$3 AND row_number>$4"
         + " AND ($5::varchar IS NULL OR status=$5) ORDER BY row_number LIMIT $6",
       [job.tenant_id, id, job.mapping_version, after, query.status ?? null, query.limit + 1]);

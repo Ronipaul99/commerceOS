@@ -41,7 +41,7 @@ export async function seedBrowserMember(fixture, tenant, session, kind) {
   return id;
 }
 
-export async function withWorkspaceBrowser(t, { path, flags, fixtureFactory = withWorkspaceFixture, ...options }, run) {
+export async function withWorkspaceBrowser(t, { path, flags, interactive = false, fixtureFactory = withWorkspaceFixture, ...options }, run) {
   const browserModule = process.env.M0202_PLAYWRIGHT_MODULE;
   if (!browserModule) return t.skip("Set M0202_PLAYWRIGHT_MODULE to the installed Playwright entrypoint.");
   const { chromium } = await import(pathToFileURL(resolve(browserModule)).href);
@@ -78,9 +78,9 @@ export async function withWorkspaceBrowser(t, { path, flags, fixtureFactory = wi
     const origin = "https://127.0.0.1:" + await listen(proxy);
     await fixtureFactory({ origin, ...options }, async fixture => {
       apiPort = fixture.app.getHttpServer().address().port;
-      browser = await chromium.launch({ headless: true });
+      browser = await chromium.launch({ headless: !interactive });
       async function open(actor) {
-        const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 } });
+        const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: interactive ? null : { width: 390, height: 844 } });
         await context.addCookies([{ name: "__Host-businessos-session", value: actor.token, url: origin, httpOnly: true, secure: true, sameSite: "Lax" }]);
         const page = await context.newPage();
         await page.goto(origin + path, { waitUntil: "domcontentloaded" });
