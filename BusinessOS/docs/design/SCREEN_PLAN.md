@@ -23,14 +23,14 @@
 | Account recovery | /recover | User | M02.01 | Recovery request and verification | Return to sign in | Expired proof requires another request |
 | Account security | /account | User | M02.01 | Contact verification, passkey and sessions | Verify before protected actions | Offer retry without granting access |
 | Accept invitation | /accept-invitation | Invitee | M02.09 | Invitation context and contact proof | Accept and choose workspace | Expired invitation returns to the inviter |
-| Workspaces | /workspaces | Owner, member | M02.02 | Current business, setup progress or location alerts, quick actions and switcher | Open workspace or create draft | On conflict reload memberships and clear old scope |
+| Overview and workspace management | /workspaces | Owner, member | M02.02 | Current business, setup progress or location alerts, quick actions and switcher | Open workspace or create draft | On conflict reload memberships and clear old scope |
 | Workspace onboarding | /workspaces/onboarding | Owner | M02.06 | Guided details, billing profile, first location, review and optional tasks | Resume draft or inspect activation record | Explain unmet requirements and preserve progress |
 | Branches and locations | /workspaces/branches | Owner, manager | M02.03 | Branch directory, location and register detail | Select branch then configure children | Prevent cross-branch editing and surface version conflict |
 | Roles and permissions | /workspaces/roles | Owner, member | M02.04 | Effective access, assignments, limits and history | Review branch grant then confirm change | Recheck revoked access and passkey |
 | Business profile | /workspaces/profile | Owner, reviewer | M02.05 | Effective profile, legal fields, proposals and timeline | Review diffs before submitting a version | Conceal restricted fields and reload on conflict |
 | Import Center | /workspaces/imports | Owner | M02.07 | Upload, column mapping, validation and row errors | Preview eligible rows | Keep mapping on recoverable validation failure |
 | Import review and receipt | /workspaces/imports/commit | Owner | M02.08 | Job-bound selected rows, impact, progress and receipt | Confirm once and inspect result | Resume by receipt and use authorized reversal only |
-| Team | /workspaces/team | Owner | M02.09 | Directory, pending invitations and assignments | Invite employee then review access | Resend or revoke an outstanding invitation |
+| Employees | /workspaces/team | Owner | M02.09 | Directory, pending invitations and assignments | Invite employee then review access | Resend or revoke an outstanding invitation |
 | Audit history | /workspaces/audit-history | Owner | M02.10 | Actor, action, scope, timestamp filters and event detail | Open permitted history | Reset filters and restrict sensitive payloads |
 | Data and privacy | /workspaces/data-and-privacy | Owner | M02.11 M12.06 | Export scope, requests, status and restricted download | Request export then check readiness | Reauthorize expired access. Advanced retention is planned |
 | Catalog categories | /workspaces/catalog | Owner | M03.01 | Taxonomy tree, translations, attributes and presets | Publish reviewed structure | Protect unsaved edits and explain duplicate paths |
@@ -70,14 +70,8 @@ All connected pages must handle scoped loading, empty and filtered-empty, valida
 | Action Center | Board / Manager | M07.04 | Prioritize work by deadline and assignee. Task, Owner, Due, Stage | Assign task / Approvals | Identify the blocking record before reassignment |
 | Approvals | Review / Approver | M07.05 | Check justification and authority before deciding. Request, Submitted by, Scope, Status | Review decision / Action Center | Require a separate approver when policy demands it |
 | Notifications | Queue / Member | M07.06 | Read updates and manage delivery preferences. Subject, Channel, Time, State | Manage preferences / Action Center | Failed delivery leaves the underlying task unchanged |
-| Analytics & reports | Report / Owner | M07.01, M07.03, M07.09, M12.02 | Inspect reconciled measures and data freshness. Report, Scope, Updated, Status | Schedule report / Scheduled exports | Show partial coverage before export |
-| Scheduled exports | Queue / Owner | M07.09 | Review report schedules and deliveries. Report, Frequency, Format, Delivery | New schedule / Notifications | Revalidate recipient permissions on every delivery |
-| Automations | Directory / Owner | M07.07, M07.08 | Review allowed presets and recent runs. Rule, Trigger, Last run, Status | Configure rule / Rule editor | Pause failures and inspect run history |
-| Rule editor | Form / Owner | M12.03, M07.07 | Check trigger, conditions and permitted action. Rule, Trigger, Action, Status | Preview rule / Run history | Reject unsupported actions and approval bypasses |
-| Run history | Queue / Owner | M07.07 | Trace each execution to one source event. Run, Source, Duration, Outcome | Inspect run / Automations | Do not expose an unsafe replay control |
-| Report schedule | Form / Owner | M07.09 | Choose report, frequency and authorized audience. Report, Scope, Frequency, Recipient | Check audience / Scheduled exports | Remove recipients who lost access |
 
-### Sales & customers
+### Sell
 
 | Screen | Pattern and actor | Source | Purpose and fields | Primary action and handoff | Exception |
 |---|---|---|---|---|---|
@@ -94,25 +88,20 @@ All connected pages must handle scoped loading, empty and filtered-empty, valida
 | Live session | Board / Social agent | M04.09, M04.10 | Organize the product queue and customer bookings. Product, SKU, Quantity, Stage | Review booking / New order | Check stock before promising units |
 | Point of sale | Register / Cashier | M06.01, M06.02, M06.03 | Choose register, scan items and review the cart. Item, SKU, Quantity, Unit price | Review tender / Counter payment | Keep the cart if connectivity drops |
 | Counter payment | Review / Cashier | M06.03, M06.08 | Compare mixed tenders with the amount due. Tender, Reference, Amount, Status | Confirm tender / Invoices & credit notes | Do not retry uncertain capture as another payment |
+| Promotions & price books | Directory / Owner | M12.04 | Review eligibility, conflicts and effective dates. Offer, Applies to, Period, Status | New offer / Offer editor | Explain stacking conflicts before publication |
+| Offer editor | Form / Owner | M12.04 | Choose eligible items, limits and validity. Offer, SKU, Condition, Period | Preview eligibility / Promotions & price books | Require price recalculation on stale versions |
+| Booking details | Record / Social agent | M04.09, M04.10 | Review expiry, linked hold and customer before conversion. Booking, Item, Expiry, Status | Review conversion / New order | Revalidate the hold and avoid duplicate drafts |
+
+### Operations
+
+| Screen | Pattern and actor | Source | Purpose and fields | Primary action and handoff | Exception |
+|---|---|---|---|---|---|
 | Fulfilment | Board / Warehouse staff | M05.04, M05.05, M05.07 | Pick and pack assigned orders by location. Order, Location, Units, Stage | Open pick list / Pick and pack | Show split quantities and unpicked items |
 | Pick and pack | Record / Warehouse staff | M05.04, M05.05, M05.07 | Verify SKU quantities, parcel contents and dispatch location. SKU, Required, Picked, Parcel | Review dispatch / Shipments | Leave shortages outstanding for authorized resolution |
 | Shipments | Queue / Dispatcher | M05.05, M05.06, M05.11 | Track each parcel and delivery attempt. Parcel, Order, Carrier, Status | Review tracking / Delivery exceptions | Separate manual proof from carrier status |
 | Delivery exceptions | Review / Manager | M05.11 | Reconcile failed delivery and return to origin. Parcel, Reason, Custody, Status | Review receipt / Returns & exchanges | Wait for physical receipt before disposition |
 | Returns & exchanges | Queue / Service agent | M05.09, M05.10 | Locate the original sale and eligible returned quantities. Return, Order, Type, Status | Inspect return / Return inspection | Prevent duplicate receipt or excess returned quantity |
 | Return inspection | Review / Manager | M05.09, M05.10, M06.07 | Inspect goods and choose replacement, credit or refund. Item, Quantity, Condition, Disposition | Review resolution / Refunds | Keep stock disposition separate from money settlement |
-| Booking details | Record / Social agent | M04.09, M04.10 | Review expiry, linked hold and customer before conversion. Booking, Item, Expiry, Status | Review conversion / New order | Revalidate the hold and avoid duplicate drafts |
-
-### Catalog & inventory
-
-| Screen | Pattern and actor | Source | Purpose and fields | Primary action and handoff | Exception |
-|---|---|---|---|---|---|
-| Promotions & price books | Directory / Owner | M12.04 | Review eligibility, conflicts and effective dates. Offer, Applies to, Period, Status | New offer / Offer editor | Explain stacking conflicts before publication |
-| Offer editor | Form / Owner | M12.04 | Choose eligible items, limits and validity. Offer, SKU, Condition, Period | Preview eligibility / Promotions & price books | Require price recalculation on stale versions |
-
-### Purchasing
-
-| Screen | Pattern and actor | Source | Purpose and fields | Primary action and handoff | Exception |
-|---|---|---|---|---|---|
 | Suppliers | Directory / Buyer | M04.01 | Find suppliers and check payment terms. Supplier, Code, Terms, Status | Add supplier / Supplier profile | Review matching records before creation |
 | Supplier profile | Record / Buyer | M04.01, M12.01 | Check agreed terms, deliveries, bills and returns. Supplier, Open orders, Last receipt, Status | Draft order / Purchase order editor | Require confirmed terms before submission |
 | Purchase orders | Queue / Buyer | M04.02 | Track approvals and remaining units by supplier. Order, Supplier, Open units, Status | New purchase order / Purchase order editor | Prevent receipt beyond approved quantity |
@@ -139,7 +128,7 @@ All connected pages must handle scoped loading, empty and filtered-empty, valida
 | Reconciliation | Queue / Finance reviewer | M06.11 | Investigate unsettled money and register exceptions. Reference, Source, Variance, State | Review exception / Settlements | Keep unresolved differences open |
 | Contribution report | Report / Owner | M06.10 | Review sales, cost coverage and contribution by item. Product, Sales, Known costs, Coverage | Inspect costs / Expenses | Do not infer profit when cost data is incomplete |
 
-### People
+### Workforce
 
 | Screen | Pattern and actor | Source | Purpose and fields | Primary action and handoff | Exception |
 |---|---|---|---|---|---|
@@ -152,7 +141,18 @@ All connected pages must handle scoped loading, empty and filtered-empty, valida
 | Pay run review | Review / Payroll approver | M11.05, M11.06, M11.07 | Check salary inputs, attendance and correction links. Input, Period, Records, Status | Review finalization / Payroll & payslips | Separate reviewer and maker. Issue linked corrections only |
 | My payslips | Record / Employee | M11.06, M11.07 | View only issued personal statements. Statement, Period, Version, State | Open statement / My payslips | Reauthorize each private download |
 
-### Settings
+### Growth
+
+| Screen | Pattern and actor | Source | Purpose and fields | Primary action and handoff | Exception |
+|---|---|---|---|---|---|
+| Analytics & reports | Report / Owner | M07.01, M07.03, M07.09, M12.02 | Inspect reconciled measures and data freshness. Report, Scope, Updated, Status | Schedule report / Scheduled exports | Show partial coverage before export |
+| Scheduled exports | Queue / Owner | M07.09 | Review report schedules and deliveries. Report, Frequency, Format, Delivery | New schedule / Notifications | Revalidate recipient permissions on every delivery |
+| Automations | Directory / Owner | M07.07, M07.08 | Review allowed presets and recent runs. Rule, Trigger, Last run, Status | Configure rule / Rule editor | Pause failures and inspect run history |
+| Rule editor | Form / Owner | M12.03, M07.07 | Check trigger, conditions and permitted action. Rule, Trigger, Action, Status | Preview rule / Run history | Reject unsupported actions and approval bypasses |
+| Run history | Queue / Owner | M07.07 | Trace each execution to one source event. Run, Source, Duration, Outcome | Inspect run / Automations | Do not expose an unsafe replay control |
+| Report schedule | Form / Owner | M07.09 | Choose report, frequency and authorized audience. Report, Scope, Frequency, Recipient | Check audience / Scheduled exports | Remove recipients who lost access |
+
+### Administration
 
 | Screen | Pattern and actor | Source | Purpose and fields | Primary action and handoff | Exception |
 |---|---|---|---|---|---|

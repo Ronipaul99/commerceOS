@@ -91,7 +91,7 @@ test("M02.02 connected mobile/desktop workspace switcher using real API and Post
       const page = await context.newPage();
       const url = origin + "/workspaces";
       await page.goto(url, { waitUntil: "domcontentloaded" });
-      await page.getByRole("heading", { name: "Workspaces", exact: true }).waitFor();
+      await page.getByRole("heading", { name: "Manage your Workspaces", exact: true }).waitFor();
       const name = page.getByRole("textbox", { name: "Workspace name" });
       await name.waitFor();
       assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), true);

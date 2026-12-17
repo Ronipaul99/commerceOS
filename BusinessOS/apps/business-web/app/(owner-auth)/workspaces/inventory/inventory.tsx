@@ -1,4 +1,7 @@
 "use client";
+import { useTaskShortcut } from "../navigation/workflows";
+import { TaskDialog } from "@businessos/ui-web";
+import { InventoryTabs } from "./tabs";
 
 import { NavigationContext, useNavigationGuard } from "../navigation/context";
 import { WorkspaceHeader, monitorPath, StepLink } from "../navigation/workflows";
@@ -42,6 +45,9 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
   const [branch,setBranch] = useState<BranchView>();
   const [locations,setLocations] = useState<BranchChildView[]>([]);
   const [location,setLocation] = useState("");
+  const [drawer,setDrawer]=useState(false);
+  const [journal,setJournal]=useState(!!movement);
+  const [search,setSearch]=useState("");
   const [sku,setSku] = useState("");
   const [products,setProducts] = useState<ProductPage>();
   const [product,setProduct] = useState<ProductDetail>();
@@ -79,7 +85,7 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
       if (cause instanceof ApiError) {
         message = cause.envelope.message;
         if ([401,403,404].includes(cause.status) || cause.envelope.code==="VERSION_CONFLICT") {
-          clear(); setContext(undefined); setLocations([]); setBranch(undefined); setLocation("");
+          setDrawer(false);setSearch("");clear(); setContext(undefined); setLocations([]); setBranch(undefined); setLocation("");
           message = cause.status===401 ? "Sign in again to view stock." : "Inventory access changed. Reopen your workspace.";
         } else if (cause.status===409) setStale(true);
         if (cause.status===429) message="Too many requests. Wait a moment and try again.";
@@ -97,7 +103,7 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
   },[]);
 
   const open = useCallback(()=>run(async current=>{
-    clear(); setContext(undefined); setLocation(""); setLocations([]); setBranch(undefined);
+    setDrawer(false);setSearch("");clear(); setContext(undefined); setLocation(""); setLocations([]); setBranch(undefined);
     const client=api();
     const [workspaces,session]=await Promise.all([client.listWorkspaces({}),client.getOwnerSession()]);
     if (!current()) return;
@@ -177,14 +183,23 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
   const target=balance?.sku+" at "+branch?.name+" / "+locationName;
   const canPost=context?.active && context.elevated && balance && balance.version!==null && !offline && !disabled && !stale;
 
-  return <main className={styles.page} aria-labelledby="inventory-title">
-    <WorkspaceHeader title="Inventory" titleId="inventory-title">
-      {context && <a href="#stock-action">Record a movement</a>}
-    </WorkspaceHeader>
+  useTaskShortcut("#receive", !!location && !disabled, ()=>setDrawer(true));
+  useTaskShortcut("#journal", !!context, ()=>setJournal(true));
+  const matches = (value:string) => value.toLowerCase().includes(search.toLowerCase().trim());
+  const refreshButton = location && <button type="button" disabled={busy} onClick={()=>void run(current=>refresh(current,balance?.variantId))}>Refresh stock</button>;
+  const feedback = <>
     <p role="alert" ref={notice} tabIndex={-1} className={styles.notice}>{error}</p>
     <div role="status" className={styles.notice}>{busy?"Updating stock view...":offline?"Offline. Posting is unavailable.":stale?"Stock view is stale. Refresh before posting.":""}</div>
+  </>;
+  return <main className={styles.page} aria-labelledby="inventory-title">
+    <WorkspaceHeader title="Inventory" titleId="inventory-title">
+      {context && !drawer && refreshButton}
+      {context && <button data-variant="primary" disabled={!location||busy} onClick={()=>setDrawer(true)}>{pending?"Check posting":"Receive stock"}</button>}
+    </WorkspaceHeader>
+    <InventoryTabs history={journal} change={value=>{setSearch("");setJournal(value);}}/>
+    {!drawer && feedback}
     {!context && !busy && <button type="button" onClick={()=>void open()}>Retry access</button>}
-    {context && <div className={styles.grid}>
+    {context && <div className={styles.details}>
           <Panel className={styles.scope} aria-label="Inventory location">
             <label>Branch<select value={branch?.id ?? ""} disabled={disabled} onChange={e=>{
               const selected=context.branches.find(b=>b.id===e.target.value);
@@ -194,15 +209,28 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
               <option value="" disabled>Choose location</option>
               {locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
           {!busy && !locations.length && <p>No eligible location. Review branch settings in Workspaces.</p>}
-          {location && <button type="button" disabled={busy} onClick={()=>void run(current=>refresh(current,balance?.variantId))}>Refresh stock</button>}
             {balances && <small>Checked {new Date(balances.checkedAt).toLocaleString()}</small>}
           </Panel>
       <div className={styles.details}>
-        <Panel className={styles.panel} aria-labelledby="balances">
-          <div className={styles.actions}><h2 id="balances">Stock balances</h2><a href="#journal">View movements</a></div>
+        {balance && !drawer && <section className={styles.subject}><strong>{balance.sku} / {balance.unit}</strong>
+          Available {balance.available ?? "Unknown"}
+          {monitored && !stale && !disabled && <StepLink href={monitorPath(balance.branchId,balance.locationId,
+            context.access.workspaceContextVersion,balance.status==="MISMATCH"?"DRIFT":"SETTINGS",balance.variantId)}>
+            {balance.status==="MISMATCH"?"Review discrepancy":"Review reorder point"}</StepLink>}
+          <button type="button" onClick={()=>setDrawer(true)}>Record movement</button></section>}
+        {!journal && balances && <div className={styles.summary}>
+          <div>Stock items on page<strong>{balances.items.length}</strong></div>
+          <div>Available to sell<strong>{balances.items.filter(b=>Number(b.available)>0).length} SKUs</strong></div>
+          <div>No available stock<strong>{balances.items.filter(b=>b.available!==null && Number(b.available)===0).length} SKUs</strong></div>
+        </div>}
+        <label className={local.row}>Search this page<input type="search" value={search} onChange={e=>setSearch(e.target.value)}
+          placeholder={journal?"Search SKU or reference":"Search SKU or unit"}/></label>
+        {!journal && <Panel className={styles.panel} aria-labelledby="balances">
+          <div className={styles.actions}><h2 id="balances">Stock balances</h2></div>
+          {balances && !!balances.items.length && !balances.items.some(b=>matches(b.sku+" "+b.unit)) && <p role="status">No matching SKUs on this page.</p>}
           {balances && <>
             {!balances.items.length ? <EmptyState title="No stock recorded here.">Find a SKU to receive stock.</EmptyState> :
-              <DataTable label="Balances by SKU" rows={balances.items} rowKey={b=>b.variantId}
+              <DataTable label="Balances by SKU" rows={balances.items.filter(b=>matches(b.sku+" "+b.unit))} rowKey={b=>b.variantId}
                 columns={[
                   {name:"SKU",render:b=><><button type="button" data-variant="ghost" disabled={disabled}
                     onClick={()=>select(b.variantId)}>{b.sku}</button> {b.unit}</>},
@@ -216,12 +244,13 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
               if (current()) setBalances(page);
             })}>Next balances</button>}
           </>}
-        </Panel>
-        <Panel className={styles.panel} aria-labelledby="journal">
+        </Panel>}
+        {journal && <Panel className={styles.panel} aria-labelledby="journal">
           <h2 id="journal">Movement history{balance ? " / "+balance.sku : ""}</h2>
           {balance && <button type="button" disabled={disabled} onClick={()=>select()}>All SKUs</button>}
+          {history && !!history.items.length && !history.items.some(m=>matches(m.sku+" "+m.reference)) && <p role="status">No matching entries on this page.</p>}
           {history && !history.items.length && <p>No movements yet.</p>}
-          <ol className={styles.list}>{history?.items.map(m=><li key={m.id}>
+          <ol className={styles.list}>{history?.items.filter(m=>matches(m.sku+" "+m.reference)).map(m=><li key={m.id}>
             <div><strong>{m.sku} / {m.reference}</strong>
               <p>{m.reference.startsWith("COUNT/")?"Count correction":m.reference.startsWith("TRF/")?(m.operation==="ISSUE"?"Transfer out":"Transfer in"):m.operation.toLowerCase()} {m.signedQuantity} {m.unit} / Balance {m.quantityAfter}</p>
               <details><summary>Entry details</summary>
@@ -232,16 +261,19 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
             {m.sourceType==="MANUAL" && !m.reference.startsWith("TRF/") && !m.reference.startsWith("COUNT/") && !m.reversesId && !history.items.some(other=>other.reversesId===m.id) &&
               (adjustments ? <Link href={"/workspaces/inventory/adjustments?variantId="+m.variantId+"&locationId="+m.locationId+
                 (m.reference.startsWith("ADJ/")?"&requestId="+m.reference.slice(4).toLowerCase():"&movementId="+m.id)}>{m.reference.startsWith("ADJ/")?"View adjustment":"Request correction"}</Link>
-                : <button type="button" disabled={disabled || stale || !context.elevated} onClick={()=>select(m.variantId,m)}>Correct entry</button>)}
+                : <button type="button" disabled={disabled || stale || !context.elevated} onClick={()=>{setDrawer(true);select(m.variantId,m);}}>Correct entry</button>)}
           </li>)}</ol>
           {history?.nextCursor && branch && <button type="button" disabled={disabled} onClick={()=>void run(async current=>{
             const page=await api().listStockMovements({branchId:branch.id,locationId:location,variantId:balance?.variantId,limit:10,cursor:history.nextCursor!},context.access);
             if (current()) setHistory(page);
           })}>Older entries</button>}
-        </Panel>
+        </Panel>}
       </div>
+      {drawer && <TaskDialog title={labels[action]} drawer busy={busy} onDismiss={()=>setDrawer(false)}>
+      {feedback}
+      <div className={styles.actions}><strong>{branch?.name} / {locationName}</strong>{refreshButton}</div>
       <Panel className={styles.panel} aria-labelledby="stock-action">
-        <h2 id="stock-action" tabIndex={-1} ref={heading}>{labels[action]}</h2>
+        <h2 id="stock-action" tabIndex={-1} ref={heading}>{balance?"Stock details":"Find an item"}</h2>
         {!context.active && <p>Activate this workspace before posting stock.</p>}
         {!context.elevated && <p><Link href="/account">Verify with a passkey</Link> to post stock.</p>}
         <details open={!balance} key={balance?.variantId ?? "lookup"}><summary>{balance ? "Choose another product" : "Find stock by SKU"}</summary>
@@ -269,7 +301,7 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
           <button type="button" key={v.id} disabled={disabled} onClick={()=>select(v.id)}>{v.sku} / {v.label}</button>)}</div>}
         </details>
         {receipt && <div role="status"><strong>Stock posted / {receipt.reference}</strong>
-          <p>Balance at posting {receipt.quantityAfter} {receipt.unit}</p><p>{receipt.id}</p><a href="#journal">View history</a></div>}
+          <p>Balance at posting {receipt.quantityAfter} {receipt.unit}</p><p>{receipt.id}</p><button onClick={()=>{setDrawer(false);setJournal(true);}}>View history</button></div>}
         {pending && !busy && <div><p>Posting is unconfirmed. Retry the same request or check the history.</p>
           <button type="button" disabled={offline} onClick={()=>post(pending)}>Retry posting</button></div>}
         {balance && <>
@@ -308,11 +340,11 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
               </>}
               <label>Document line reference<input required maxLength={64} value={reference} disabled={disabled} onChange={e=>setReference(e.target.value)} /></label>
               <div className={local.row}><button data-variant="primary" disabled={!canPost}>Confirm {labels[action].toLowerCase()}</button>
-                <button type="button" disabled={disabled} onClick={()=>select()}>Cancel</button></div>
+                <button type="button" disabled={disabled} onClick={()=>{setDrawer(false);select();}}>Cancel</button></div>
             </form>
           </>}
         </>}
-      </Panel>
+      </Panel></TaskDialog>}
     </div>}
   </main>;
 }

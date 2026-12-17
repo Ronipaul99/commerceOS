@@ -20,8 +20,16 @@ test("M029-06: Team, verified acceptance and scoped offboarding in Chromium", { 
     await branch(context, owner, a.tenant, "A2");
     await ownerPage.reload();
     await ownerPage.getByText("No employees yet.").waitFor();
+    const evidence = process.env.M0209_EVIDENCE_DIR;
+    const capture = async name => {
+      if (!evidence) return;
+      await mkdir(evidence, { recursive: true });
+      await ownerPage.screenshot({ path: join(evidence, name + "-" + ownerPage.viewportSize().width + ".png") });
+    };
+    await ownerPage.setViewportSize({ width: 1440, height: 960 });
     await ownerPage.getByRole("button", { name: "Add employee" }).press("Enter");
     await ownerPage.getByLabel("Display name").fill("Synthetic teammate");
+    await capture("add-employee");
     await ownerPage.getByRole("button", { name: "Save employee" }).press("Enter");
     await ownerPage.getByRole("heading", { name: "Synthetic teammate" }).waitFor();
     await ownerPage.waitForFunction(() => globalThis.document.activeElement.id === "employee-name");
@@ -38,14 +46,13 @@ test("M029-06: Team, verified acceptance and scoped offboarding in Chromium", { 
     await ownerPage.getByRole("checkbox", { name: "Confirm the branch, role and access expiry." }).press("Space");
     assert.equal(await submit.isEnabled(), true);
     await ownerPage.emulateMedia({ reducedMotion: "reduce" });
-    const evidence = process.env.M0209_EVIDENCE_DIR;
     for (const width of [320, 390, 430, 768, 1280, 1440, 1920]) {
       await ownerPage.setViewportSize({ width, height: 960 });
       assert.ok(await ownerPage.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), "overflow at " + width);
       if (evidence && [390, 768, 1440].includes(width)) {
         await mkdir(evidence, { recursive: true });
         await ownerPage.evaluate(() => globalThis.scrollTo({ top: 0, behavior: "instant" }));
-        await ownerPage.screenshot({ path: join(evidence, "team-" + width + ".png"), fullPage: true });
+        await ownerPage.screenshot({ path: join(evidence, "team-" + width + ".png") });
       }
     }
     await withMailbox(context.identity, async mailbox => {
@@ -75,10 +82,15 @@ test("M029-06: Team, verified acceptance and scoped offboarding in Chromium", { 
         assert.deepEqual(accessible.map(row => row.id), [a1]);
 
         await ownerPage.reload();
-        await ownerPage.getByRole("button", { name: "Manage Synthetic teammate" }).press("Enter");
+        const manage = ownerPage.getByRole("button", { name: "Manage Synthetic teammate" });
+        await manage.waitFor();
+        await capture("employee-directory");
+        await manage.press("Enter");
         await ownerPage.getByRole("button", { name: "Offboard employee" }).press("Enter");
         const remove = ownerPage.getByRole("button", { name: "Confirm offboarding" });
+        await remove.waitFor();
         assert.equal(await remove.isEnabled(), false);
+        await capture("offboard");
         await ownerPage.getByRole("checkbox", { name: "Confirm removal of workspace access." }).press("Space");
         await remove.press("Enter");
         await ownerPage.getByText("Employee offboarded.", { exact: true }).waitFor();

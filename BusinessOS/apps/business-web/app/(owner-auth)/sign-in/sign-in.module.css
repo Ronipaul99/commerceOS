@@ -4,7 +4,7 @@
   justify-items: center;
   min-block-size: 100svh;
   padding: var(--ads-page-inset);
-  background-color: var(--ads-border);
+  background-color: var(--ads-canvas);
 }
 .layout { inline-size: min(100%, 27.5rem); }
 .card {
@@ -295,17 +295,22 @@
 .codeResend button:disabled { background: transparent; border-color: transparent; }
 .codeBack { justify-self: center; }
 
-.signature { display:flex; gap:10px; align-items:center; text-align:start; padding-block-end:20px; margin-block-end:24px; border-bottom:1px solid var(--ads-border); }
-.signature div {display:grid;}
-.signature strong {font-size:20px;line-height:22px;letter-spacing:-.02em;}
-.signature span {font-size:13px;line-height:18px;color:var(--ads-text-secondary);}
-.surface .signature .mark {height:34px;width:auto;}
-.surface .header {text-align:start;}
-.surface .header h1 {font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.02em;}
-
+.signature {display:flex;gap:8px;align-items:flex-start;justify-content:center;margin-block-end:24px}
+.signature div {display:grid}
+.signature strong {font-size:22px;line-height:28px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ads-primary)}
+.signature span {font-size:13px;line-height:18px;color:var(--ads-text-secondary);margin-left:-44px;margin-top:6px}
+.surface .signature .mark {height:30px;width:auto}
+.surface .header {text-align:center}
+.surface .header h1 {font-size:24px;line-height:32px;font-weight:650;letter-spacing:-.025em}
 .surface .header p {margin-top:6px;}
 .surface .provider {inline-size:100%; justify-self:stretch;}
 .surface .card :where(button,input) {min-height:var(--ads-control-target);}
 .surface .card input[type=checkbox] {min-height:0;}
 
 .surface .card [id="account-sign-out"] {margin-top:12px;}
+
+.accountLabel {margin:8px 0 0;padding-top:16px;border-top:1px solid var(--ads-border);font-size:14px;color:var(--ads-text-secondary)}
+.accountLabel ~ button.secondary {justify-content:space-between;text-align:left;color:var(--ads-text);border:0;padding-inline:4px}
+.accountLabel ~ button.secondary::after {content:"\203A";font-size:18px}
+.accountLabel ~ button.secondary:hover {background:var(--ads-surface-subtle)}
+.accountLabel ~ button.secondary[data-logout-all] {color:var(--ads-error)}

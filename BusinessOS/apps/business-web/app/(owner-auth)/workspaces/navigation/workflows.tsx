@@ -1,9 +1,9 @@
 "use client";
 
-import type { IconName } from "./icons";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
 import type { ReactNode } from "react";
 import { NavigationContext } from "./context";
 import { currentPage, routes } from "./map";
@@ -39,24 +39,24 @@ export function StepLink({ href, children, className, attention }: { href: strin
   }}>{children}</Link>;
 }
 
-const identity: Record<PageId, [IconName, string]> = {
-  home: ["workspace","Open a business or pick up your next task."],
-  onboarding: ["checklist","Complete your business details and review activation."],
-  profile: ["building","Check published details and review proposed changes."],
-  branches: ["location","Manage stock locations and registers by branch."],
-  team: ["people","Invite employees and manage their workspace access."],
-  roles: ["shield","Check who can act at each branch."],
-  imports: ["upload","Validate spreadsheet data before importing."],
-  products: ["box","Find a SKU or manage variants, images and prices."],
-  categories: ["tags","Organize products and define shared attributes."],
-  inventory: ["layers","Check availability and record stock movements."],
-  counts: ["checklist","Track count progress and resolve differences."],
-  transfers: ["truck","Track stock from request through receipt."],
-  holds: ["hold","Check commitments against available quantities."],
-  adjustments: ["settings","Review stock changes and track quarantined units."],
-  monitor: ["pulse","Check low stock, investigate differences and set reorder points."],
-  audit: ["history","Trace changes by person, event and date."],
-  privacy: ["lock","Request a copy of your data or track a privacy review."],
+const identity: Record<PageId, string> = {
+  home: "Open a business or pick up your next task.",
+  onboarding: "Complete your business details and review activation.",
+  profile: "Check published details and review proposed changes.",
+  branches: "Manage stock locations and registers by branch.",
+  team: "Invite employees and manage their workspace access.",
+  roles: "Check who can act at each branch.",
+  imports: "Validate spreadsheet data before importing.",
+  products: "Find a SKU or manage variants, images and prices.",
+  categories: "Organize products and define shared attributes.",
+  inventory: "Check availability and record stock movements.",
+  counts: "Track count progress and resolve differences.",
+  transfers: "Track stock from request through receipt.",
+  holds: "Check commitments against available quantities.",
+  adjustments: "Review stock changes and track quarantined units.",
+  monitor: "Check low stock, investigate differences and set reorder points.",
+  audit: "Trace changes by person, event and date.",
+  privacy: "Request a copy of your data or track a privacy review.",
 };
 
 export function WorkspaceHeader({ title, titleId, description, children }: {
@@ -65,12 +65,11 @@ export function WorkspaceHeader({ title, titleId, description, children }: {
   const nav = useContext(NavigationContext);
   const path = usePathname();
   const id = currentPage(path)?.id ?? "home";
-  const [icon, hint] = identity[id];
+  const hint = identity[id];
   const actions = steps[id].filter(([target]) => nav?.allowed.has(target));
-  const receipt = path.endsWith("/commit");
+
   return <header className={styles.heading}>
     <div className={styles.identity}>
-      <span className={styles.icon}><Icon name={receipt ? "receipt" : icon} size={24}/></span>
       <div><h1 id={titleId}>{title}</h1><p>{description || hint}</p></div>
     </div>
     <div className={styles.controls}>
@@ -98,4 +97,19 @@ export function monitorPath(branch: string, location: string, revision: number, 
   const params = new URLSearchParams({ branch, location, revision: String(revision), view });
   if (variant) params.set("variant", variant);
   return "/workspaces/inventory/monitor?" + params;
+}
+
+// A shortcut may open a form but can never submit a command.
+export function useTaskShortcut(hash: string, ready: boolean, open: () => void) {
+  useEffect(() => {
+    function handle() {
+      if (ready && window.location.hash === hash) {
+        window.history.replaceState(window.history.state,"",window.location.pathname + window.location.search);
+        open();
+      }
+    }
+    handle();
+    window.addEventListener("hashchange",handle);
+    return () => window.removeEventListener("hashchange",handle);
+  },[hash,ready,open]);
 }

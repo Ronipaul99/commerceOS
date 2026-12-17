@@ -3,8 +3,8 @@
   max-width: var(--ads-content-width); margin: 0 auto 24px;
 }
 .identity { min-width: 0; flex: 1 1 340px; display: flex; align-items: center; gap: 14px; }
-.icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; background: var(--ads-primary-soft); color: var(--ads-primary); border-radius: var(--ads-radius-card); }
-.identity h1 { font-size: var(--ads-type-page); font-weight: 600; line-height: var(--ads-line-page); margin: 0; letter-spacing: -.025em; }
+
+.identity h1 { font-size: var(--ads-type-page); font-weight: 700; line-height: var(--ads-line-page); margin: 0; letter-spacing: -.025em; }
 .identity p { margin: 2px 0 0; color: var(--ads-text-secondary); font-size: 14px; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
 .controls > button { display:inline-flex;align-items:center;gap:6px; }
@@ -26,7 +26,7 @@
   .heading { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; margin-block-end: 16px; }
   .more { margin-inline-start: auto; }
   .identity { align-items: flex-start; gap: 10px; }
-  .icon { width: 40px; height: 40px; }
+
   .identity h1 { font-size: 22px; line-height: 28px; }
   .identity p { font-size: 13px; line-height: 19px; }
   .more summary, .controls > a { min-height: 44px; }

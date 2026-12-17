@@ -1,0 +1,353 @@
+import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
+import { createHash, randomBytes, X509Certificate } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer as httpServer, request as forward } from "node:http";
+import { createServer as httpsServer, request as checkRequest } from "node:https";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { setTimeout as sleep } from "node:timers/promises";
+import { promisify } from "node:util";
+import { createSyntheticWorkspaceApi } from "../../apps/api/dist/workspaces/synthetic.js";
+import { deliverOwnerEmail, scheduleOwnerEmail } from "../../apps/api/dist/owner-auth/delivery.js";
+import { startStaffDelivery } from "../../apps/api/dist/employees/delivery.js";
+import { ImportService } from "../../apps/api/dist/imports/service.js";
+import { ImportCommitService } from "../../apps/api/dist/import-commit/service.js";
+import { MerchantReports } from "../../apps/api/dist/merchant-export/reports.js";
+import { startImportWorker } from "../../apps/api/dist/imports/worker.js";
+import { migrate, pool, verifySchema, withCluster } from "../../packages/database/fixtures/cluster.mjs";
+import { adminUrl } from "../../packages/database/fixtures/target.mjs";
+import { authority, importFixture } from "../../tests/imports/fixtures.mjs";
+import { databaseAdapter } from "../../tests/workspaces/fixture.mjs";
+
+import { configuration } from "../../tests/catalog-media/fixture.mjs";
+import { ReservationExpiry, startExpiry } from "../../apps/api/dist/inventory/reservation-expiry.js";
+import { StockSweep, startStockSweep } from "../../apps/api/dist/inventory/stock-sweep.js";
+import { MonitorVerification, startMonitorVerification } from "../../apps/api/dist/inventory/verification.js";
+import { createLocalPolicies } from "./policies.mjs";
+
+const smoke = process.argv.includes("--check");
+const open = process.argv.includes("--open") && !smoke;
+const run = promisify(execFile);
+const localEnvironment = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
+  !/^DOCKER_(HOST|CONTEXT|TLS_VERIFY|CERT_PATH)$/i.test(name)));
+const dockerCall = (args, env = localEnvironment) => run("docker", args, { env, timeout: 180_000, windowsHide: true });
+const { stdout: inspected } = await dockerCall(["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"]);
+if (!/^npipe:\/\/\/\/\.\/pipe\/docker[\w.-]*$/i.test(inspected.trim())) {
+  throw new Error("A local Windows Docker Desktop context is required.");
+}
+const docker = (args, env) => dockerCall(args, { ...localEnvironment, ...env });
+const files = import.meta.dirname;
+const temporary = await mkdtemp(join(tmpdir(), "businessos-local-"));
+const certificate = join(temporary, "certificate.pem");
+const keyFile = join(temporary, "certificate-key.pem");
+const prefix = "businessos-local-e2e-" + randomBytes(6).toString("hex");
+const inboxPath = "/_local/inbox/" + randomBytes(24).toString("hex");
+const messages = new Map(), invitations = new Map();
+let stopping = false;
+process.on("SIGINT", () => { stopping = true; });
+process.on("SIGTERM", () => { stopping = true; });
+const testAddress = /^[a-z0-9][a-z0-9._+-]*@example\.test$/i;
+const workerStops = [];
+const htmlHeaders = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY" };
+const dockerNames = [];
+let next, proxy, policies;
+
+function html(res, title, content, status = 200, headers = htmlHeaders) {
+  res.writeHead(status, headers).end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><h1>${title}</h1>${content}</html>`);
+}
+
+function escapeHtml(value) {
+  return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+function passkeysFor(origin) {
+  const webauthn = createRequire(new URL("../../apps/api/package.json", import.meta.url))("@simplewebauthn/server");
+  const rpId = new URL(origin).hostname;
+  const base = (context, expectedType) => {
+    assert.equal(context.origin, origin);
+    assert.equal(context.rpId, rpId);
+    return { expectedChallenge: context.challenge, expectedOrigin: origin, expectedRPID: rpId, expectedType,
+      requireUserVerification: true };
+  };
+  return {
+    async register(input, context) {
+      try {
+        const { verified, registrationInfo } = await webauthn.verifyRegistrationResponse({ ...base(context, "webauthn.create"),
+          response: { ...input, clientExtensionResults: {} }, requireUserPresence: true, supportedAlgorithmIDs: [-7] });
+        if (verified && registrationInfo.credential.id === input.id) {
+          const { id, publicKey, counter } = registrationInfo.credential;
+          return { id, publicKey: Buffer.from(publicKey), count: counter };
+        }
+      } catch { return undefined; }
+    },
+    async verify(input, context, known) {
+      if (input.id !== known.id || (input.response.userHandle && input.response.userHandle !== context.userHandle)) return;
+      try {
+        const result = await webauthn.verifyAuthenticationResponse({ ...base(context, "webauthn.get"),
+          response: { ...input, clientExtensionResults: {}, response: { ...input.response, userHandle: input.response.userHandle ?? undefined } },
+          credential: { id: known.id, publicKey: Uint8Array.from(known.publicKey), counter: known.count } });
+        if (result.verified) return result.authenticationInfo.newCounter;
+      } catch { return undefined; }
+    },
+  };
+}
+
+async function listen(server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return server.address().port;
+}
+
+function close(server) {
+  server.closeAllConnections();
+  return new Promise(resolve => server.close(resolve));
+}
+
+async function waitFor(check, description) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try { if (await check()) return; } catch { /* Wait for the local service. */ }
+    await sleep(300);
+  }
+  throw new Error(description);
+}
+
+async function container(suffix, port, image, args = [], env = process.env) {
+  const name = prefix + "-" + suffix;
+  await docker(["run", "--pull=missing", "--rm", "-d", "--name", name, "--label", "businessos.fixture=local-e2e", "-p", `127.0.0.1::${port}`, ...args, image], env);
+  dockerNames.push(name);
+  const { stdout } = await docker(["port", name, `${port}/tcp`]);
+  assert.match(stdout.trim(), /^127\.0\.0\.1:\d+$/);
+  return { name, address: stdout.trim() };
+}
+
+try {
+  const password = randomBytes(24).toString("hex");
+  await run(process.env.BUSINESSOS_LOCAL_OPENSSL ?? "openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", keyFile,
+    "-out", certificate, "-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"],
+  { windowsHide: true, timeout: 15_000 });
+  const cert = await readFile(certificate);
+  const tls = { key: await readFile(keyFile), cert };
+  const db = await container("postgres", 5432, "postgres:17.9-bookworm",
+    ["-e", "POSTGRES_DB=m0104_admin", "-e", "POSTGRES_USER=m0104_admin", "-e", "POSTGRES_PASSWORD"],
+    { POSTGRES_PASSWORD: password });
+  const redis = await container("redis", 6379, "redis:7.4.8-alpine");
+  await waitFor(async () => {
+    await docker(["exec", db.name, "pg_isready", "-h", "127.0.0.1", "-U", "m0104_admin", "-d", "m0104_admin"]);
+    return true;
+  }, "Disposable PostgreSQL was not ready.");
+
+  const reservation = httpServer();
+  const webPort = await listen(reservation);
+  await close(reservation);
+  const flags = ["OWNER_AUTH", "WORKSPACES", "BRANCH_SETTINGS", "ROLE_ADMIN", "PROFILE", "ONBOARDING", "IMPORTS", "IMPORT_COMMIT",
+    "EMPLOYEES", "AUDIT_HISTORY", "MERCHANT_EXPORT", "CATALOG_TAXONOMY", "CATALOG_PRODUCTS", "CATALOG_MEDIA",
+    "PRICING", "INVENTORY", "RESERVATIONS", "ADJUSTMENTS", "COUNTS", "TRANSFERS", "STOCK_MONITOR"];
+  next = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(webPort)], {
+    cwd: join(files, "../../apps/business-web"), windowsHide: true, stdio: ["ignore", "inherit", "inherit"],
+    env: { ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", BUSINESSOS_STAGE_GOOGLE_AUTH: "0",
+      BUSINESSOS_STAGE_PASSWORD_AUTH: "0", BUSINESSOS_STAGE_ROLE_PILOT: "0", BUSINESSOS_STAGE_PASSWORD_LINK: "0",
+      ...Object.fromEntries(flags.map(flag => [`BUSINESSOS_${flag}_FIXTURE_UI`, "1"])) },
+  });
+  await waitFor(async () => {
+    const response = await fetch(`http://127.0.0.1:${webPort}/register`, { signal: AbortSignal.timeout(1200) });
+    await response.body?.cancel();
+    return response.status === 200;
+  }, "Business Web was not ready.");
+
+  let apiPort, origin;
+  proxy = httpsServer(tls, (req, res) => {
+    if (req.method === "GET" && req.url === inboxPath) {
+      const current = [...messages].filter(([, latest]) => latest.expires > Date.now());
+      const content = current.map(([address, latest]) => `<li>${escapeHtml(address)} <strong>${latest.code}</strong> (received ${latest.time})</li>`).join("");
+      const links = [...invitations.values()].map(({ email, url }) => `<li><a href="${escapeHtml(url)}">Accept invitation for ${escapeHtml(email)}</a></li>`).join("");
+      html(res, "BusinessOS test inbox", `<p>Use @example.test addresses. This inbox receives local codes and invitations.</p><ul>${content}${links}</ul><p><a href="${inboxPath}">Refresh inbox</a></p>`);
+      return;
+    }
+    const isApi = req.url.startsWith("/api/v1/");
+    if (isApi && !apiPort) { res.writeHead(503).end(); return; }
+    const upstream = forward({ host: "127.0.0.1", port: isApi ? apiPort : webPort, method: req.method, path: req.url,
+      headers: { ...req.headers, "x-forwarded-proto": "https", connection: "close" } }, response => {
+      res.writeHead(response.statusCode, response.headers);
+      response.pipe(res);
+    });
+    upstream.on("error", () => res.headersSent ? res.destroy() : res.writeHead(503).end());
+    res.on("close", () => { if (!res.writableEnded) upstream.destroy(); });
+    req.pipe(upstream);
+  });
+  origin = "https://localhost:" + await listen(proxy);
+
+  const { Queue, Worker } = createRequire(new URL("../../apps/worker/package.json", import.meta.url))("bullmq");
+  const connection = { host: "127.0.0.1", port: Number(redis.address.split(":").at(-1)), maxRetriesPerRequest: 1 };
+  const target = adminUrl(`postgresql://m0104_admin:${password}@${db.address}/m0104_admin`);
+  process.env.NODE_ENV = "test";
+  await withCluster(target, async (_version, provision) => {
+    const fixture = await provision();
+    await migrate(fixture);
+    await verifySchema(fixture);
+    const connectionPool = pool(fixture.migrationUrl);
+    await connectionPool.query(await readFile(join(files, "local-outbox-fixture.sql"), "utf8"));
+    const { rows: [counts] } = await connectionPool.query("SELECT (SELECT count(*)::int FROM users) AS users,"
+      + " (SELECT count(*)::int FROM tenants) AS tenants, (SELECT count(*)::int FROM _prisma_migrations WHERE finished_at IS NOT NULL) AS migrations");
+    assert.equal(counts.users, 0);
+    assert.equal(counts.tenants, 0);
+    console.log(`Clean PostgreSQL fixture verified with ${counts.migrations} migrations, zero accounts and zero workspaces.`);
+    policies = await createLocalPolicies(connectionPool);
+    const catalog = configuration();
+    const keys = Object.fromEntries(["jwt", "csrf", "otp", "lookup", "sealing"].map(name => [name, randomBytes(32)]));
+    const queue = new Queue(prefix, { connection });
+    queue.on("error", () => {});
+    let app, worker, timer;
+    try {
+      const driver = await queue.client;
+      await driver.ping();
+      const allowed = () => true;
+      const importPolicy = {
+        ...importFixture().options.importPolicy,
+        entitled: allowed, commitEnabled: allowed,
+        async readAuthority(tx, scope) {
+          const { rows } = await tx.query("SELECT id FROM stock_locations WHERE tenant_id=$1 AND branch_id=$2", [scope.tenantId, scope.branchId]);
+          return { ...authority(), locations: new Set(rows.map(row => row.id)) };
+        },
+      };
+      const profilePolicy = async (tx, tenant, membership) => {
+        const { rows: [actor] } = await tx.query("SELECT m.kind, m.user_id FROM tenant_memberships m"
+          + " WHERE m.tenant_id=$1 AND m.id=$2 AND m.status='ACTIVE'", [tenant, membership]);
+        if (!actor) return;
+        const maker = actor.kind === "OWNER";
+        const reviewer = !maker && await appIdentity.matchesStaffRecipient(tx, actor.user_id,
+          appIdentity.staffRecipientDigest("reviewer@example.test"));
+        return { countryCodes: ["IN", "US"], capabilities: { read: maker || reviewer, propose: maker, submitProtected: maker,
+          review: reviewer, reviewProtected: reviewer, viewProtectedIndicators: maker || reviewer } };
+      };
+      const onboardingPolicy = { entitled: allowed, async evidence(tx, owner, step, draft) {
+        if (step === "DATA_IMPORT") {
+          const receipt = draft.committedImportId;
+          const { rows: [evidence] } = receipt
+            ? await tx.query("SELECT id,version FROM import_commits WHERE tenant_id=$1 AND id=$2 AND status IN ('COMMITTED','COMMITTED_WITH_EXCLUSIONS')", [owner.tenantId, receipt])
+            : await tx.query("SELECT id, 'local' AS version FROM catalog_variants WHERE tenant_id=$1 AND id=$2 AND status='ACTIVE' UNION ALL SELECT id, source_commit_id::text FROM fixture_import_entities WHERE tenant_id=$1 AND id=$2 AND namespace='CATALOG' AND NOT archived", [owner.tenantId, draft.firstSkuId]);
+          return evidence ? { state: "PASS", version: `${evidence.id}:${evidence.version}` } : { state: "REJECTED" };
+        }
+        const versions = { CATALOG_POLICIES: "catalogPolicyVersion", PRICE_TAX_INVOICE: "invoicePolicyVersion",
+          PAYMENT_COLLECTIONS: "collectionPolicyVersion", FULFILMENT_RETURNS: "returnsPolicyVersion" };
+        const field = versions[step];
+        if (field && (draft[field] !== 1 || (step === "PRICE_TAX_INVOICE" && draft.pricingPolicyVersion !== 1))) return { state: "REJECTED" };
+        return { state: "PASS", version: `${step}:local-fixture:1` };
+      } };
+      const rolePolicy = async () => ({ administerRoles: true, manageBranches: true, useOperationalPermissions: true, approvalUnitCodes: ["EA"] });
+      let appIdentity;
+      const composition = await createSyntheticWorkspaceApi({
+        origin, keys, database: databaseAdapter(connectionPool), passkeys: passkeysFor(origin),
+        throttle: async (id, limit, window) => {
+          const key = prefix + ":limit:" + id + ":" + Math.floor(Date.now() / (window * 1000));
+          const result = await driver.multi().incr(key).expire(key, window, "NX").exec();
+          return !!result && result.every(([error]) => error === null) && Number(result[0][1]) <= limit;
+        },
+        google: {
+          origin,
+          start: () => origin + "/sign-in",
+          exchange: async () => undefined,
+        },
+      }, [], undefined, rolePolicy, profilePolicy, onboardingPolicy, importPolicy,
+      { entitled: allowed }, { capture: allowed, read: allowed, export: allowed },
+      { exportAllowed: allowed, privacyAllowed: allowed, customerNames: () => false, assess: async () => undefined,
+        artifactKey: randomBytes(32), proofKey: randomBytes(32) },
+      catalog.catalogPolicy, catalog.productPolicy, catalog.mediaPolicy, policies.pricing, policies.inventory);
+      app = composition.app;
+      const identity = composition.identity;
+      appIdentity = identity;
+      worker = new Worker(prefix, job => deliverOwnerEmail(identity, job.data.deliveryId, async ({ address, code }) => {
+        if (!testAddress.test(address)) throw new Error("Use an @example.test preview address.");
+        assert.match(code, /^\d{6}$/);
+        const now = new Date();
+        messages.set(address, { code, expires: +now + 300_000, time: now.toISOString().slice(11, 19) + " UTC" });
+      }), { connection: { ...connection, maxRetriesPerRequest: null } });
+      worker.on("error", () => {});
+      await worker.waitUntilReady();
+      const workerConnection = { ...connection, maxRetriesPerRequest: null };
+      workerStops.push(await startImportWorker(app.get(ImportService), workerConnection, prefix, randomBytes(32)));
+      workerStops.push(await startImportWorker(app.get(ImportCommitService), workerConnection, prefix, randomBytes(32), "commit"));
+      workerStops.push(await startImportWorker(app.get(MerchantReports), workerConnection, prefix, randomBytes(32), "merchant-export"));
+      workerStops.push(await startStaffDelivery(identity, workerConnection, prefix, async message => {
+        if (!testAddress.test(message.email) || new URL(message.url).origin !== origin) throw new Error("Use an @example.test preview address.");
+        invitations.set(message.key, message);
+      }));
+      const workerKey = randomBytes(32);
+      workerStops.push(await startExpiry(app.get(ReservationExpiry), workerConnection, prefix, workerKey));
+      workerStops.push(await startStockSweep(app.get(StockSweep), workerConnection, prefix, workerKey));
+      workerStops.push(await startMonitorVerification(app.get(MonitorVerification), workerConnection, prefix, workerKey));
+      let scheduling = false;
+      timer = setInterval(async () => {
+        if (scheduling) return;
+        scheduling = true;
+        try {
+          await scheduleOwnerEmail(identity, deliveryId => queue.add("deliver", { deliveryId },
+            { jobId: "delivery-" + deliveryId, removeOnComplete: true, removeOnFail: true }));
+        } catch { /* Retry the local schedule on the next poll. */ }
+        finally { scheduling = false; }
+      }, 750);
+      await app.listen(0, "127.0.0.1");
+      apiPort = app.getHttpServer().address().port;
+      const verify = path => new Promise((resolve, reject) => {
+        const req = checkRequest(origin + path, { ca: cert, family: 4, timeout: 5000 }, response => {
+          response.resume();
+          response.on("end", () => resolve(response.statusCode));
+        });
+        req.on("error", reject);
+        req.on("timeout", () => req.destroy(new Error("Local readiness request timed out.")));
+        req.end();
+      });
+      assert.equal(await verify("/register"), 200);
+      assert.equal(await verify(inboxPath), 200);
+      assert.equal(await verify("/api/v1/auth/session"), 401);
+      const pages = ["/sign-in", "/recover", "/account", "/workspaces", ...[
+        "branches", "roles", "profile", "onboarding", "imports", "imports/commit", "team", "audit-history",
+        "data-and-privacy", "catalog", "products", "inventory", "inventory/reservations", "inventory/adjustments",
+        "inventory/counts", "inventory/transfers", "inventory/monitor",
+      ].map(path => "/workspaces/" + path)];
+      for (const path of pages) assert.equal(await verify(path), 200, path);
+      console.log(`Verified ${pages.length} web routes, the local inbox and a signed-out session.`);
+      if (!smoke && !stopping) {
+        console.log("BusinessOS    " + origin + "/sign-in");
+        console.log("Local inbox   " + origin + inboxPath);
+        console.log("Register with an @example.test address. Press Ctrl+C to stop and discard this run's data.");
+        if (open) {
+          const certKey = new X509Certificate(cert).publicKey.export({ type: "spki", format: "der" });
+          const pin = createHash("sha256").update(certKey).digest("base64");
+          const edge = join(process.env["ProgramFiles(x86)"], "Microsoft/Edge/Application/msedge.exe");
+          const browser = spawn(edge, [
+            "--user-data-dir=" + join(temporary, "edge"), "--ignore-certificate-errors-spki-list=" + pin,
+            "--no-first-run", "--no-default-browser-check", origin + "/sign-in", origin + inboxPath,
+          ], { stdio: "ignore", detached: true });
+          browser.on("error", () => console.error("Edge could not open. Use the URLs above."));
+          browser.unref();
+        }
+        while (!stopping) await sleep(500);
+      }
+    } finally {
+      clearInterval(timer);
+      await policies.close();
+      await Promise.allSettled(workerStops.map(stop => stop()));
+      if (app) await app.close();
+      if (worker) await worker.close();
+      await queue.close();
+      await connectionPool.end();
+    }
+  });
+} catch (error) {
+  console.error(error.message.includes("postgresql:") ? "The disposable database could not be prepared." : error.message);
+  process.exitCode = 1;
+} finally {
+  if (proxy) await close(proxy);
+  if (next?.exitCode === null) {
+    const exited = once(next, "exit");
+    next.kill();
+    await exited;
+  }
+  for (const name of dockerNames) await docker(["stop", name]).catch(() => undefined);
+  await rm(certificate, { force: true });
+  await rm(keyFile, { force: true });
+}

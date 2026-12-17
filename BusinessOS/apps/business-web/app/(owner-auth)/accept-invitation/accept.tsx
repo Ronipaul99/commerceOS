@@ -1,6 +1,8 @@
 "use client";
 
-import { Panel, StatusBadge } from "@businessos/ui-web";
+import { Panel } from "@businessos/ui-web";
+import Image from "next/image";
+import mark from "../sign-in/businessos-mark.svg";
 import { Icon } from "../workspaces/navigation/icons";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -70,10 +72,11 @@ export function AcceptInvitation() {
   }
 
   return <main className={styles.page}><Panel className={styles.panel + " " + local.accept} aria-labelledby="invite-heading">
-    <div className={styles.subject}><Icon name="people" /><strong>Amibey BusinessOS</strong>
-      <StatusBadge tone={state==="accepted"?"success":"neutral"}>Team access</StatusBadge></div>
+    <div className={local.identity}><Image src={mark} width={36} alt="" unoptimized/> AMIBEY</div>
+    <small>BusinessOS</small>
+    {state==="accepted" && <span className={local.success}><Icon name="checklist"/></span>}
     <h1 id="invite-heading" ref={heading} tabIndex={-1}>{state === "accepted" ? "Invitation accepted"
-      : state === "invalid" ? "Invitation unavailable" : "Accept workspace invitation"}</h1>
+      : state === "invalid" ? "Invitation unavailable" : "Join your workspace"}</h1>
     {state === "loading" && <p role="status">Reading the invitation…</p>}
     {state === "ready" && <>
       <p>Accept using the BusinessOS account with the verified email address that received this invitation.</p>

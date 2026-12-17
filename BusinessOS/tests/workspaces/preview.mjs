@@ -37,7 +37,7 @@ await withConnectedWorkspace({ skip(reason) { throw new Error(reason); } }, !smo
       stop.push(await startExpiry(app.get(ReservationExpiry), connection, prefix, key));
       stop.push(await startStockSweep(app.get(StockSweep), connection, prefix, key));
       stop.push(await startMonitorVerification(app.get(MonitorVerification), connection, prefix, key));
-      await page.getByRole("link", { name: "Switch workspace, Tenant A" }).waitFor();
+      await page.getByRole("region", {name:"Current workspace"}).getByRole("heading",{name:"Tenant A"}).waitFor();
       if (smoke) {
         await page.getByRole("link", { name: /Review low stock/ }).click();
         await page.getByText(/Last full check/).waitFor();

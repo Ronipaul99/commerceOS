@@ -178,8 +178,8 @@ export function ImportCommitPanel({ jobId, initialReceipt }: { jobId?: string; i
     <WorkspaceHeader title={receipt ? "Import receipt" : "Review import"} description={receipt ? "Inspect the saved changes and source rows." : "Check the scope and affected records before confirming."}>
       <Link href={back}>Back to Import Center</Link>
     </WorkspaceHeader>
-    {context && <ProcessSteps label="Spreadsheet import" current={receipt ? 4 : 3}
-      steps={["Choose file","Match columns","Check records","Confirm import","Receipt"]} />}
+    {context && <ProcessSteps label="Spreadsheet import" current={receipt ? 3 : 2}
+      steps={["Upload file","Check data","Confirm import","Results"]} />}
     <div className={local.content}>
       {loading && <p role="status" className={styles.notice}>Loading the saved import…</p>}
       {error && <div role="alert" className={styles.notice}>{error} <button type="button" disabled={!!busy} onClick={reloadSaved}>Reload saved import</button></div>}

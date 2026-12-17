@@ -1,3 +1,5 @@
+import process from "node:process";
+import { URL } from "node:url";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { test } from "node:test";
@@ -19,32 +21,38 @@ test("M03.02 Chromium product draft, variants, activation and archive", { timeou
     const button = name => ownPage.getByRole("button", { name, exact: true });
     const field = name => ownPage.getByLabel(name, { exact: true });
     await button("Add product").press("Enter");
-    assert.equal(await field("Product name").evaluate(element => element === document.activeElement), true);
+    assert.equal(await field("Product name").evaluate(element => element === globalThis.document.activeElement), true);
     await field("Product name").fill("Clay bowl");
     await field("Variant name").fill("Small");
     await field("SKU").fill("bowl-small");
     await button("Add variant").click();
     await field("Variant name").nth(1).fill("Large");
     await field("SKU").nth(1).fill("bowl-large");
-    await button("Save draft").click();
+    if (process.env.M0302_EVIDENCE_DIR) {
+      await ownPage.setViewportSize({ width: 1440, height: 960 });
+      await ownPage.screenshot({ path: resolve(process.env.M0302_EVIDENCE_DIR, "product-ready-1440.png") });
+    }
+    await button("Create product draft").click();
     await ownPage.getByText("Product draft saved.", { exact: true }).waitFor();
     await button("Activate product").click();
     await ownPage.getByRole("alert").filter({ hasText: "Enter required attributes before activating a variant." }).waitFor();
-    for (const details of await ownPage.getByText("Attributes and stock settings", { exact: true }).all()) await details.click();
-    const widths = ownPage.getByLabel(/Width \(cm\)/);
-    await widths.nth(0).fill("24");
-    await widths.nth(1).fill("18");
-    await field("One-piece stock").nth(1).check();
+    for (const [i,width] of ["24","18"].entries()) {
+      await button("Edit variant").nth(i).click();
+      await ownPage.getByText("Attributes and stock settings",{exact:true}).click();
+      await ownPage.getByLabel(/Width \(cm\)/).fill(width);
+      if (i===1) await field("One-piece stock").check();
+      await button("Apply changes").click();
+    }
     await button("Activate product").click();
     await ownPage.getByText("Active product saved.", { exact: true }).waitFor();
     for (const width of [1920, 768, 390, 320]) {
       await ownPage.setViewportSize({ width, height: 900 });
-      assert.equal(await ownPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "No overflow at " + width);
+      assert.equal(await ownPage.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.window.innerWidth), true, "No overflow at " + width);
     }
     if (process.env.M0302_EVIDENCE_DIR) {
-      await ownPage.screenshot({ path: resolve(process.env.M0302_EVIDENCE_DIR, "products-mobile.png"), fullPage: true });
+      await ownPage.screenshot({ path: resolve(process.env.M0302_EVIDENCE_DIR, "product-variants-320.png"), fullPage: true });
       await ownPage.setViewportSize({ width: 1920, height: 960 });
-      await ownPage.screenshot({ path: resolve(process.env.M0302_EVIDENCE_DIR, "products-desktop.png"), fullPage: true });
+      await ownPage.screenshot({ path: resolve(process.env.M0302_EVIDENCE_DIR, "product-variants-1920.png"), fullPage: true });
     }
     await Promise.all([
       ownPage.waitForEvent("dialog").then(dialog => dialog.accept()),
@@ -52,7 +60,9 @@ test("M03.02 Chromium product draft, variants, activation and archive", { timeou
     ]);
     await ownPage.getByText("Product archived.", { exact: true }).waitFor();
     assert.equal(await field("Product name").isDisabled(), true);
-    assert.equal(await field("SKU").count(), 2);
+    const variants=ownPage.getByRole("table",{name:"Variants"});
+    assert.equal(await variants.locator("tbody tr").count(),2);
+    assert.ok(await button("Edit variant").first().isDisabled());
     await field("Find by product, variant or SKU").fill("bowl-small");
     await button("Search products").click();
     await button("Open Clay bowl").waitFor();

@@ -94,3 +94,24 @@
  .editor > .fields > button {justify-self:start;}
 }
 @media(max-height:34rem),(max-width:30rem) { .saveBar {position:static;} }
+
+.create {padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.create > div:first-child {display:none}
+.editor > .fields > * {grid-column:1/-1}
+.productInfo {display:grid;gap:16px;padding:12px 0 24px;border-block:1px solid var(--ads-border)}
+.productInfo p,.editor > .fields > p {color:var(--ads-text-secondary);font-size:13px}
+.productInfo h3,.editor h3 {font-size:16px;line-height:24px;margin:8px 0}
+.productInfo > div {min-width:0}
+@container(min-width:38rem){
+ .productInfo {grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+ .create .variant {grid-template-columns:1fr 1fr minmax(6rem,0.6fr);padding:12px 0;border:0}
+ .create .variant > details {grid-column:1/-1}
+}
+.gallery label:has(input[type=file]) {display:grid;gap:12px;place-items:center;text-align:center;border:1px dashed var(--ads-text-muted);border-radius:12px;background:var(--ads-canvas);padding:40px 12px}
+.gallery input[type=file] {max-width:100%}
+
+@media(min-width:80rem){
+  .pricing > form > fieldset {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pricing > form > fieldset > :not(:first-child,:nth-child(2)) {grid-column:1/-1}
+}
+.gallery .preview {width:clamp(88px,14vw,200px);height:auto;aspect-ratio:1;object-fit:contain}

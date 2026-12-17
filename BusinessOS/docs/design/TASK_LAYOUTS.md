@@ -2,6 +2,18 @@
 
 17 December 2026. Start each layout with the task, the object being changed, and its state. The source of data and commands stays in the domain. Keep the approved ADS mark, palette, typography and Sidebar v1.0. The [full inventory](SCREEN_PLAN.md) owns feature coverage. This document supersedes earlier workspace composition sketches.
 
+## Supplied screen revision, 17 December 2026
+
+The [current gallery](../../UI-Screens/product-ui/index.html) pairs working flows with the supplied screen collection. Use these layouts for the following tasks wherever an earlier sketch differs.
+
+| Task | Primary surface | Next action and safety |
+| --- | --- | --- |
+| Access and switch | Centered account card, workspace selector, collapsible sidebar and contextual top bar | Keep the business visible. Confirm unsaved work before switching. Search only destinations the user can open. |
+| Create a product | Dedicated form with first variant, name, category and SKU, followed by the selected product and tabs | Save a draft before activation. Stage variant changes in a drawer and keep pricing and image actions on the product. |
+| Manage access | Employee directory with name and status filters, add dialog and invitation drawer | Apply existing branch and role policy. Show access removal separately and require explicit confirmation. |
+| Import | Upload, check data, confirm import and results | Preserve mapping, row validation, idempotent submission and receipt. |
+| Review stock | Balances, history, holds and adjustments share location context where available | Show receipt, hold and adjustment details beside the task. Release requires confirmation. Preserve the independent review decision. |
+
 ## Position and identity
 
 Use the top bar for business context, search and account. Put the task icon, title and purpose at the beginning of the screen. Keep the frequent action in the heading or next to the subject of a form. Put secondary destinations behind Related tasks. Keep status text beside the corresponding record. Make the selected row distinct. Use labeled amounts and units. Keep confirmation, destructive controls and reason entry separate. Use visible keyboard focus, native disclosure controls and ordinary tab order. Never require hover, dragging or a precision target.
@@ -18,7 +30,7 @@ Use the top bar for business context, search and account. Put the task icon, tit
 | Review import | What will change? | Continue the same progress display with source, scope, evidence, explicit confirmation and durable receipt. |
 | Categories | Which rules apply? | Category path, attribute count and focused editor. Promote creation. Keep schema export secondary. |
 | Products | Which SKU? | Search or add first. Narrow the list during editing. Give the selected product the largest surface, quick access to variants, prices, images and real balances. |
-| Inventory | Which location and quantity? | Shared location toolbar above balances and posting. Show availability beside the selected SKU. Keep movements below balances and correction attached to source. |
+| Inventory | Which location and quantity? | Shared location toolbar above balances and posting. Show availability beside the selected SKU. Open movements on Stock history and keep correction attached to its source. |
 | Holds | Which commitment? | Source and available units, then held quantity and expiry with scoped release. |
 | Adjustments | What happened to the stock? | Position summary with availability first, separate new request and review, journal and quarantine evidence below. |
 | Counts | Which count is mine? | Show saved progress per row and planning details only to eligible owners. Keep expected balances out of blind count entry. |

@@ -1,4 +1,6 @@
 "use client";
+import { TaskDialog } from "@businessos/ui-web";
+import { InventoryTabs } from "../tabs";
 
 import { WorkspaceHeader } from "../../navigation/workflows";
 import { Panel } from "@businessos/ui-web";
@@ -86,6 +88,8 @@ async function send(command:Command,access:Access){
 }
 
 export function AdjustmentDesk(){
+  const [panel,setPanel]=useState<"report"|"review">();
+  const [filter,setFilter]=useState("");
   const [view,setView]=useState<View>();
   const [quantity,setQuantity]=useState("");
   const [reference,setReference]=useState("");
@@ -100,7 +104,7 @@ export function AdjustmentDesk(){
   const notice=useRef<HTMLParagraphElement>(null),heading=useRef<HTMLHeadingElement>(null);
   const clear=useCallback(()=>{
     setView(undefined);setReceipt(undefined);setPending(undefined);setSource("");setQuantity("");setReference("");
-    setReason("DAMAGED");setStale(false);selected.current={};
+    setReason("DAMAGED");setStale(false);setPanel(undefined);setFilter("");selected.current={};
   },[]);
   const run=useCallback(async(context?:Context,choice?:Selection,command?:Command)=>{
     if(running.current)return;
@@ -131,6 +135,8 @@ export function AdjustmentDesk(){
       }
       selected.current={position:next.position?keyOf(next.position):undefined,kind:next.kind,id:next.item?.id};
       setView(next);setStale(false);
+      if(command || choice?.id || (!context && !ctx.owner && next.item))setPanel("review");
+      else if(choice?.movement)setPanel("report");
       if(command||choice?.id)requestAnimationFrame(()=>heading.current?.focus());
     }catch(e){
       if(!current())return;
@@ -195,16 +201,23 @@ export function AdjustmentDesk(){
     if(window.confirm(confirm+" for "+item.quantity+" "+item.unit+" of "+item.sku+" at "+item.locationLabel+"?"))
       void run(context,undefined,{key:crypto.randomUUID(),item,tag:view.tag,decision});
   }
-  return <main className={styles.page} aria-labelledby="title">
-    <WorkspaceHeader title="Stock adjustments" titleId="title">
-      <button disabled={busy||offline} onClick={()=>void run(context)}>Refresh stock</button>
-    </WorkspaceHeader>
+  const opened=!!view && ((panel==="review" && !!item)||(panel==="report" && !!p));
+  const refreshButton=<button disabled={busy||offline} onClick={()=>void run(context)}>Refresh stock</button>;
+  const messages=<>
     <p role="alert" tabIndex={-1} ref={notice} className={styles.notice}>{error}</p>
     <div role="status" className={styles.notice}>{offline?"Offline. Reconnect to review stock.":busy?"Updating stock...":
       pending?"Delivery uncertain. Retry the same request.":stale?"Stock view is stale. Refresh before posting.":""}</div>
     {pending&&<button disabled={busy||offline} onClick={()=>void run(context,undefined,pending)}>Retry same request</button>}
     {receipt&&<p className={styles.notice}>Confirmed receipt / {statuses[receipt.status]} / {receipt.requestId}</p>}
-    {view&&context&&<div className={styles.grid}>
+  </>;
+  return <main className={styles.page} aria-labelledby="title">
+    <WorkspaceHeader title="Inventory" titleId="title" description="Review stock changes and damaged stock.">
+      {!opened && refreshButton}
+      {p && <button disabled={blocked} data-variant="primary" onClick={()=>setPanel("report")}>New adjustment</button>}
+    </WorkspaceHeader>
+    <InventoryTabs/>
+    {!opened && messages}
+    {view&&context&&<div className={local.desk}>
         {p&&<Panel className={styles.panel+" "+local.position} aria-labelledby="stock">
           <h2 id="stock">Stock position</h2>
           <div className={styles.form}><label>Item and location<select disabled={disabled} value={keyOf(p)}
@@ -221,37 +234,52 @@ export function AdjustmentDesk(){
       <div className={styles.details}>
         {context.owner&& !p &&<p>No assigned stock locations. Check inventory permissions.</p>}
         <Panel className={styles.panel} aria-labelledby="requests">
-          <h2 id="requests">Adjustment requests</h2>
+          <div className={styles.actions}><h2 id="requests">Adjustment requests</h2>
+            <select aria-label="Filter adjustment status" value={filter} onChange={e=>setFilter(e.target.value)}>
+              <option value="">All statuses</option>
+              {Object.entries(statuses).map(([value,text])=><option value={value} key={value}>{text}</option>)}
+            </select></div>
+          {filter && !view.requests.some(r=>r.status===filter) && <p>No requests with this status.</p>}
           {!view.requests.length&&<p>No requests yet.</p>}
-          <ul className={styles.list}>{view.requests.map(r=><li key={r.id} aria-current={item?.id===r.id}>
-            <div><strong>{r.sku} / {r.reference}</strong><p>{r.branchLabel} / {r.locationLabel} / {statuses[r.status]}</p></div>
-            <button disabled={disabled} onClick={()=>choose({id:r.id})}>View request</button>
+          <ul className={styles.list}>{view.requests.filter(r=>!filter||r.status===filter).map(r=><li key={r.id} aria-current={item?.id===r.id}>
+            <div><strong>{r.reference}</strong><p>{r.sku} / {r.branchLabel} / {r.locationLabel}</p></div>
+            <span>{r.quantity} {r.unit}</span>
+            <span>{statuses[r.status]}</span>
+            <button data-variant="ghost" disabled={disabled} onClick={()=>choose({id:r.id})}>View request</button>
           </li>)}</ul>
         </Panel>
         {p&&<Journal entries={view.entries} lots={view.lots} open={id=>choose({id})} disabled={disabled}/>}
       </div>
-      <div className={styles.details}>
-        {item&&<Panel className={styles.panel} aria-labelledby="review">
-          <h2 id="review" ref={heading} tabIndex={-1}>{statuses[item.status]}</h2>
-          <strong>{kinds[item.kind]} / {item.reference}</strong>
-          <p>{item.sku} / {item.branchLabel} / {item.locationLabel}</p>
-          <p>{item.quantity} {item.unit} / {label(item.reasonCode)} / {when(item.submittedAt)}</p>
+      {opened && <TaskDialog drawer busy={busy} title={panel==="report"?"New adjustment":item?.canApprove?"Review adjustment":"Adjustment details"} onDismiss={()=>setPanel(undefined)}>
+        {messages}
+        {refreshButton}
+        {panel==="review" && item&&<Panel className={styles.panel} aria-labelledby="review">
+          <h2 id="review" data-initial-focus="" ref={heading} tabIndex={-1}>{statuses[item.status]}</h2>
+          <strong className={styles.subject}>{kinds[item.kind]} / {item.reference}</strong>
+          <dl className={local.review}>
+            <div><dt>Stock item</dt><dd>{item.sku}</dd></div>
+            <div><dt>Location</dt><dd>{item.branchLabel} / {item.locationLabel}</dd></div>
+            <div><dt>Reported quantity</dt><dd>{item.quantity} {item.unit}</dd></div>
+            <div><dt>Reason</dt><dd>{label(item.reasonCode)}</dd></div>
+            <div><dt>Reported on</dt><dd>{when(item.submittedAt)}</dd></div>
+          </dl>
           {item.status==="REJECTED"||item.status==="CANCELLED"?<p>No movement posted. {label(item.decisionReason??"")}</p>:
-            <p className={local.impact}>{item.status==="POSTED"?"Posted":"If approved"} / Sellable {item.effect.sellableDelta} {item.unit}
-              {" / "}Quarantine {item.effect.quarantineDelta} {item.unit}</p>}
+            <section><h3>{item.status==="POSTED"?"Posted stock impact":"Stock impact if approved"}</h3>
+              <div className={styles.summary}><div>Sellable stock<strong>{item.effect.sellableDelta} {item.unit}</strong></div>
+                <div>Quarantine<strong>{item.effect.quarantineDelta} {item.unit}</strong></div></div></section>}
           {item.status==="PENDING"&&<>
             {item.kind==="QUARANTINE"&&<p>Reported units are unavailable during review.</p>}
             {!item.canApprove&&<p>A different authorized manager must approve within their unit limit.</p>}
             <div className={local.buttons}>
-              {item.canApprove&&<button disabled={blocked} onClick={()=>decide("approve")}>Approve and post</button>}
-              {item.canReject&&<button disabled={blocked} onClick={()=>decide("reject")}>Reject incorrect report</button>}
+              {item.canApprove&&<button data-variant="primary" disabled={blocked} onClick={()=>decide("approve")}>Approve and post</button>}
+              {item.canReject&&<button data-variant="ghost" disabled={blocked} onClick={()=>decide("reject")}>Reject incorrect report</button>}
               {item.canCancel&&<button disabled={blocked} onClick={()=>decide("cancel")}>Withdraw request</button>}
             </div>
           </>}
           <p>Checked {when(item.checkedAt)}</p>
         </Panel>}
-        {p&&<Panel className={styles.panel+" "+local.fields} aria-labelledby="report">
-          <h2 id="report">New adjustment</h2>
+        {panel==="report" && p&&<Panel className={styles.panel+" "+local.fields} aria-labelledby="report">
+          <h2 id="report">{p.sku} / {p.locationLabel}</h2><p>{p.available ?? "Unknown"} {p.unit} available</p>
           {!context.elevated&&<p><Link href="/account">Verify with a passkey</Link> before submitting.</p>}
           <form className={styles.form} onSubmit={e=>{e.preventDefault();create();}}>
             <label>Action<select value={kind} disabled={disabled} onChange={e=>choose({kind:e.target.value as Kind})}>
@@ -278,7 +306,7 @@ export function AdjustmentDesk(){
               <button type="button" disabled={blocked||!p.allowedKinds.includes(kind)} onClick={()=>create(true)}>Write off now</button>}
           </form>
         </Panel>}
-      </div>
+      </TaskDialog>}
     </div>}
   </main>;
 }

@@ -1,9 +1,9 @@
 // Child paths are canonical Next routes. Planned features deliberately have no href.
 export const routes = {
-  home: ["Workspaces", "", "switch create business"],
+  home: ["Overview", "", "workspaces switch create business"],
   onboarding: ["Workspace onboarding", "/onboarding", "guided setup activation"],
   imports: ["Import Center", "/imports", "upload mapping preview commit opening balances receipt"],
-  products: ["Products", "/products", "variants sku barcode media prices pricing discounts tax search"],
+  products: ["Product Catalog", "/products", "products variants sku barcode media prices pricing discounts tax search"],
   categories: ["Catalog categories", "/catalog", "attributes presets taxonomy"],
   inventory: ["Inventory", "/inventory", "balances movements ledger receive issue opening"],
   holds: ["Stock holds", "/inventory/reservations", "reservations release"],
@@ -11,7 +11,7 @@ export const routes = {
   counts: ["Stock counts", "/inventory/counts", "cycle physical variance"],
   transfers: ["Stock transfers", "/inventory/transfers", "transit dispatch receive"],
   monitor: ["Stock monitoring", "/inventory/monitor", "low stock reorder points investigations reconciliation"],
-  team: ["Team", "/team", "employees invites invitations"],
+  team: ["Employees", "/team", "team employees invites invitations"],
   roles: ["Roles and permissions", "/roles", "access assignments"],
   profile: ["Business profile", "/profile", "legal identity"],
   branches: ["Branches and locations", "/branches", "registers"],
@@ -31,17 +31,16 @@ const group = (name: string, pages: PageId[], planned: string[]) => ({
 });
 
 export const groups = [
-  group("Workspace", ["home", "onboarding", "imports"],
-    ["Dashboard", "Action Center", "Approvals", "Analytics & reports", "Automations"]),
-  group("Sales & customers", [], ["Orders", "Customers", "Enquiries", "Quotations", "Social bookings",
-    "Point of sale", "Fulfilment", "Shipments", "Returns & exchanges"]),
-  group("Catalog & inventory", ["products", "categories", "inventory", "holds", "adjustments", "counts", "transfers", "monitor"],
-    ["Promotions & price books"]),
-  group("Purchasing", [], ["Suppliers", "Purchase orders", "Goods receipts", "Supplier bills & payments"]),
+  group("Workspace", ["home"], ["Action Center", "Approvals", "Dashboard"]),
+  group("Sell", ["products", "categories"], ["Orders", "Social bookings", "Point of sale", "Customers", "Enquiries",
+    "Quotations", "Promotions & price books"]),
+  group("Operations", ["inventory", "holds", "adjustments", "counts", "transfers", "monitor"],
+    ["Suppliers", "Purchase orders", "Goods receipts", "Supplier bills & payments", "Fulfilment", "Shipments", "Returns & exchanges"]),
   group("Finance", [], ["Payments & collections", "Settlements", "Refunds", "Cashbook", "Expenses",
     "Invoices & credit notes", "Reconciliation"]),
-  group("People", ["team", "roles"], ["Employee records", "Shifts", "Attendance", "Leave", "Payroll & payslips"]),
-  group("Settings", ["profile", "branches", "audit", "privacy"],
+  group("Workforce", ["team", "roles"], ["Employee records", "Shifts", "Attendance", "Leave", "Payroll & payslips"]),
+  group("Growth", [], ["Analytics & reports", "Automations"]),
+  group("Administration", ["profile", "branches", "onboarding", "imports", "audit", "privacy"],
     ["Subscription & usage", "Sales channels", "API access", "Webhooks"]),
 ];
 

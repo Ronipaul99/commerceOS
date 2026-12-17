@@ -626,8 +626,9 @@ export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = fals
         {loading ? <p className={cardStyles.stepText} role="status">Checking your session…</p>
           : !active ? <Link id="account-sign-in" className={cardStyles.submit} data-ads-button="" data-variant="primary" href="/sign-in">Sign in</Link> : <>
             {stageGoogleOnly && passwordLinkEnabled && csrfToken && <OwnerPasswordLink csrfToken={csrfToken} returning={passwordLinkReturn} />}
-            {(!stageGoogleOnly && workspacesEnabled || stageAccess) && <Link className={cardStyles.secondary} data-ads-button="" href="/workspaces">Your workspaces</Link>}
+            {(!stageGoogleOnly && workspacesEnabled || stageAccess) && <Link className={cardStyles.submit} data-ads-button="" data-variant="primary" href="/workspaces">Your workspaces</Link>}
             {(!stageGoogleOnly || stageAccess === "OWNER") && <>
+              <h2 className={cardStyles.accountLabel}>Account security</h2>
               {!challengeId ? <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void contact()}>
                 Set up a passkey
               </button> : <form className={cardStyles.form} onSubmit={enrollment} onChange={() => setCodeError("")} noValidate>
@@ -640,14 +641,14 @@ export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = fals
                 </div>
                 <button className={cardStyles.submit} type="submit" disabled={pending}>Verify code and add passkey</button>
               </form>}
-              <button className={cardStyles.submit} data-variant="primary" type="button" disabled={pending} onClick={() => void verify(false)}>Verify with passkey</button>
+              <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void verify(false)}>Verify with passkey</button>
               {elevated && !stageGoogleOnly && <>
                 <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void verify(true)}>Add a backup passkey</button>
                 {confirm ? <div className={cardStyles.form} role="group" aria-label="Confirm sign out everywhere">
                   <p className={cardStyles.stepText}>All devices will need to sign in again.</p>
                   <button className={cardStyles.submit} data-variant="danger" type="button" disabled={pending} onClick={() => void logout(true)}>Confirm sign out everywhere</button>
                   <button className={cardStyles.secondary} type="button" onClick={() => setConfirm(false)}>Cancel</button>
-                </div> : <button className={cardStyles.secondary} type="button" onClick={() => setConfirm(true)}>Sign out everywhere</button>}
+                </div> : <button className={cardStyles.secondary} data-logout-all="" type="button" onClick={() => setConfirm(true)}>Sign out everywhere</button>}
               </>}
             </>}
             <button id="account-sign-out" className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void logout(false)}>Sign out</button>

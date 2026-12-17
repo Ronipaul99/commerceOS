@@ -260,12 +260,11 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
   }
 
   return <main className={styles.page} aria-busy={loading}>
-    <WorkspaceHeader title="Import Center">
+    <WorkspaceHeader title="Import Center" description={job?"Review your spreadsheet and fix any issues before importing.":"Bring your existing spreadsheet data into Amibey."}>
       {job && <a href="#import-stage">View progress</a>}
     </WorkspaceHeader>
     {context && <ProcessSteps label="Spreadsheet import" current={uploadable || job?.status==="QUARANTINED" || job?.status==="REJECTED" ? 0
-      : job?.status==="MAPPING_READY" || job?.status==="FAILED" ? 1 : 2}
-      steps={["Choose file","Match columns","Check records",...(commitEnabled ? ["Confirm import","Receipt"] : [])]} />}
+      : 1} steps={["Upload file","Check data",...(commitEnabled ? ["Confirm import","Results"] : [])]} />}
     <div className={local.content}>
       {loading && <p className={styles.notice} role="status">Loading Import Center…</p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
@@ -288,7 +287,9 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
             {context.branches.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>}
           {kind === "OPENING_STOCK" && !job && !context.branches.length && <p><Link href="/workspaces/branches">Set up an active branch</Link> to preview opening stock.</p>}
-          <label>Spreadsheet<input className={local.file} type="file" required accept=".csv,.xlsx" disabled={busy}
+          <label className={local.drop}>Spreadsheet
+            <span aria-hidden="true">Drag and drop your spreadsheet here</span>
+            <input aria-label="Spreadsheet" className={local.file} type="file" required accept=".csv,.xlsx" disabled={busy}
             aria-describedby="import-file-limits" onChange={event => {
               uploadKey.current = undefined; setFile(event.target.files?.[0]); setError(undefined);
             }} /></label>
@@ -302,7 +303,7 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
         </form>
       </Panel>
       <aside className={local.guide} aria-label="Spreadsheet checklist">
-        <h2>Before uploading</h2>
+        <h2>{name} template</h2>
         <ol>
           <li>Start with the {name.toLowerCase()} template.</li>
           <li>Use a header row so each column can be matched.</li>
@@ -328,6 +329,7 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
         {job.counts && <div className={local.results}>
           <dl className={local.counts}><div><dt>Accepted</dt><dd>{job.counts.accepted}</dd></div>
             <div><dt>With warnings</dt><dd>{job.counts.warnings}</dd></div><div><dt>Rejected</dt><dd>{job.counts.rejected}</dd></div></dl>
+          {!!job.counts.rejected && <p className={local.warning}>Some rows need attention. Download rejected rows to fix the file and upload it again.</p>}
           <div className={local.actions}>
             <label>Row status<select value={filter} onChange={event => {
               setCursor(undefined); setFilter(event.target.value as ImportRowStatus | "");

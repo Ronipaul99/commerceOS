@@ -1,4 +1,6 @@
 "use client";
+import { TaskDialog } from "@businessos/ui-web";
+import { InventoryTabs } from "../tabs";
 
 import { WorkspaceHeader } from "../../navigation/workflows";
 import { Panel } from "@businessos/ui-web";
@@ -24,6 +26,8 @@ export function StockHolds({adjustments=false}:{adjustments?:boolean}) {
   const commitment=adjustments?"Unavailable":"Allocated";
   const [context,setContext]=useState<Context>();
   const [selection,setSelection]=useState<Selection>();
+  const [details, setDetails] = useState(false);
+  const [release, setRelease] = useState(false);
   const [quantity,setQuantity]=useState("");
   const [pending,setPending]=useState<Intent>();
   const [receipt,setReceipt]=useState<ReservationReceipt>();
@@ -115,9 +119,11 @@ export function StockHolds({adjustments=false}:{adjustments?:boolean}) {
     };
   },[hold,refresh]);
 
+  useEffect(()=>{setDetails(false);setRelease(false);},[hold?.id,hold?.state]);
+
   function submit(intent:Intent) {
     if (!context || !line || offline || !navigator.onLine || busy) return;
-    if(!pending && !window.confirm((intent.release?"Release ":"Hold ")+intent.quantity+" "+line.unit+" of "+line.sku+
+    if(!pending && !intent.release && !window.confirm((intent.release?"Release ":"Hold ")+intent.quantity+" "+line.unit+" of "+line.sku+
       " at "+line.branchLabel+" / "+line.locationLabel+(intent.release?"?":" for "+line.ttlSeconds+" seconds?"))) return;
     setPending(intent);
     void run(async current=>{
@@ -151,15 +157,16 @@ export function StockHolds({adjustments=false}:{adjustments?:boolean}) {
     if(context) void run(current=>read(context.access,current,source,page,true));
   };
   return <main className={styles.page} aria-labelledby="title">
-    <WorkspaceHeader title="Stock holds" titleId="title">
+    <WorkspaceHeader title="Inventory" description="Review stock reserved for assigned lines." titleId="title">
       <button type="button" disabled={busy||offline} onClick={refresh}>Refresh stock</button>
     </WorkspaceHeader>
+    <InventoryTabs/>
     <p className={styles.notice} role="alert" ref={notice} tabIndex={-1}>{message}</p>
     <div className={styles.notice} role="status">{offline?"Offline. Reconnect to check stock.":busy?"Checking stock...":
       pending?"Delivery uncertain. Retry the same request to confirm it.":stale?"Stock view is stale. Refresh before continuing.":""}</div>
     {pending && <button type="button" disabled={busy||offline} onClick={()=>submit(pending)}>Retry same request</button>}
     {!context && !busy && <button type="button" onClick={open}>Retry access</button>}
-    {context && <div className={styles.grid}>
+    {context && <div className={styles.details}>
       {!!lines.length && <Panel className={styles.scope} aria-label="Hold source">
           {!!lines.length && <label>Assigned line<select disabled={disabled} value={line?.sourceId}
             onChange={e=>choose(e.target.value,cursor)}>
@@ -204,12 +211,30 @@ export function StockHolds({adjustments=false}:{adjustments?:boolean}) {
           </form>
         </>}
         {hold && line && <>
-          <p>{hold.quantity} {hold.unit} / {line.sku} / {line.locationLabel}</p>
-          <p>Hold ID / {hold.id}</p>
+          <div className={styles.list}><div className={styles.actions}>
+            <strong>{line.sku}</strong><span>{line.branchLabel} / {line.locationLabel}</span>
+            <strong>{hold.quantity} {hold.unit}</strong><span>{labels[hold.state]}</span>
+            <button type="button" data-variant="ghost" onClick={()=>setDetails(true)}>View hold</button>
+          </div></div>
+          {details && <TaskDialog title="Stock hold" drawer onDismiss={()=>setDetails(false)}>
+            {offline && <p role="alert">Reconnect to release stock.</p>}
+            {stale && !offline && <button onClick={refresh} disabled={busy}>Refresh stock</button>}
+            <h3>{line.sku}</h3><p>{line.branchLabel} / {line.locationLabel}</p>
+            <p>Held quantity {hold.quantity} {hold.unit}</p><p>Hold ID / {hold.id}</p>
+            <p>{labels[hold.state]} / Expires {date(hold.expiresAt)}</p>
+            {hold.state==="ACTIVE" && line.canRelease && <button type="button" data-variant="primary" disabled={disabled||stale||line.status==="MISMATCH"}
+              onClick={()=>{setDetails(false);setRelease(true);}}>Release hold</button>}
+          </TaskDialog>}
+          {release && hold.state==="ACTIVE" && line.canRelease && <TaskDialog title="Release this hold?" onDismiss={()=>setRelease(false)}>
+            <p>Release {hold.quantity} {hold.unit} of {line.sku} at {line.branchLabel} / {line.locationLabel}?</p>
+            <p>This releases the reserved stock for the assigned line.</p>
+            <div className="ads-task-actions"><button onClick={()=>setRelease(false)}>Cancel</button>
+              <button data-variant="primary" disabled={disabled||stale||line.status==="MISMATCH"} onClick={()=>{
+                setRelease(false);submit({key:crypto.randomUUID(),sourceId:line.sourceId,quantity:hold.quantity,release:hold});
+              }}>Release hold</button></div>
+          </TaskDialog>}
           {hold.state==="ACTIVE" ? <>
             <p><strong>Expires {date(hold.expiresAt)}</strong></p>
-            {line.canRelease && <button type="button" disabled={disabled||stale||line.status==="MISMATCH"}
-              onClick={()=>submit({key:crypto.randomUUID(),sourceId:line.sourceId,quantity:hold.quantity,release:hold})}>Release hold</button>}
           </> : <p>{hold.terminalAt && date(hold.terminalAt)} {hold.expiryPending && " / Expiry recording pending."} Choose a new line for another hold.</p>}
         </>}
       </Panel>

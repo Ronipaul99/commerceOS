@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "./navigation/icons";
 import { WorkspaceHeader } from "./navigation/workflows";
 import { Panel, StatusBadge, Toolbar } from "@businessos/ui-web";
 
@@ -191,9 +192,11 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
     });
   }
 
+  const manage=!!view && !view.page.activeContext;
   return (
-    <main className={styles.page}>
-      <WorkspaceHeader title="Workspaces">
+    <main className={styles.page} data-manage={manage}>
+      <WorkspaceHeader title={manage ? <>Manage your <span>Workspaces</span></> : "Overview"}
+        description={manage?"Access existing workspaces or create a new one on Amibey.":"Your business at a glance."}>
         {reviewEnabled && <Link href="/ui-review" target="_blank" rel="noopener">Preview planned screens</Link>}
       </WorkspaceHeader>
       <p ref={hint} tabIndex={-1} className={styles.notice} role="status" hidden={!message}>{message}</p>
@@ -204,7 +207,7 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
       </div> : null}
       {view ? (
         <div className={styles.grid + " " + styles.home}>
-            <Panel className={styles.panel} aria-label="Current workspace">
+            {!manage && <Panel className={styles.panel} aria-label="Current workspace">
               <Toolbar>
                 <h2 tabIndex={-1} ref={heading}>{summary?.tenant.displayName ?? "Current workspace"}</h2>
                 {summary && <span>{summary.membership.kind === "OWNER" ? "Owner" : "Member"}</span>}
@@ -215,7 +218,7 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
               {!summary && <p>{view.page.activeContext ? "Workspace details are updating." : "Choose Open next to a workspace to continue."}</p>}
               {summary && <Today key={summary.membership.id + "/" + summary.contextVersion} summary={summary} />}
               {summary && <Shortcuts allowed={allowed} draft={summary.tenant.status === "DRAFT"} />}
-            </Panel>
+            </Panel>}
           <div className={styles.details}>
           <Panel className={styles.panel} aria-labelledby="workspace-list">
             <h2 id="workspace-list" tabIndex={-1}>Your workspaces</h2>
@@ -223,7 +226,8 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
               {view.page.items.map(item => {
                 const selected = view.page.activeContext?.membershipId === item.membershipId;
                 return <li key={item.membershipId} aria-current={selected ? "true" : undefined}>
-                  <div>
+                  <Icon name="building"/>
+                  <div style={{flex:1}}>
                     <strong>{item.displayName}</strong>
                     <p>{item.tenantStatus === "DRAFT" ? "Draft" : item.tenantStatus === "ACTIVE" ? "Active" : "Suspended"}
                       {" · "}{item.kind === "OWNER" ? "Owner" : "Member"}{item.membershipStatus === "SUSPENDED" ? " · Access suspended" : ""}</p>

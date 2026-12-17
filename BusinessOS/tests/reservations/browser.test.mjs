@@ -56,12 +56,26 @@ test("RES06-07 staff race, Owner status, keyboard release, retry and responsive 
       if(process.env.M0306_EVIDENCE_DIR && [1440,768,390].includes(width))
         await page.screenshot({path:resolve(process.env.M0306_EVIDENCE_DIR,"reservations-"+width+".png"),fullPage:true});
     }
+    await button(page,"View hold").click();
+    await button(page,"Release hold").waitFor();
+    if (process.env.M0306_EVIDENCE_DIR) {
+      await page.setViewportSize({width:1440,height:960});
+      await page.screenshot({path:resolve(process.env.M0306_EVIDENCE_DIR,"hold-details-1440.png")});
+      await page.setViewportSize({width:320,height:900});
+    }
     await page.context().setOffline(true);
     await page.getByText(/Offline[.]/).waitFor();
     assert.ok(await button(page,"Release hold").isDisabled());
     await page.context().setOffline(false);
     await page.route("**/inventory/reservations/*/release",async route=>{await route.fetch();await route.abort();},{times:1});
-    await confirm(page,"Release hold");
+    await button(page,"Release hold").click({trial:true});
+    await button(page,"Release hold").press("Enter");
+    const confirmation=page.getByRole("dialog",{name:"Release this hold?"});
+    await button(confirmation,"Release hold").click({trial:true});
+    if (process.env.M0306_EVIDENCE_DIR) {
+      await page.screenshot({path:resolve(process.env.M0306_EVIDENCE_DIR,"release-confirmation-320.png")});
+    }
+    await button(confirmation,"Release hold").press("Enter");
     await button(page,"Retry same request").click();
     await title(page,"Released hold").waitFor();
     await button(loser,"Refresh stock").click();
@@ -72,7 +86,9 @@ test("RES06-07 staff race, Owner status, keyboard release, retry and responsive 
     await loser.getByText(/Confirmed receipt/).waitFor();
     await button(loser,"Refresh stock").click();
     await title(loser,"Active hold").waitFor();
-    await confirm(loser,"Release hold");
+    await button(loser,"View hold").click();
+    await button(loser,"Release hold").click();
+    await button(loser,"Release hold").click();
     await title(loser,"Released hold").waitFor();
     assert.equal((await fixture.db.query("SELECT count(*) FROM reservation_commands")).rows[0].count,"4");
     t.diagnostic("3 sessions, 7 viewport widths, 1 cancellation, 1 conflict, 1 lost response, 1 stale refresh.");

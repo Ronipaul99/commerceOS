@@ -40,6 +40,7 @@ test("M028-06: responsive Owner approval, provenance, cancellation, resume and p
         assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), "overflow at " + width);
         if (folder && [390, 768, 1440].includes(width)) {
           await mkdir(folder, { recursive: true });
+          await page.evaluate(()=>globalThis.scrollTo({top:0,behavior:"instant"}));
           await page.screenshot({ path: join(folder, "import-review-" + width + ".png"), fullPage: true });
         }
       }

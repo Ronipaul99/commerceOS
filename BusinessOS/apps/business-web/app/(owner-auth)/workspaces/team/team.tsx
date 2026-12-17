@@ -1,8 +1,8 @@
 "use client";
 import { Icon } from "../navigation/icons";
 
-import { WorkspaceHeader } from "../navigation/workflows";
-import { DataTable, EmptyState, Panel, StatusBadge } from "@businessos/ui-web";
+import { WorkspaceHeader, useTaskShortcut } from "../navigation/workflows";
+import { TaskDialog, DataTable, EmptyState, Panel, StatusBadge } from "@businessos/ui-web";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -141,7 +141,7 @@ export function Team() {
       const row = await run(client(), { ...view, signal, idempotencyKey: keys.current.value });
       if (signal.aborted) return;
       setEmployees(previous => previous.some(item => item.id === row.id) ? previous.map(item => item.id === row.id ? row : item) : [...previous, row]);
-      setSelected(row.id); setShowAdd(false); setName(""); keys.current = undefined;
+      setSelected(actionName==="offboard"?undefined:row.id); setShowAdd(false); setName(""); keys.current = undefined;
       setNotice({ create: "Employee added.", invite: "Invitation queued.", revoke: "Invitation revoked.", offboard: "Employee offboarded." }[actionName]);
     } catch (error) {
       if (!signal.aborted) {
@@ -176,9 +176,13 @@ export function Team() {
 
   const noTeam = !loading && !view && !failure;
   const [search, setSearch] = useState("");
-  const visible = employees.filter(item => item.displayName.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const [filter, setFilter] = useState("");
+  const [unlinked, setUnlinked] = useState(false);
+  useTaskShortcut("#new", !!view && !busy, () => { setShowAdd(true); setSelected(undefined); });
+  const visible = employees.filter(item => (!unlinked || accessText(item)==="Unlinked") &&
+    (!filter || accessText(item)===filter) && item.displayName.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   return <main className={styles.page} aria-busy={loading}>
-    <WorkspaceHeader title="Team">
+    <WorkspaceHeader title="Employees" description="Manage your team and their workspace access.">
       {view && !showAdd && <button type="button" data-variant="primary" disabled={!!busy} onClick={() => { setShowAdd(true); setSelected(undefined); }}><Icon name="plus" size={18}/>Add employee</button>}
     </WorkspaceHeader>
     {failure && <div className={styles.notice} role="alert">{failure.message}{" "}
@@ -187,11 +191,17 @@ export function Team() {
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     {loading && <p role="status" className={styles.notice}>Loading Team…</p>}
     {noTeam && <p className={styles.notice}>Team is unavailable for this workspace.</p>}
-    {view && <div className={styles.grid+" "+styles.inspector}>
+    {view && <div className={local.directory}>
       <Panel className={styles.panel} aria-labelledby="employees-title">
-        <h2 id="employees-title">Employees</h2>
+        <div id="employees-title" className={styles.tabs}>
+          <button aria-pressed={!unlinked} onClick={()=>setUnlinked(false)}>All employees ({employees.length}{nextCursor?"+":""})</button>
+          <button aria-pressed={unlinked} onClick={()=>{setUnlinked(true);setFilter("");}}>Not linked ({employees.filter(item=>accessText(item)==="Unlinked").length}{nextCursor?"+":""})</button>
+        </div>
 
-        {showAdd && <form className={styles.form} onSubmit={event => {
+        {showAdd && <TaskDialog title="Add employee" busy={!!busy} onDismiss={()=>{setShowAdd(false);setName("");}}>
+          <p>Create an employee record for your business.</p>
+          {failure && <p role="alert">{failure.message}</p>}
+          <form className={styles.form} onSubmit={event => {
           event.preventDefault();
           if (name.trim()) void action("create", name.trim(), (api, options) => api.createEmployee({ displayName: name.trim() }, options));
         }}>
@@ -199,24 +209,35 @@ export function Team() {
             aria-invalid={failure?.field === "displayName"} onChange={event => setName(event.target.value)} /></label>
           <div className={styles.actions}><button type="submit" data-variant="primary" disabled={!!busy || !name.trim()}>Save employee</button>
             <button type="button" disabled={!!busy} onClick={() => { setShowAdd(false); setName(""); }}>Cancel</button></div>
-        </form>}
-        {!!employees.length && <label className={styles.form}>Find an employee
+        </form></TaskDialog>}
+        {!!employees.length && <div className={styles.actions}><label className={styles.form}>Find an employee
           <input type="search" placeholder="Search loaded employees" value={search} onChange={e=>setSearch(e.target.value)} />
-        </label>}
+        </label><label className={styles.form}>Workspace access
+          <select value={filter} disabled={unlinked} onChange={e=>setFilter(e.target.value)}>
+            <option value="">All access statuses</option>
+            {["Linked","Unlinked","Invited","Offboarded"].map(v=><option key={v}>{v}</option>)}
+          </select></label></div>}
         {visible.length ? <DataTable label="Team directory" rows={visible} rowKey={row => row.id}
           columns={[
-            { name: "Employee", render: row => <strong>{row.displayName}</strong> },
-            { name: "Access", render: row => <StatusBadge>{accessText(row)}</StatusBadge> },
+            { name: "Employee", render: row => <strong className={local.person}><span aria-hidden="true">{row.displayName.split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase()}</span>{row.displayName}</strong> },
+            { name: "Workspace access", render: row => <StatusBadge tone={row.memberId && row.employmentStatus==="ACTIVE"?"success":"neutral"}>{accessText(row)}</StatusBadge> },
+            { name: "Invite branch", render: row => view.branches.find(b=>b.id===row.invitation?.branchId)?.name ?? "-" },
+            { name: "Invite role", render: row => view.roles.find(r=>r.code===row.invitation?.roleCode)?.displayName ?? "-" },
             { name: "Details", numeric: true, render: row =>
               <button type="button" data-variant="ghost" aria-pressed={selected === row.id} disabled={!!busy}
                 aria-label={"Manage " + row.displayName}
-                onClick={() => { setSelected(row.id); setFailure(undefined); setNotice(""); setShowAdd(false); }}>Manage</button> },
+                onClick={() => { setSelected(row.id); setFailure(undefined); setNotice(""); setShowAdd(false); }}>{accessText(row)==="Unlinked"?"Invite employee":"Manage"}</button> },
           ]} /> : employees.length ? <p role="status">No matches in the loaded employees.</p> :
             <EmptyState title="No employees yet.">Add an employee to prepare an invitation and choose branch access.</EmptyState>}
         {nextCursor && <button type="button" disabled={loading || !!busy} onClick={() => void loadMore()}>Load more employees</button>}
       </Panel>
-      {employee && <Panel className={styles.panel + " " + local.detail} aria-labelledby="employee-name">
-        <h2 id="employee-name" ref={focus} tabIndex={-1}>{employee.displayName}</h2>
+      <p className={local.meta}>Employee records and workspace access are managed separately. Invite an employee when they need to sign in.</p>
+      {employee && <TaskDialog drawer title={accessText(employee)==="Unlinked"?"Invite employee":"Manage employee"} busy={!!busy}
+        onDismiss={()=>{setSelected(undefined);setFailure(undefined);}}>
+        {failure && <p role="alert">{failure.message}</p>}
+        {notice && <p role="status">{notice}</p>}
+        <Panel className={styles.panel + " " + local.detail} aria-labelledby="employee-name">
+        <h2 id="employee-name" data-initial-focus="" ref={focus} tabIndex={-1}>{employee.displayName}</h2>
         <p className={local.meta}>{accessText(employee)}</p>
         {invite && <InvitationSummary invitation={invite} view={view} />}
         {employee.employmentStatus === "ACTIVE" && <>
@@ -232,7 +253,7 @@ export function Team() {
           <OffboardForm key={employee.id} busy={!!busy} offboard={reasonCode => void action("offboard", [employee.id, employee.version, reasonCode],
             (api, options) => api.offboardEmployee(employee.id, { reasonCode, acknowledged: true }, { ...options, ifMatch: revision(employee.version) }))} />
         </>}
-      </Panel>}
+      </Panel></TaskDialog>}
     </div>}
   </main>;
 }
@@ -303,7 +324,8 @@ function OffboardForm({ busy, offboard }: { busy: boolean; offboard: (reason: "E
   const [open, setOpen] = useState(false), [confirmed, confirm] = useState(false);
   const [reason, setReason] = useState<"EMPLOYMENT_ENDED" | "ACCESS_REMOVED">("EMPLOYMENT_ENDED");
   if (!open) return <button type="button" disabled={busy} onClick={() => setOpen(true)}>Offboard employee</button>;
-  return <form className={styles.form} onSubmit={event => { event.preventDefault(); if (confirmed) offboard(reason); }}>
+  return <TaskDialog title="Offboard employee" busy={busy} onDismiss={()=>{setOpen(false);confirm(false);}}>
+    <form className={styles.form} onSubmit={event => { event.preventDefault(); if (confirmed) offboard(reason); }}>
     <p>Remove all access to this workspace. The employee record stays in history.</p>
     <div className={local.field}><label htmlFor="offboard-reason">Reason</label><select id="offboard-reason" value={reason} disabled={busy} onChange={event => setReason(event.target.value as typeof reason)}>
       <option value="EMPLOYMENT_ENDED">Employment ended</option><option value="ACCESS_REMOVED">Access removed</option>
@@ -312,5 +334,5 @@ function OffboardForm({ busy, offboard }: { busy: boolean; offboard: (reason: "E
       onChange={event => confirm(event.target.checked)} /><span>Confirm removal of workspace access.</span></label>
     <div className={styles.actions}><button type="submit" data-variant="danger" disabled={busy || !confirmed}>Confirm offboarding</button>
       <button type="button" disabled={busy} onClick={() => { setOpen(false); confirm(false); }}>Cancel</button></div>
-  </form>;
+  </form></TaskDialog>;
 }

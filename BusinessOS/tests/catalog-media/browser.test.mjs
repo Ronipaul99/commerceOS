@@ -31,6 +31,7 @@ test("M03.03 Owner finds a variant, retries an upload and orders private images"
     await button("Search products").press("Enter");
     await button("Open Sample product").waitFor({ state: "detached" });
     await button("Open Glass vase").click();
+    await button("Images").click();
     await page.getByText("No images yet.").waitFor();
     const choose = async (background, alt) => {
       await label("Choose image").setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: await photo(background) });

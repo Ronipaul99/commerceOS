@@ -14,8 +14,8 @@ import css from "./review.module.css";
 import type { IconName } from "../workspaces/navigation/icons";
 
 const groupIcons: Record<string,IconName> = {
-  "Workspace":"workspace","Sales & customers":"sales","Catalog & inventory":"box",
-  "Purchasing":"truck","People":"people","Finance":"wallet","Settings":"settings",
+  "Workspace":"workspace","Sell":"sales","Operations":"box",
+  "Growth":"chart","Workforce":"people","Finance":"wallet","Administration":"settings",
 };
 
 type Screen = (typeof screens)[number];

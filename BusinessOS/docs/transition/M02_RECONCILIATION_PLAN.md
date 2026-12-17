@@ -119,3 +119,16 @@ The next authorized action is review of these specific proposals and evidence. I
 ### Business Web navigation follow-up, 16 December 2026
 
 The requester authorized a connected Business Web shell and a new mapping of current and planned features. The M02.02 workspace switcher previously held a growing list of independent links, leaving Owners and members to return home to change workflows. The [screen map and evidence](../design/BUSINESS_WEB_NAVIGATION.md) document the shared sidebar, top bar, current access checks, draft protection and disabled planned entries. The seven labels are a working proposal pending visual review. Preserve the historical assessment above. No change to milestone dispositions or entitlement rules. If navigation causes a regression, roll back the shared layout, exit guards and workspace links together.
+
+### Supplied screen follow-up, 17 December 2026
+
+The requester authorized replacing the superseded UI with the [supplied designs](../../UI-Screens/product-ui/Final_product_UI_Screens/). This records presentation changes to existing work items. The original assessment, evidence, milestone decisions, flags and role checks remain in force.
+
+| Work item | Observed gap and adjustment | Regression check |
+| --- | --- | --- |
+| M02.01 | Account actions and recovery shared a crowded layout. Use centered access cards and a security action list. | Check validation, focus, recovery, zoom and session actions. |
+| M02.02 | Workspace, search and creation controls were spread across routes. Group them in the sidebar and top bar. | Check keyboard return, workspace changes, restricted destinations and unsaved work. |
+| M02.07 and M02.08 | The handoff between upload, mapping, preview and approval was hard to follow. Show four stages through the receipt. | Keep preview errors, cancellation, resume and Owner approval. |
+| M02.09 | Employee creation, invitation and removal competed for space. Separate directory, dialog, drawer and confirmation. | Verify branch role, expiry, invitation acceptance and scoped offboarding. |
+
+See [browser evidence and rollback](../design/UI_VERIFICATION.md). Proposed integrations and additional entitlements in the reference images remain outside this change.

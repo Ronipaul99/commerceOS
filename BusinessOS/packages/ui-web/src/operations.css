@@ -114,3 +114,29 @@
     .ads-process li[aria-current] { flex: 1; }
   }
 }
+
+body:has(.ads-task-dialog[open]) {overflow:hidden}
+.ads-task-dialog {
+  border:0; padding:0; color:var(--ads-text); background:var(--ads-surface); border-radius:var(--ads-radius-card);
+  box-shadow:var(--ads-shadow-overlay); width:min(440px,94vw); max-width:100vw; max-height:94dvh;
+  overscroll-behavior:contain; overflow-wrap:anywhere; margin:auto;
+}
+.ads-task-dialog::backdrop {background:color-mix(in srgb,var(--ads-text) 28%,transparent)}
+.ads-task-dialog[data-drawer=true] {margin:0 0 0 auto; width:min(488px,100vw); height:100dvh; max-height:100dvh; border-radius:0}
+.ads-task-dialog > header {display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 24px;
+  border-bottom:1px solid var(--ads-border); background:var(--ads-surface); position:sticky; top:0; z-index:2}
+.ads-task-dialog > header h2 {font-size:19px; line-height:26px; margin:0}
+.ads-task-dialog > div {display:grid; grid-template-columns:minmax(0,1fr); gap:16px; padding:24px; padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.ads-task-dialog > div > .ads-panel {border:0; padding:0; box-shadow:none}
+.ads-task-dialog :where(select,input,button) {max-width:100%; min-width:0; scroll-margin-block:80px}
+.ads-task-dialog form {min-width:0}
+.ads-task-dialog form > div:last-child:has(> button) {justify-content:flex-end}
+.ads-task-dialog .ads-task-actions {display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; border-top:1px solid var(--ads-border); padding-top:16px}
+@media(max-width:480px){.ads-task-dialog > div,.ads-task-dialog > header {padding:16px}}
+
+.ads-process[aria-label="Spreadsheet import"] {
+  background:var(--ads-surface);border:1px solid var(--ads-border);border-radius:12px;padding:12px 16px;gap:4px
+}
+.ads-process[aria-label="Spreadsheet import"] li {background:none;border:0;gap:10px;white-space:nowrap}
+.ads-process[aria-label="Spreadsheet import"] li:not(:last-child)::after {content:"";flex:1;border-top:1px solid var(--ads-border)}
+.ads-process[aria-label="Spreadsheet import"] li:has(~ [aria-current]) span {background:var(--ads-success-soft);color:var(--ads-success)}

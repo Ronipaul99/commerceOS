@@ -30,8 +30,13 @@ test("ADJ07-08 owner and manager review, retry and responsive reflow",{timeout:2
       await page.emulateMedia({reducedMotion:"reduce"});
     };
     await prepare(owner);
+    await button(owner,"New adjustment").click();
     await owner.getByLabel("Quantity (KG)").fill("1");
     await owner.getByLabel("Incident reference").fill("SHELF-1");
+    if (process.env.M0307_EVIDENCE_DIR) {
+      await owner.setViewportSize({width:1440,height:960});
+      await owner.screenshot({path:resolve(process.env.M0307_EVIDENCE_DIR,"report-damage-1440.png")});
+    }
     await confirm(owner,"Request review",false);
     assert.equal((await fixture.db.query("SELECT count(*) FROM adjustments")).rows[0].count,"0");
     const started=Date.now();
@@ -53,7 +58,7 @@ test("ADJ07-08 owner and manager review, retry and responsive reflow",{timeout:2
         await target.setViewportSize({width,height:900});
         assert.ok(await target.evaluate(()=>globalThis.document.documentElement.scrollWidth<=globalThis.innerWidth),"Reflow "+width);
         if(process.env.M0307_EVIDENCE_DIR && [1440,768,390].includes(width))
-          await target.screenshot({path:resolve(process.env.M0307_EVIDENCE_DIR,(target===owner?"owner-":"manager-")+width+".png"),fullPage:true});
+          await target.screenshot({path:resolve(process.env.M0307_EVIDENCE_DIR,(target===owner?"owner-":"manager-")+width+".png")});
       }
     }
     await page.context().setOffline(true);
@@ -72,7 +77,7 @@ test("ADJ07-08 owner and manager review, retry and responsive reflow",{timeout:2
     await owner.route("**/inventory/adjustment-positions*",route=>route.abort(),{times:1});
     await button(owner,"Refresh stock").click();
     await owner.getByText(/Stock view is stale/).waitFor();
-    assert.ok(await button(owner,"Request review").isDisabled());
+    assert.ok(await owner.locator("button").filter({hasText:"New adjustment"}).first().isDisabled());
     await button(owner,"Refresh stock").click();
     await title(owner,"Posted").waitFor();
     await value("Quarantined",1);
@@ -80,6 +85,7 @@ test("ADJ07-08 owner and manager review, retry and responsive reflow",{timeout:2
     await value("Available",5);
     assert.equal((await fixture.db.query("SELECT count(*) FROM adjustment_commands")).rows[0].count,"2");
     await owner.setViewportSize({width:1440,height:900});
+    await owner.keyboard.press("Escape");
     await button(owner,"SHELF-1").click();
     await owner.locator("#review:focus").waitFor();
     await fixture.db.query("UPDATE role_assignments SET expires_at=now() WHERE membership_id=$1",[a.member]);

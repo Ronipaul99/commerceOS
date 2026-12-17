@@ -22,6 +22,7 @@ test("M03.04 Owner pricing, conflict recovery, discount and override", { timeout
     const text = name => page.getByText(name, { exact: true });
     const confirm = async name => Promise.all([page.waitForEvent("dialog").then(dialog => dialog.accept()), button(name).click()]);
     await button("Open Clay bowl").click();
+    await button("Pricing").click();
     await text("No price set for this scope.").waitFor();
     const amount = field("Selling price (USD)");
     await amount.fill("5.011");

@@ -35,8 +35,8 @@
   padding-inline: 20px;
   border-block-end: 1px solid var(--ads-border);
 }
-.brand a { color: var(--ads-text); font-size: 22px; line-height: 24px; font-weight: 750; text-decoration: none; }
-.brand small { display: block; color: var(--ads-text-secondary); font: 500 12px/16px var(--ads-font); }
+.brand a { color: var(--ads-text); font-size: 18px; line-height: 20px; font-weight: 800; color:var(--ads-primary); text-transform:uppercase; letter-spacing:.08em; text-decoration: none; }
+.brand small { text-transform:none;letter-spacing:normal;text-align:center; display: block; color: var(--ads-text-secondary); font: 500 12px/16px var(--ads-font); }
 .menu { flex: 1; min-block-size: 0; padding: 18px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .menu > div + div { margin-block-start: 4px; }
 .parent, .item, .switcher, .top button, .icon, .account {
@@ -53,17 +53,17 @@
   inline-size: 100%;
   padding: 10px;
   gap: 10px;
-  font-size: var(--ads-type-body);
-  min-block-size: 44px;
+  font-size: 12px; text-transform:uppercase; font-weight:650; letter-spacing:.025em;
+  min-block-size: 40px;
 }
 .parent > span:first-of-type { flex: 1; }
 .planned { font-size: 11px; color: var(--ads-text-secondary); font-weight: 400; }
 .parent:has(.planned) { gap: 6px; }
 .parent[data-current="true"] { color: var(--ads-primary); font-weight: 600; }
-.children { margin: 2px 0 10px 19px; padding-inline-start: 10px; border-inline-start: 1px solid var(--ads-border); }
+.children { margin: 0 0 6px; }
 .item {
-  justify-content: space-between;
-  min-block-size: 38px;
+  justify-content:flex-start;
+  min-block-size: 36px;
   padding: 7px 10px;
   gap: 6px;
   font-size: 13px;
@@ -77,7 +77,7 @@
   color: var(--ads-primary-pressed);
   font-weight: 600;
 }
-.plan { border-block-start: 1px solid var(--ads-border); padding: 18px 20px; font-size: 13px; font-weight: 600; }
+.plan { margin:12px; border-radius:8px; background:var(--ads-primary-soft);padding:12px;color:var(--ads-primary-pressed); font-size: 13px; font-weight: 600; }
 .plan small { display: block; font-size: 12px; color: var(--ads-text-secondary); font-weight: 400; }
 .frame[data-rail="true"] .side :is(.brand,.plan,.parent) { justify-content: center; padding-inline: 0; }
 .top {
@@ -95,10 +95,10 @@
 .trail strong { color: var(--ads-text); font-weight: 600; }
 .top .find { margin-inline-start: auto; background: var(--ads-canvas); border: 1px solid var(--ads-border); inline-size: clamp(160px,16vw,300px); justify-content: start; padding-inline: 12px; font-size: 13px; }
 .switcher { padding: 8px 10px; min-block-size: var(--ads-control); min-inline-size: 0; color: var(--ads-text); }
-.switcher span { max-inline-size: 15vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.switcher span { max-inline-size: 135px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top .retry { inline-size: auto; color: var(--ads-primary); }
 .account { block-size: 40px; border-radius: 50%; background: var(--ads-primary-soft); color: var(--ads-primary); }
-.account:hover { color: var(--ads-on-primary); background: var(--ads-primary); }
+
 .top .mobile { display: none; }
 .content { min-inline-size: 0; outline: none; }
 .content > main { min-block-size: calc(100svh - var(--ads-topbar)); }
@@ -124,9 +124,54 @@
 @media (max-width: 47.99rem) {
   .frame { --ads-page-inset: 16px; }
   .top { padding-inline: 8px; gap: 4px; }
-  .trail, .top .notify, .find span { display: none; }
+  .trail, .find span, .find kbd { display: none; }
   .top .find { inline-size: 44px; padding: 0; justify-content: center; background: transparent; border: 0; order: 1; }
   .switcher { padding-inline: 4px; gap: 6px; }
   .switcher span { max-inline-size: none; }
   .account { order: 2; margin-inline-end: 4px; }
 }
+
+.menu {padding:4px 12px}
+.menu > div {padding-bottom:4px;border-bottom:1px solid var(--ads-border)}
+.item span {flex:1}
+.item small {font-size:10px}
+.business {margin:12px 16px;display:flex;align-items:center;justify-content:space-between;border:1px solid var(--ads-border);border-radius:8px;position:relative}
+.business .switcher {font-weight:600;gap:8px;font-size:13px;flex:1}
+.business .switcher svg {color:var(--ads-primary)}
+.business small {display:block;font-size:11px;color:var(--ads-text-secondary);font-weight:400}
+.frame[data-rail=true] .side .business {margin:12px auto}
+.frame[data-rail=true] .side .plan {padding:10px}
+.popup {position:relative;min-width:0}
+.popup > button {display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;width:auto;white-space:nowrap;font-size:13px}
+.business .popup {position:static}
+.business .popup > button {border:0;padding:0 6px;background:transparent}
+.find kbd {font:inherit;font-size:11px;margin-left:auto}
+.top .find {gap:6px;width:clamp(228px,18vw,306px)}
+.top [data-shell-menu="branch"] > button {border:1px solid var(--ads-border)}
+.top [data-shell-menu="create"] > button {background:var(--ads-primary);color:var(--ads-on-primary);padding-inline:16px}
+.top [data-shell-menu="create"] > button:hover {background:var(--ads-primary-pressed);color:var(--ads-on-primary)}
+.account {display:grid;place-items:center;width:34px;height:34px}
+.flyout {position:absolute;top:calc(100% + 8px);right:0;background:var(--ads-surface);z-index:4;display:grid;
+  padding:8px;width:min(260px,90vw);border:1px solid var(--ads-border);border-radius:12px;box-shadow:var(--ads-shadow-overlay);
+  max-height:65dvh;overflow:auto;font-size:14px;overflow-wrap:anywhere}
+.flyout :is(a,span,strong) {display:flex;align-items:center;gap:10px;padding:10px;color:var(--ads-text);text-decoration:none;border-radius:8px}
+.flyout a:hover {background:var(--ads-primary-soft);color:var(--ads-primary-pressed)}
+.business .flyout {left:0;right:auto;width:min(236px,82vw)}
+@media(max-width:60rem){.top .trail,.top .find kbd {display:none}.top .find {width:auto}}
+@media(max-width:47.99rem){
+  .top {justify-content:space-between}
+  .top .find {order:0;margin:0;width:44px}
+  .top .popup button {width:44px;padding:0;gap:0}
+  .top .popup button > :not(:first-child) {display:none}
+  .top .flyout {position:fixed;top:var(--ads-topbar);right:12px}
+}
+
+.flyout .choice {text-align:start;justify-content:flex-start;border:0;white-space:normal;overflow-wrap:anywhere;background:var(--ads-surface);padding:10px;min-height:44px}
+.flyout .choice:disabled {color:var(--ads-text-secondary);background:var(--ads-canvas)}
+.flyout .choice:enabled:hover {background:var(--ads-primary-soft)}
+
+.managerBrand {display:none}
+.frame:has(main[data-manage=true]) {padding-inline-start:0}
+.frame:has(main[data-manage=true]) :is(.side,.mobile,.toggle,.find,.trail) {display:none}
+.frame:has(main[data-manage=true]) .managerBrand {display:flex;gap:8px;align-items:center;font-size:18px;font-weight:800;letter-spacing:.06em;color:var(--ads-primary);margin-inline-end:auto}
+.managerBrand small {font-size:13px;font-weight:500;letter-spacing:normal;border-inline-start:1px solid var(--ads-border);padding-inline-start:10px;color:var(--ads-text)}

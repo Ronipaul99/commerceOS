@@ -6,6 +6,12 @@ import process from "node:process";
 const root = "UI-Screens/product-ui";
 const screens = JSON.parse(readFileSync("apps/business-web/app/(owner-auth)/ui-review/screens.json","utf8"));
 const source = {
+  "my-account":"M02.01", "manage-workspaces":"M02.02", "workspace-switcher":"M02.02", collapsed:"M02.02",
+  "account-menu":"M02.01", "branch-menu":"M02.03", "create-menu":"M02.02", notifications:"M03.10",
+  "add-product":"M03.02", "product-ready":"M03.02", "product-variants":"M03.02", variants:"M03.02", "add-variant":"M03.02",
+  pricing:"M03.04", gallery:"M03.03", receipt:"M03.05", "stock-history":"M03.05", "hold-details":"M03.06",
+  "release-confirmation":"M03.06", reservations:"M03.06", owner:"M03.07", manager:"M03.07", "report-damage":"M03.07",
+  "import-preview":"M02.07", "import-review":"M02.08", "import-receipt":"M02.08",
   workspace:"M02.02", "stock-alert":"M03.10", "draft-workspace":"M02.02 M02.06", onboarding:"M02.06",
   drawer:"M02.02", search:"M02.02", categories:"M03.01", products:"M03.02",
   "product-detail":"M03.02 M03.03 M03.04", inventory:"M03.05", monitor:"M03.10",
@@ -14,13 +20,20 @@ const source = {
   branches:"M02.03", team:"M02.09", roles:"M02.04", "audit-history":"M02.10", privacy:"M02.11",
 };
 const pages = {
-  "Daily work": { workspace:"Workspaces", "stock-alert":"Low stock alert", "draft-workspace":"Draft setup",
+  "Daily work": { workspace:"Overview", "stock-alert":"Low stock alert", "draft-workspace":"Draft setup",
     onboarding:"Guided onboarding", drawer:"Mobile navigation", search:"Find a page" },
-  "Catalog and stock": { categories:"Catalog categories", products:"Product list", "product-detail":"Product, variants and stock",
+  "Workspace and account controls": { "my-account":"Account security", "manage-workspaces":"Manage workspaces", "workspace-switcher":"Switch workspace",
+    collapsed:"Collapsed sidebar", "create-menu":"Create", "branch-menu":"Branch stock views", notifications:"Notifications", "account-menu":"Account menu" },
+  "Create and maintain a product": { "add-product":"Add product", "product-ready":"Ready to create draft", variants:"Variants", "add-variant":"Add variant",
+    pricing:"Variant pricing", gallery:"Product images" },
+  "Stock actions": { receipt:"Receive stock", "stock-history":"Movement history", "hold-details":"Hold details",
+    "report-damage":"Report damage", owner:"Adjustment awaiting review", manager:"Manager review" },
+  "Import a spreadsheet": { imports:"Upload", "import-preview":"Check data", "import-review":"Review and approve", "import-receipt":"Receipt" },
+  "Catalog and stock": { categories:"Catalog categories", products:"Product Catalog", "product-detail":"Product, variants and stock",
     inventory:"Balances and receipts", monitor:"Stock monitoring", "stock-holds":"Holds", "stock-counts":"Stock counts",
     "stock-adjustments":"Adjustments", "stock-transfers":"Transfers", "transfer-request":"Request a transfer" },
-  "Business administration": { imports:"Spreadsheet import", profile:"Business profile", branches:"Branches and locations",
-    team:"Team", roles:"Roles and permissions", "audit-history":"Audit history", privacy:"Data and privacy" },
+  "Business administration": { profile:"Business profile", branches:"Branches and locations",
+    team:"Employees", roles:"Roles and permissions", "audit-history":"Audit history", privacy:"Data and privacy" },
 };
 const escape = text => text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const used = new Set();
@@ -36,7 +49,13 @@ function section(title, cards) {
 }
 function samples(dir, caption) {
   return readdirSync(join(root,dir)).filter(name=>/^[a-z0-9-]+-\d+\.png$/.test(name) && !used.has(dir+name))
-    .map(name=>card(dir+name,name.replace(".png","").replaceAll("-"," ").replace(/^./,c=>c.toUpperCase())+" px",caption));
+    .map(name=>{
+      const key = name.replace(/-\d+\.png$/, "");
+      const id = dir==="access/" ? (/^(team|add-employee|employee-directory|offboard|invitation)/.test(key) ? "M02.09" :
+        /^(account|register|sign-in|reset|recovery)/.test(key) ? "M02.01" : "") : source[key];
+      const title = name.replace(".png","").replaceAll("-"," ").replace(/^./,c=>c.toUpperCase());
+      return card(dir+name,title+" px",id ? caption+" / "+id : caption);
+    });
 }
 const html = [`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -47,8 +66,8 @@ header{display:flex;gap:12px;align-items:center;flex-wrap:wrap}h1,h2,h3{font-wei
 nav {display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;background:white;border:1px solid #dce2ed;border-radius:12px;padding:16px}
 nav strong {padding:0}nav a {display:inline-flex;align-items:center;min-height:44px}
 </style>
-<header><h1>Amibey BusinessOS</h1><a href="#preview">Planned screens</a><input id="filter" type="search" aria-label="Filter screenshots" placeholder="Filter by screen or work item"></header>
-<p>Choose an image to inspect it at full size. All examples use test data.</p>
+<header><h1>Amibey BusinessOS</h1><a href="#references">Design references</a><a href="#preview">Planned screens</a><input id="filter" type="search" aria-label="Filter screenshots" placeholder="Filter by screen or work item"></header>
+<p>Choose an image to inspect it at full size. Connected screens use synthetic data. The supplied designs are listed separately.</p>
 <nav aria-label="Follow a product"><strong>Follow a product</strong>
 <a href="product-detail-1440.png">1. Select a SKU</a>
 <a href="inventory-1440.png">2. Check availability</a>
@@ -57,13 +76,33 @@ nav strong {padding:0}nav a {display:inline-flex;align-items:center;min-height:4
 <h2>Working screens</h2>`];
 for (const [label, items] of Object.entries(pages)) {
   html.push(section(label,Object.entries(items).map(([key,title])=>
-    card(key + (key==="drawer"?"-390":"-1440")+".png",title,"Connected workspace / "+source[key]))));
+    card(key + (key==="drawer"?"-390":"-1440")+".png",title,"Connected test / "+source[key]))));
 }
 html.push(section("Product details, imports and responsive views",samples("", "Connected feature test")));
 html.push(section("Account, access and responsive checks",[
   card("../01-home.png","Public home","Earlier capture / unchanged marketing route"),
   ...samples("access/","Access and layout fixture"),
 ]));
+const references = "Final_product_UI_Screens/";
+const supplied = readdirSync(join(root,references)).filter(name=>/\.(png|jpe?g)$/i.test(name)).sort();
+const labels = ["Pricing","Product details","Product Catalog","Images","Variants","Create account","Sign in","Recover access","Account security","Manage workspaces","Overview"];
+const photos = supplied.filter(name=>name.startsWith("WhatsApp"));
+const designs = [
+  ["Navigation","M02.02",/Application_Shell|Navigation|Sidebar|Workspace_Switcher|Global_|Branch_Selector|Notification_Panel|Account_Menu/],
+  ["Products","M03.02 M03.03 M03.04",/Product|Variant|Initial_Price/],
+  ["Employees","M02.09",/Employee|Invitation|Offboard/],
+  ["Import Center","M02.07 M02.08",/Spreadsheet|Data_Preview|Review_And_Approve|Import_Receipt/],
+  ["Inventory","M03.05 M03.06 M03.07",/Stock|Hold|Damage|Adjustment/],
+];
+html.push('<h2 id="references">Supplied design references</h2><p>Design examples only. Sample records, entitlements and proposed actions may differ from the working application.</p>');
+for (const [group, ids, pattern] of designs) {
+  html.push(section(group,supplied.filter(name=>name.endsWith(".png") && pattern.test(name)).map(name=>
+    card(references+name,name.slice(3,-4).replaceAll("_"," "),"Reference / "+ids))));
+}
+assert.equal(photos.length,labels.length);
+html.push(section("Catalog, access and workspace references",photos.map((name,i)=>
+  card(references+name,labels[i],"Reference / "+(i<5?"M03.02 M03.03 M03.04":i<9?"M02.01":"M02.02")))));
+assert.ok(supplied.every(name=>used.has(references+name)));
 html.push('<h2 id="preview">Planned screens</h2><p>These are previews. Business actions are disabled.</p>');
 for (const group of new Set(screens.map(s=>s.group))) {
   html.push(section(group,screens.filter(s=>s.group===group).map(s=>
