@@ -146,6 +146,8 @@ export function Onboarding({ importsEnabled }: { importsEnabled: boolean }) {
           await api.validateOnboarding({}, options);
         } else {
           await api.activateOnboarding({ evidenceVersion: evidenceVersion!, acknowledgment: true }, options);
+          if (!signal?.aborted && latest.current === view) window.location.replace("/workspaces");
+          return;
         }
         next = await api.getOnboarding({ workspaceContextVersion, signal });
       }
@@ -159,7 +161,7 @@ export function Onboarding({ importsEnabled }: { importsEnabled: boolean }) {
         else setDraft(next.steps.find(entry => entry.key === action.step)!.draft);
       }
       setNotice(action.kind === "save" ? "Step saved." : action.kind === "skip" ? "Optional task skipped."
-        : action.kind === "activate" ? "Workspace activated." : next.evidenceVersion ? "Readiness verified. Review and acknowledge the checklist."
+        : next.evidenceVersion ? "Readiness verified. Review and acknowledge the checklist."
           : "Complete the required checks to continue.");
     } catch (failure) {
       if (signal?.aborted || latest.current !== view) return;
@@ -221,8 +223,8 @@ export function Onboarding({ importsEnabled }: { importsEnabled: boolean }) {
   }
 
   return <main className={styles.page} aria-busy={loading}>
-    <WorkspaceHeader title="Set up your workspace" description={view ? view.name + " / " + label(view.progress.status) : undefined}>
-      <Link href="/workspaces" onNavigate={confirmLeave}>Finish later</Link>
+    <WorkspaceHeader title={progress?.tenantStatus === "ACTIVE" ? "Workspace activation record" : "Set up your workspace"} description={view ? view.name + " / " + label(view.progress.status) : undefined}>
+      <Link href="/workspaces" onNavigate={confirmLeave}>{progress?.tenantStatus === "ACTIVE" ? "Go to overview" : "Finish later"}</Link>
     </WorkspaceHeader>
     <div className={local.shell} aria-live="polite">
       {(loading || notice) && <p className={styles.notice} role="status">{loading ? "Loading workspace setup…" : notice}</p>}

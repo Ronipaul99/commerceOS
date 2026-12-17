@@ -183,13 +183,17 @@ export function WorkspaceShell({ flags, children }: { flags: Flags; children: Re
   function visible(d: Destination) {
     return !d.id || allowed.has(d.id);
   }
+  function destinationLabel(d: Destination) {
+    return d.id === "onboarding" && workspace?.tenant.status === "ACTIVE" ? "Activation record" : d.label;
+  }
+
   function item(d: Destination, searching = false) {
     const selected = current === d;
     if (!d.href) return <span key={d.label} className={css.item} aria-disabled="true">
       <Icon name="layers" size={16}/><span>{d.label}</span><small>Planned</small></span>;
     return <Link key={d.href} href={d.href} className={css.item} prefetch={false}
       aria-current={selected && !searching ? "page" : undefined} onNavigate={leave}>
-      <Icon name={d.id ? childIcons[d.id] : "layers"} size={16}/><span>{d.label}</span>{searching && <Icon name="right" size={16} />}</Link>;
+      <Icon name={d.id ? childIcons[d.id] : "layers"} size={16}/><span>{destinationLabel(d)}</span>{searching && <Icon name="right" size={16} />}</Link>;
   }
 
   function sidebar(mobile: boolean) {
@@ -243,7 +247,7 @@ export function WorkspaceShell({ flags, children }: { flags: Flags; children: Re
   }
   const words = query.trim().toLowerCase().split(/\s+/);
   const matches = groups.map(group => ({ ...group, children: group.children.filter(d => visible(d) &&
-    words.every(word => [group.name, d.label, d.keywords].join(" ").toLowerCase().includes(word))) }))
+    words.every(word => [group.name, destinationLabel(d), d.label, d.keywords].join(" ").toLowerCase().includes(word))) }))
     .filter(g => g.children.length > 0);
 
   return <NavigationContext.Provider value={scope}>
@@ -261,7 +265,7 @@ export function WorkspaceShell({ flags, children }: { flags: Flags; children: Re
           <Icon name="menu" /></button>
         <div className={css.trail}>
           {index >= 0 && <><span>{groups[index]?.name}</span><Icon name="right" size={16} /></>}
-          <strong>{path === "/workspaces/imports/commit" ? "Review import" : current?.label}</strong>
+          <strong>{path === "/workspaces/imports/commit" ? "Review import" : current && destinationLabel(current)}</strong>
         </div>
         <button className={css.find} aria-label="Find a page" aria-keyshortcuts="Control+k Meta+k" onClick={find}>
           <Icon name="search" size={18} /><span>Search anything...</span><kbd>Ctrl K</kbd></button>

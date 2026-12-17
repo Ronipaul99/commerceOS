@@ -1,16 +1,18 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [switch]$Open,
     [switch]$Check,
+    [switch]$RequirePasskey,
     [switch]$SkipBuild
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$oldOpenssl = $env:BUSINESSOS_LOCAL_OPENSSL
 Push-Location -LiteralPath $repo
 try {
     $nodeVersion = & node --version
-    if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v22\.') {
+    if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v22\.(?:1[3-9]|[2-9][0-9])\.') {
         throw 'Use Node.js 22.13 or later in the Node 22 series.'
     }
     Get-Command pnpm.cmd, docker -ErrorAction Stop | Out-Null
@@ -19,7 +21,6 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
     }
     $openssl = Get-Command openssl.exe -ErrorAction SilentlyContinue
-    $oldOpenssl = $env:BUSINESSOS_LOCAL_OPENSSL
     if (-not $oldOpenssl) {
         $env:BUSINESSOS_LOCAL_OPENSSL = if ($openssl) { $openssl.Source } else {
             Join-Path $env:ProgramFiles 'Git/usr/bin/openssl.exe'
@@ -37,18 +38,18 @@ try {
         throw 'Build output is missing. Run the launcher without -SkipBuild.'
     }
 
-    $null = & docker desktop status --format json
+    $desktopState = & docker desktop status --format json
     if ($LASTEXITCODE -ne 0) {
-        throw 'Docker Desktop is required. Start Docker Desktop and use the Linux containers engine.'
+        throw 'Docker Desktop is required. Start Docker Desktop with Linux containers enabled.'
     }
-    $desktopState = (& docker desktop status --format json | ConvertFrom-Json)
-    if ($desktopState.Status -ne 'running') {
+    if (($desktopState | ConvertFrom-Json).Status -ne 'running') {
         & docker desktop start
         if ($LASTEXITCODE -ne 0) { throw 'Could not start Docker Desktop.' }
     }
     $arguments = @('scripts/local/session.mjs')
     if ($Open) { $arguments += '--open' }
     if ($Check) { $arguments += '--check' }
+    if ($RequirePasskey) { $arguments += '--require-passkey' }
     & node @arguments
     if ($LASTEXITCODE -ne 0) { throw 'Local BusinessOS stopped with an error. See the output above.' }
 } finally {

@@ -198,8 +198,8 @@ test("Business Web connected workspace navigation and role isolation", { timeout
     await page.getByRole("heading", { name: "Assignments", exact: true }).waitFor();
     await checkScreen("roles");
     await button(nav, "Administration").click();
-    await link(nav, "Workspace onboarding").click();
-    await page.getByRole("heading", { name: "Set up your workspace" }).waitFor();
+    await link(nav, "Activation record").click();
+    await page.getByRole("heading", { name: "Workspace activation record" }).waitFor();
     await page.locator('main[aria-busy="false"]').waitFor();
     await button(page,"Workspace menu").click();
     await button(page,"Tenant A Setup").click();

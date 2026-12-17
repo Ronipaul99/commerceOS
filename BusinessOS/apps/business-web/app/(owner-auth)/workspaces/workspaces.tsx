@@ -20,7 +20,10 @@ type View = { session: ActiveSession; page: WorkspacePage };
 const client = () => new BusinessOSApiClient(window.location.origin, () => "");
 const channelName = "businessos-workspace-context";
 
-export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean; reviewEnabled: boolean }) {
+export function Workspaces({ stagePilot, reviewEnabled, onboardingEnabled, setupEntry }: {
+  stagePilot: boolean; reviewEnabled: boolean; onboardingEnabled: boolean; setupEntry: boolean;
+}) {
+  const resumeOnEntry = onboardingEnabled && setupEntry;
   const [view, setView] = useState<View>();
   const [summary, setSummary] = useState<WorkspaceSummary>();
   const [loading, setLoading] = useState(true);
@@ -64,7 +67,22 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
         current = await api.getOwnerSession({ signal });
       }
       if (current.state !== "ACTIVE") throw new Error("Session is unavailable.");
-      const page = await api.listWorkspaces({}, { signal });
+      let page = await api.listWorkspaces({}, { signal });
+      if (signal.aborted) return;
+      const only = page.items.length === 1 && !page.nextCursor ? page.items[0] : undefined;
+      if (resumeOnEntry && !page.activeContext && only?.kind === "OWNER" && only.canSwitch) {
+        try {
+          await api.selectWorkspace({ membershipId: only.membershipId }, {
+            signal, csrfToken: current.csrfToken, ifMatch: '"' + page.contextVersion + '"',
+          });
+          channel.current?.postMessage("workspace changed");
+        } catch (error) {
+          if (signal.aborted) return;
+          if (!(error instanceof ApiError) || ![403, 409].includes(error.status)) throw error;
+        }
+        if (signal.aborted) return;
+        page = await api.listWorkspaces({}, { signal });
+      }
       if (signal.aborted) return;
       setView({ session: current, page });
       if (!page.activeContext) return;
@@ -72,6 +90,10 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
       void api.getCurrentWorkspace({ signal, workspaceContextVersion: active.contextVersion }).then((result) => {
         if (signal.aborted || result.contextVersion !== active.contextVersion
             || result.tenant.id !== active.tenantId || result.membership.id !== active.membershipId) return;
+        if (resumeOnEntry && result.membership.kind === "OWNER" && result.tenant.status === "DRAFT") {
+          window.location.replace("/workspaces/onboarding");
+          return;
+        }
         summaryFocus.current = focusWorkspace;
         setSummary(result);
       }).catch((error: unknown) => {
@@ -92,7 +114,7 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [discard]);
+  }, [discard, resumeOnEntry]);
 
   useEffect(() => {
     void reload();
@@ -158,12 +180,17 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const displayName = name.trim().normalize("NFC");
-    void run(async ({ session }) => {
+    void run(async ({ session, page }) => {
       const saved = creation.current?.name === displayName ? creation.current : { name: displayName, key: crypto.randomUUID() };
       creation.current = saved;
       await client().createWorkspace({ displayName }, { idempotencyKey: saved.key, csrfToken: session.csrfToken });
       creation.current = null;
       setName("");
+      if (onboardingEnabled && !page.activeContext && !page.items.length && !page.nextCursor) {
+        if (resumeOnEntry) await reload();
+        else window.location.replace("/workspaces?entry=setup");
+        return;
+      }
       await reload();
       setMessage("Draft workspace created. Select it to open it.");
     });
@@ -192,12 +219,14 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
     });
   }
 
-  const manage=!!view && !view.page.activeContext;
+  const manage = Boolean(view && !view.page.activeContext);
+  const firstWorkspace = Boolean(onboardingEnabled && manage && view && !view.page.items.length && !view.page.nextCursor);
   return (
     <main className={styles.page} data-manage={manage}>
-      <WorkspaceHeader title={manage ? <>Manage your <span>Workspaces</span></> : "Overview"}
-        description={manage?"Access existing workspaces or create a new one on Amibey.":"Your business at a glance."}>
-        {reviewEnabled && <Link href="/ui-review" target="_blank" rel="noopener">Preview planned screens</Link>}
+      <WorkspaceHeader title={firstWorkspace ? "Set up your business" : manage ? <>Manage your <span>Workspaces</span></> : "Overview"}
+        description={firstWorkspace ? "Name your workspace to start setup."
+          : manage ? "Access existing workspaces or create a new one on Amibey." : "Your business at a glance."}>
+        {reviewEnabled && !firstWorkspace && <Link href="/ui-review" target="_blank" rel="noopener">Preview planned screens</Link>}
       </WorkspaceHeader>
       <p ref={hint} tabIndex={-1} className={styles.notice} role="status" hidden={!message}>{message}</p>
       {loading && !view ? <p role="status">Loading workspaces…</p> : null}
@@ -220,7 +249,7 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
               {summary && <Shortcuts allowed={allowed} draft={summary.tenant.status === "DRAFT"} />}
             </Panel>}
           <div className={styles.details}>
-          <Panel className={styles.panel} aria-labelledby="workspace-list">
+          {!firstWorkspace && <Panel className={styles.panel} aria-labelledby="workspace-list">
             <h2 id="workspace-list" tabIndex={-1}>Your workspaces</h2>
             {view.page.items.length ? <ul className={styles.list}>
               {view.page.items.map(item => {
@@ -242,16 +271,18 @@ export function Workspaces({ stagePilot, reviewEnabled }: { stagePilot: boolean;
             </ul> : <p>{stagePilot ? "No test workspace is assigned to this account." : "Create a draft to start your first workspace."}</p>}
             {view.page.nextCursor ? <button type="button" disabled={busy || loading} onClick={more}>Show more</button> : null}
             <button type="button" disabled={busy || loading} onClick={() => void reload()}>Refresh workspaces</button>
-          </Panel>
+          </Panel>}
 
             {!stagePilot && <Panel className={styles.panel} aria-labelledby="new-workspace">
-              <h2 id="new-workspace">Create a draft</h2>
+              <h2 id="new-workspace">{firstWorkspace ? "Your first workspace" : "Create a draft"}</h2>
               {view.session.assurance === "ELEVATED" ? (
                 <form onSubmit={create} className={styles.form}>
                   <label htmlFor="workspace-name">Workspace name</label>
                   <input id="workspace-name" value={name} maxLength={120} required
                     onChange={(event) => { creation.current = null; setName(event.target.value); }} />
-                  <button disabled={busy || loading} type="submit">Create draft</button>
+                  <button disabled={busy || loading} type="submit" data-variant={firstWorkspace ? "primary" : undefined}>
+                    {firstWorkspace ? "Start setup" : "Create draft"}
+                  </button>
                 </form>
               ) : <>
                 <p>Verify with your passkey to create a workspace. <Link href="/account">Set up a passkey</Link> if you’re new.</p>

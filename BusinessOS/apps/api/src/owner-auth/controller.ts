@@ -104,7 +104,7 @@ export class OwnerAuthController {
   }
 
   private passwordBoundary(req: ContractRequest) {
-    if (!this.identity.stagePasswordEnabled) throw new NotFoundException();
+    if (!this.identity.passwordEnabled) throw new NotFoundException();
     this.write(req);
   }
 
@@ -270,6 +270,7 @@ export class OwnerAuthController {
     const continuation = Boolean(body && typeof body === "object" && "intent" in body && body.intent === "CONFIRM_GOOGLE_EMAIL");
     const input = continuation ? fields(body, "intent") : fields(body, "intent", "email");
     const { intent } = input;
+    if (this.identity.localPasswordEnabled && (intent === "REGISTER" || intent === "LOGIN")) throw new NotFoundException();
     if (intent !== "REGISTER" && intent !== "LOGIN" && intent !== "RECOVER" && intent !== "CONFIRM_GOOGLE_EMAIL") {
       throw new BadRequestException();
     }

@@ -240,25 +240,10 @@
 .entry .account { margin-block-start: var(--entry-section-gap); }
 .entry .provider { inline-size: min(100%, 15.75rem); justify-self: center; }
 
-.entry.verification .layout { inline-size: min(100%, 34rem); }
-.entry.verification .card {
-  --verification-inset: clamp(var(--ads-space-3), 5vw, var(--ads-space-8));
-  padding: var(--verification-inset) calc(var(--verification-inset) + var(--ads-space-1));
-}
-.verificationBrand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ads-space-2);
-  margin-block-end: var(--ads-space-8);
-  text-align: start;
-}
-.verificationBrand > div { display: grid; }
-.verificationBrand strong { font-size: var(--ads-type-page); line-height: var(--ads-line-page); font-weight: 700; }
-.verificationBrand span { color: var(--ads-text-secondary); line-height: var(--ads-line-body); }
-.entry.verification .verificationBrand .mark { --auth-mark-size: var(--ads-space-12); }
-.entry.verification h1 { font-size: var(--ads-type-page); line-height: var(--ads-line-page); }
-.entry.verification .form { gap: var(--ads-space-4); margin-block-start: var(--ads-space-6); }
+.entry.verification .layout { inline-size: min(100%, 24rem); }
+.entry.verification .card { padding: var(--ads-space-4) var(--ads-space-5); }
+.entry.verification .signature { margin-block-end: var(--ads-space-3); }
+
 .verification .codeRecipient {
   display: flex;
   align-items: center;
@@ -277,20 +262,19 @@
   padding-block: var(--ads-space-2);
   overflow-wrap: anywhere;
 }
+.codeRecipient > button { padding-inline: var(--ads-space-1); }
 .codeRecipient svg { flex: none; inline-size: var(--ads-space-5); block-size: var(--ads-space-5); color: var(--ads-primary); }
-.verification .codeCells { gap: clamp(var(--ads-space-1), 1.5vw, var(--ads-space-3)); }
-.verification .codeCells > span { min-block-size: var(--ads-row); background: var(--ads-surface); }
+.verification .codeCells > span { background: var(--ads-surface); }
 .verification .codeEntry input[aria-invalid="true"] + .codeCells > span { background: var(--ads-error-soft); }
 .codeResend {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0 var(--ads-space-1);
+  column-gap: var(--ads-space-1);
   color: var(--ads-text-secondary);
 }
-.resendAction { display: inline-flex; align-items: center; }
-.resendAction > span { white-space: nowrap; }
+.codeResend > span { white-space: nowrap; }
 .codeResend time { font-weight: 600; font-variant-numeric: tabular-nums; }
 .codeResend button:disabled { background: transparent; border-color: transparent; }
 .codeBack { justify-self: center; }

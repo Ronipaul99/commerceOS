@@ -10,6 +10,14 @@ The repository contains six independently deployable apps and the M02 identity, 
 
 ## Run locally
 
+To test the completed Business Web workflows in one local instance on Windows, run the [Docker-backed launcher](scripts/local/README.md) from the repository root.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/local/start.ps1 -Open
+```
+
+The launcher starts PostgreSQL and Redis in Docker, builds and serves BusinessOS on localhost, and opens the sign-in page and test inbox. Register with an `@example.test` address, enter the code from the test inbox, then set a password. Use that password for subsequent sign-ins.
+
 Use Node.js 22.13 or later in the 22.x series and pnpm 9.4.0. Install from this directory.
 
 ```sh

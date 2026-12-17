@@ -1,6 +1,10 @@
+import { clearInterval, setInterval } from "node:timers";
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import process from "node:process";
+import { URL } from "node:url";
 import { execFile, spawn } from "node:child_process";
-import { createHash, randomBytes, X509Certificate } from "node:crypto";
+import { createHash, randomBytes, randomUUID, X509Certificate } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer as httpServer, request as forward } from "node:http";
@@ -25,20 +29,30 @@ import { databaseAdapter } from "../../tests/workspaces/fixture.mjs";
 import { configuration } from "../../tests/catalog-media/fixture.mjs";
 import { ReservationExpiry, startExpiry } from "../../apps/api/dist/inventory/reservation-expiry.js";
 import { StockSweep, startStockSweep } from "../../apps/api/dist/inventory/stock-sweep.js";
-import { MonitorVerification, startMonitorVerification } from "../../apps/api/dist/inventory/verification.js";
+import {
+  AdjustmentVerification, CountVerification, MonitorVerification, ReservationVerification, StockVerification,
+  TransferVerification, startAdjustmentVerification, startCountVerification, startMonitorVerification,
+  startReservationVerification, startStockVerification, startTransferVerification,
+} from "../../apps/api/dist/inventory/verification.js";
 import { createLocalPolicies } from "./policies.mjs";
 
 const smoke = process.argv.includes("--check");
 const open = process.argv.includes("--open") && !smoke;
+const requirePasskey = process.argv.includes("--require-passkey");
+// In the startup check only, start before the access-token boundary so refresh can be tested without waiting.
+let testTimeOffset = smoke ? -301_000 : 0;
+const previewNow = () => new Date(Date.now() + testTimeOffset);
 const run = promisify(execFile);
 const localEnvironment = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
   !/^DOCKER_(HOST|CONTEXT|TLS_VERIFY|CERT_PATH)$/i.test(name)));
 const dockerCall = (args, env = localEnvironment) => run("docker", args, { env, timeout: 180_000, windowsHide: true });
-const { stdout: inspected } = await dockerCall(["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"]);
+const { stdout: currentContext } = await dockerCall(["context", "show"]);
+const context = currentContext.trim();
+const { stdout: inspected } = await dockerCall(["context", "inspect", context, "--format", "{{.Endpoints.docker.Host}}"]);
 if (!/^npipe:\/\/\/\/\.\/pipe\/docker[\w.-]*$/i.test(inspected.trim())) {
   throw new Error("A local Windows Docker Desktop context is required.");
 }
-const docker = (args, env) => dockerCall(args, { ...localEnvironment, ...env });
+const docker = (args, env) => dockerCall(["--context", context, ...args], { ...localEnvironment, ...env });
 const files = import.meta.dirname;
 const temporary = await mkdtemp(join(tmpdir(), "businessos-local-"));
 const certificate = join(temporary, "certificate.pem");
@@ -54,10 +68,105 @@ const workerStops = [];
 const htmlHeaders = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY" };
 const dockerNames = [];
-let next, proxy, policies;
+let next, proxy;
 
 function html(res, title, content, status = 200, headers = htmlHeaders) {
   res.writeHead(status, headers).end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><h1>${title}</h1>${content}</html>`);
+}
+
+async function checkPasswordFlow(origin, cert) {
+  const email = "local-check-" + randomBytes(4).toString("hex") + "@example.test";
+  const password = "Local check " + randomBytes(12).toString("hex");
+  const resetPassword = "Local reset " + randomBytes(12).toString("hex");
+
+  function request(path, { json, cookie, requestOrigin = origin, headers = {} } = {}) {
+    return new Promise((resolve, reject) => {
+      const payload = json && JSON.stringify(json);
+      const req = checkRequest(origin + path, {
+        ca: cert, family: 4, timeout: 5000, method: payload ? "POST" : "GET",
+        headers: { ...headers, Origin: requestOrigin, ...(cookie ? { Cookie: cookie } : {}),
+          ...(payload ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) } : {}) },
+      }, response => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", chunk => { body += chunk; });
+        response.on("end", () => resolve({ status: response.statusCode, body, cookies: response.headers["set-cookie"] ?? [] }));
+      });
+      req.on("error", reject);
+      req.on("timeout", () => req.destroy(new Error("Local password smoke request timed out.")));
+      req.end(payload);
+    });
+  }
+
+  const auth = (path, options) => request("/api/v1/auth/" + path, options);
+  const post = (path, json, cookie) => auth(path, { json, cookie });
+  const browserCookie = (response, name) => {
+    const value = response.cookies.find(header => header.startsWith(name + "="));
+    assert.ok(value, "Expected " + name + " cookie");
+    assert.ok(value.includes("; HttpOnly") && value.includes("; Secure"), "Auth cookie stays protected");
+    return value.split(";")[0];
+  };
+
+  const signIn = await request("/sign-in");
+  assert.match(signIn.body, /<input[^>]+type="password"/, "The local sign-in form renders a password field");
+  assert.doesNotMatch(signIn.body, /Continue with Google/, "The local instance uses email and password");
+  assert.equal((await post("email/start", { intent: "REGISTER", email })).status, 404);
+  assert.equal((await post("email/start", { intent: "LOGIN", email })).status, 404);
+  assert.equal((await auth("password/start", { json: { intent: "REGISTER", email },
+    requestOrigin: "https://other.example.test" })).status, 403);
+
+  async function challenge(intent) {
+    messages.delete(email);
+    const response = await post("password/start", { intent, email });
+    assert.equal(response.status, 202);
+    await waitFor(() => messages.has(email), "Password code did not arrive in the local inbox.");
+    return { id: JSON.parse(response.body).challengeId, code: messages.get(email).code,
+      proof: browserCookie(response, "__Host-businessos-proof") };
+  }
+
+  const registration = await challenge("REGISTER");
+  const signup = { challengeId: registration.id, code: registration.code, password };
+  assert.equal((await post("password/finish", signup)).status, 401, "Registration proof is browser-bound");
+  const created = await post("password/finish", signup, registration.proof);
+  assert.equal(created.status, 200, "Sign-up accepts the verification code and new password");
+  assert.equal(JSON.parse(created.body).next, "ACCOUNT");
+  assert.equal((await post("password/finish", signup, registration.proof)).status, 401, "Code can only be used once");
+  const login = await post("password/login", { email, password });
+  assert.equal(login.status, 200);
+  const session = browserCookie(login, "__Host-businessos-session");
+  assert.match(session, /^__Host-businessos-session=[\w-]+\.[\w-]+\.[\w-]+$/, "Sign-in returns a JWT session cookie");
+  const cookies = session + "; " + browserCookie(login, "__Host-businessos-refresh");
+  const active = await auth("session", { cookie: cookies });
+  assert.equal(active.status, 200);
+  const assurance = requirePasskey ? "STANDARD" : "ELEVATED";
+  assert.equal(JSON.parse(active.body).assurance, assurance);
+
+  testTimeOffset = 0;
+  const bootstrap = await auth("session", { cookie: cookies });
+  assert.equal(bootstrap.status, 200);
+  const expired = JSON.parse(bootstrap.body);
+  assert.equal(expired.state, "REFRESH_REQUIRED", "Access JWT expires at the normal time");
+  const refreshed = await auth("refresh", { json: {}, cookie: cookies, headers: { "X-CSRF-Token": expired.csrfToken } });
+  assert.equal(refreshed.status, 204);
+  const renewedSession = browserCookie(refreshed, "__Host-businessos-session");
+  const renewed = JSON.parse((await auth("session", { cookie: renewedSession })).body);
+  assert.equal(renewed.assurance, assurance, "Refresh honors the selected local passkey policy");
+  const workspaces = await request("/api/v1/tenants", {
+    json: { displayName: "Local password smoke workspace" }, cookie: renewedSession,
+    headers: { "X-CSRF-Token": renewed.csrfToken, "Idempotency-Key": randomUUID() },
+  });
+  assert.equal(workspaces.status, requirePasskey ? 403 : 201, "Workspace creation follows the selected passkey policy");
+  process.stdout.write(requirePasskey
+    ? "Verified password sign-in and that privileged workspace creation still requires a passkey in opt-in mode.\n"
+    : "Verified password sign-in, normal JWT refresh and workspace creation without a passkey.\n");
+  const reset = await challenge("RESET");
+  const changed = await post("password/finish", { challengeId: reset.id, code: reset.code, password: resetPassword }, reset.proof);
+  assert.equal(changed.status, 200);
+  assert.equal(JSON.parse(changed.body).next, "SIGN_IN");
+  assert.equal((await auth("session", { cookie: renewedSession })).status, 401, "Reset revokes the active JWT session");
+  assert.equal((await post("password/login", { email, password })).status, 401, "The old password is rejected");
+  assert.equal((await post("password/login", { email, password: resetPassword })).status, 200, "The new password can sign in");
+  process.stdout.write("Verified forgot-password delivery, reset, old-session revocation and sign-in with the new password.\n");
 }
 
 function escapeHtml(value) {
@@ -150,10 +259,11 @@ try {
     cwd: join(files, "../../apps/business-web"), windowsHide: true, stdio: ["ignore", "inherit", "inherit"],
     env: { ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", BUSINESSOS_STAGE_GOOGLE_AUTH: "0",
       BUSINESSOS_STAGE_PASSWORD_AUTH: "0", BUSINESSOS_STAGE_ROLE_PILOT: "0", BUSINESSOS_STAGE_PASSWORD_LINK: "0",
+      BUSINESSOS_LOCAL_PASSWORD_AUTH: "1", BUSINESSOS_LOCAL_PASSKEYS_OPTIONAL: requirePasskey ? "0" : "1",
       ...Object.fromEntries(flags.map(flag => [`BUSINESSOS_${flag}_FIXTURE_UI`, "1"])) },
   });
   await waitFor(async () => {
-    const response = await fetch(`http://127.0.0.1:${webPort}/register`, { signal: AbortSignal.timeout(1200) });
+    const response = await globalThis.fetch(`http://127.0.0.1:${webPort}/register`, { signal: globalThis.AbortSignal.timeout(1200) });
     await response.body?.cancel();
     return response.status === 200;
   }, "Business Web was not ready.");
@@ -194,8 +304,8 @@ try {
       + " (SELECT count(*)::int FROM tenants) AS tenants, (SELECT count(*)::int FROM _prisma_migrations WHERE finished_at IS NOT NULL) AS migrations");
     assert.equal(counts.users, 0);
     assert.equal(counts.tenants, 0);
-    console.log(`Clean PostgreSQL fixture verified with ${counts.migrations} migrations, zero accounts and zero workspaces.`);
-    policies = await createLocalPolicies(connectionPool);
+    process.stdout.write(`Clean PostgreSQL fixture verified with ${counts.migrations} migrations, zero accounts and zero workspaces.\n`);
+    const policies = await createLocalPolicies(connectionPool);
     const catalog = configuration();
     const keys = Object.fromEntries(["jwt", "csrf", "otp", "lookup", "sealing"].map(name => [name, randomBytes(32)]));
     const queue = new Queue(prefix, { connection });
@@ -208,9 +318,20 @@ try {
       const importPolicy = {
         ...importFixture().options.importPolicy,
         entitled: allowed, commitEnabled: allowed,
-        async readAuthority(tx, scope) {
-          const { rows } = await tx.query("SELECT id FROM stock_locations WHERE tenant_id=$1 AND branch_id=$2", [scope.tenantId, scope.branchId]);
-          return { ...authority(), locations: new Set(rows.map(row => row.id)) };
+        async readAuthority(tx, scope, kind) {
+          const { rows } = await tx.query("SELECT id FROM stock_locations WHERE tenant_id=$1 AND branch_id=$2",
+            [scope.tenantId, scope.branchId]);
+          const { rows: catalog } = await tx.query(`SELECT v.normalized_sku AS sku, 0 AS scale FROM catalog_variants v
+            JOIN catalog_products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id
+            WHERE v.tenant_id=$1 AND v.status='ACTIVE' AND p.status='ACTIVE'
+            UNION ALL SELECT normal_key,quantity_scale FROM fixture_import_entities
+            WHERE tenant_id=$1 AND namespace='CATALOG' AND NOT archived AND $2 <> 'OPENING_STOCK'`,
+            [scope.tenantId, kind]);
+          const { rows: contacts } = await tx.query(`SELECT normal_key FROM fixture_import_entities
+            WHERE tenant_id=$1 AND namespace=$2 AND NOT archived`, [scope.tenantId, kind]);
+          return authority({ locations: new Set(rows.map(row => row.id)), skus: new Set(catalog.map(row => row.sku)),
+            skuQuantityScales: new Map(catalog.map(row => [row.sku, row.scale])),
+            contactReferences: new Set(contacts.map(row => row.normal_key)) });
         },
       };
       const profilePolicy = async (tx, tenant, membership) => {
@@ -240,15 +361,16 @@ try {
       const rolePolicy = async () => ({ administerRoles: true, manageBranches: true, useOperationalPermissions: true, approvalUnitCodes: ["EA"] });
       let appIdentity;
       const composition = await createSyntheticWorkspaceApi({
-        origin, keys, database: databaseAdapter(connectionPool), passkeys: passkeysFor(origin),
+        origin, keys, database: databaseAdapter(connectionPool), passkeys: passkeysFor(origin), localPasswordEnabled: true,
+        localPasskeysOptional: !requirePasskey, clock: smoke ? previewNow : undefined,
         throttle: async (id, limit, window) => {
-          const key = prefix + ":limit:" + id + ":" + Math.floor(Date.now() / (window * 1000));
+          const key = prefix + ":limit:" + id + ":" + Math.floor(+previewNow() / (window * 1000));
           const result = await driver.multi().incr(key).expire(key, window, "NX").exec();
           return !!result && result.every(([error]) => error === null) && Number(result[0][1]) <= limit;
         },
         google: {
-          origin,
-          start: () => origin + "/sign-in",
+          origin: "https://local-provider-disabled.invalid",
+          start: () => { throw new Error("Use email registration and the local inbox."); },
           exchange: async () => undefined,
         },
       }, [], undefined, rolePolicy, profilePolicy, onboardingPolicy, importPolicy,
@@ -278,7 +400,13 @@ try {
       const workerKey = randomBytes(32);
       workerStops.push(await startExpiry(app.get(ReservationExpiry), workerConnection, prefix, workerKey));
       workerStops.push(await startStockSweep(app.get(StockSweep), workerConnection, prefix, workerKey));
-      workerStops.push(await startMonitorVerification(app.get(MonitorVerification), workerConnection, prefix, workerKey));
+      for (const [service, start] of [
+        [StockVerification, startStockVerification], [ReservationVerification, startReservationVerification],
+        [AdjustmentVerification, startAdjustmentVerification], [CountVerification, startCountVerification],
+        [TransferVerification, startTransferVerification], [MonitorVerification, startMonitorVerification],
+      ]) {
+        workerStops.push(await start(app.get(service), workerConnection, prefix, workerKey));
+      }
       let scheduling = false;
       timer = setInterval(async () => {
         if (scheduling) return;
@@ -304,16 +432,19 @@ try {
       assert.equal(await verify(inboxPath), 200);
       assert.equal(await verify("/api/v1/auth/session"), 401);
       const pages = ["/sign-in", "/recover", "/account", "/workspaces", ...[
-        "branches", "roles", "profile", "onboarding", "imports", "imports/commit", "team", "audit-history",
+        "branches", "roles", "profile", "onboarding", "imports", "imports/commit?job=" + randomUUID(), "team", "audit-history",
         "data-and-privacy", "catalog", "products", "inventory", "inventory/reservations", "inventory/adjustments",
         "inventory/counts", "inventory/transfers", "inventory/monitor",
       ].map(path => "/workspaces/" + path)];
       for (const path of pages) assert.equal(await verify(path), 200, path);
-      console.log(`Verified ${pages.length} web routes, the local inbox and a signed-out session.`);
+      if (smoke) {
+        await checkPasswordFlow(origin, cert);
+      }
+      process.stdout.write(`Verified ${pages.length} web routes, the local inbox and a signed-out session.\n`);
       if (!smoke && !stopping) {
-        console.log("BusinessOS    " + origin + "/sign-in");
-        console.log("Local inbox   " + origin + inboxPath);
-        console.log("Register with an @example.test address. Press Ctrl+C to stop and discard this run's data.");
+        process.stdout.write("BusinessOS    " + origin + "/sign-in\n");
+        process.stdout.write("Local inbox   " + origin + inboxPath + "\n");
+        process.stdout.write("Register with an @example.test address and set a password. Press Ctrl+C to stop and discard this run's data.\n");
         if (open) {
           const certKey = new X509Certificate(cert).publicKey.export({ type: "spki", format: "der" });
           const pin = createHash("sha256").update(certKey).digest("base64");
@@ -322,7 +453,7 @@ try {
             "--user-data-dir=" + join(temporary, "edge"), "--ignore-certificate-errors-spki-list=" + pin,
             "--no-first-run", "--no-default-browser-check", origin + "/sign-in", origin + inboxPath,
           ], { stdio: "ignore", detached: true });
-          browser.on("error", () => console.error("Edge could not open. Use the URLs above."));
+          browser.on("error", () => process.stderr.write("Edge could not open. Use the URLs above.\n"));
           browser.unref();
         }
         while (!stopping) await sleep(500);
@@ -338,7 +469,8 @@ try {
     }
   });
 } catch (error) {
-  console.error(error.message.includes("postgresql:") ? "The disposable database could not be prepared." : error.message);
+  const message = error.message.includes("postgresql:") ? "The disposable database could not be prepared." : error.message;
+  process.stderr.write(message + "\n");
   process.exitCode = 1;
 } finally {
   if (proxy) await close(proxy);

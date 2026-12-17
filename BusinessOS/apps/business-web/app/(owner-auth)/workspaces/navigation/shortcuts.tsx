@@ -35,8 +35,5 @@ export function Shortcuts({ allowed, draft }: { allowed: ReadonlySet<PageId>; dr
         <Icon name="right" size={16} />
       </StepLink>)}
     </div>}
-    {!draft && allowed.has("onboarding") && <StepLink href="/workspaces/onboarding" className={styles.setup}>
-      <Icon name="checklist" /><span>Workspace setup<small>Review setup and activation details</small></span>
-      <Icon name="right" size={16} /></StepLink>}
   </div>;
 }

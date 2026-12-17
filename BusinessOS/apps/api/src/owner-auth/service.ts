@@ -43,6 +43,9 @@ export class OwnerIdentity {
         && options.origin === "https://dev.amibey.com" && options.google.origin === "https://accounts.google.com"
       : process.env.NODE_ENV === "test";
     if (!allowed) throw new Error(this.stageGoogleOnly ? "Staging identity is disabled" : "Synthetic identity requires the isolated test composition");
+    if (options.localPasswordEnabled && (this.stageGoogleOnly || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) {
+      throw new Error("Local password authentication requires the loopback test composition");
+    }
     if (url.protocol !== "https:" || url.origin !== options.origin
         || options.google.origin === options.origin || new URL(options.google.origin).protocol !== "https:"
         || Object.values(options.keys).some(key => key.length !== 32)
@@ -58,6 +61,8 @@ export class OwnerIdentity {
   get db() { return this.options.database; }
   get keys() { return this.options.keys; }
   get stagePasswordEnabled() { return this.stageGoogleOnly && this.options.stagePasswordEnabled === true; }
+  get localPasswordEnabled() { return !this.stageGoogleOnly && this.options.localPasswordEnabled === true; }
+  get passwordEnabled() { return this.stagePasswordEnabled || this.localPasswordEnabled; }
   get stagePasswordLinkEnabled() { return this.stagePasswordEnabled && this.options.stagePasswordLinkEnabled === true; }
   get stageRolePilot() { return this.stageGoogleOnly && this.stagePasswordEnabled ? this.options.stageRolePilot : undefined; }
 
@@ -324,6 +329,7 @@ export class OwnerIdentity {
         "SELECT * FROM identity_flows WHERE id=$1 AND method='EMAIL_OTP' AND binding_digest=$2 "
         + "AND status='PENDING' AND attempts_left>0 AND expires_at>$3 FOR UPDATE", [id, digest(binding), now],
       ));
+      if (this.localPasswordEnabled && (flow?.purpose === "REGISTER" || flow?.purpose === "LOGIN")) return;
       if (!flow?.sealed_context || !flow.address_digest || flow.purpose === "PASSWORD_REGISTER" || flow.purpose === "PASSWORD_RESET" || flow.purpose === "PASSWORD_LINK"
           || flow.session_id !== (session?.id ?? null)
           || flow.security_version !== (session?.security_version ?? null)) return;
@@ -371,7 +377,7 @@ export class OwnerIdentity {
   }
 
   private async passwordDeliveryAllowed(purpose: PasswordPurpose, key: Buffer) {
-    if (!this.stagePasswordEnabled) return false;
+    if (!this.passwordEnabled) return false;
     if (purpose === "PASSWORD_REGISTER") {
       return !single(await this.db.query("SELECT id FROM user_verified_emails WHERE address_digest=$1", [key]));
     }
@@ -384,7 +390,7 @@ export class OwnerIdentity {
   }
 
   async finishPassword(id: string, code: string, binding: string, password: string, request: string) {
-    if (!this.stagePasswordEnabled) return;
+    if (!this.passwordEnabled) return;
     const verifier = await createPasswordVerifier(password);
     return this.db.transaction(async tx => {
       const now = this.now();
@@ -422,7 +428,7 @@ export class OwnerIdentity {
   async loginPassword(input: string, password: string, request: string) {
     const email = emailAddress(input).toLowerCase();
     if (!await this.limit("password-login:" + email, 5, 60)) throw new HttpException("Too many requests", 429);
-    const contact = this.stagePasswordEnabled && single(await this.db.query<KnownEmail>(
+    const contact = this.passwordEnabled && single(await this.db.query<KnownEmail>(
       "SELECT id,user_id FROM user_verified_emails WHERE address_digest=$1", [this.emailDigest(email)]));
     const identity = contact && await this.lookupIdentity(this.db, "EMAIL_PASSWORD", contact.id);
     const read = async (tx: Sql, id: string) => single(await tx.query<{ verifier: Buffer }>(

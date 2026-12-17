@@ -28,8 +28,10 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
       </div>
     </OwnerAuthPanel>
   );
+  const localPassword = process.env.BUSINESSOS_OWNER_AUTH_FIXTURE_UI === "1"
+    && process.env.BUSINESSOS_LOCAL_PASSWORD_AUTH === "1";
   return <OwnerSignIn mode="LOGIN" stageGoogleOnly={stageGoogleOnly}
-    stagePassword={stagePassword}
+    passwordAuth={stageGoogleOnly ? stagePassword : localPassword}
     openWorkspaceList={!stageGoogleOnly && process.env.BUSINESSOS_WORKSPACES_FIXTURE_UI === "1"}
     passwordAdded={result === "password-added"} />;
 }

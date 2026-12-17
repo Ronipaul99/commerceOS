@@ -1,3 +1,4 @@
+import { clearInterval, setInterval } from "node:timers";
 import { createHash, randomBytes } from "node:crypto";
 
 // The local policy has no product or tenant seeds. It derives the fixture bindings
@@ -23,7 +24,7 @@ async function readBindings(db) {
       ON CONFLICT (tenant_id, version) DO NOTHING`);
     const { rows: owners } = await client.query(`SELECT tenant_id, id FROM tenant_memberships
       WHERE kind = 'OWNER' AND status = 'ACTIVE' AND verified_at IS NOT NULL`);
-    const { rows: stock } = await client.query(`SELECT v.tenant_id, v.id, v.one_piece
+    const { rows: stock } = await client.query(`SELECT v.tenant_id, v.id
       FROM catalog_variants v JOIN catalog_products p ON p.tenant_id = v.tenant_id AND p.id = v.product_id
       WHERE v.status = 'ACTIVE' AND p.status = 'ACTIVE'`);
     const { rows: locations } = await client.query(`SELECT l.tenant_id, l.branch_id AS "branchId", l.id AS "locationId",
