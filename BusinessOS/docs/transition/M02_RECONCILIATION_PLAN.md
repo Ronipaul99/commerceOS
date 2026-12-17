@@ -114,3 +114,49 @@ The live tracker still has all M00 rows `NOT_STARTED`, mixed M01 statuses and al
 Sidebar v1.0 remains the approved pattern, including seven parent groups, direct child links, group-level expansion, fixed header and plan footer, and independently scrolling navigation. The standalone sample-data overview illustrates five domain groupings and a collapse action. The authenticated workspace reviewed in Chromium has capability-filtered workspace actions. The exact approved seven-group asset, label order and target surface still need repository confirmation before any sidebar implementation comparison. [ADS shell](../design/DESIGN_SYSTEM.md#3-shell-and-navigation) · [Standalone overview](../design/businessos-overview.html)
 
 The next authorized action is review of these specific proposals and evidence. If approved, invoke only the selected `APPLY_DELTA TR-M02-###`. Checkpoint verification follows applicable approved deltas and original gates. M03.01 remains conditional on verified checkpoint readiness and a separate request. [Prompt 02](02_RECONCILE_EXISTING_BUILD.md)
+
+
+### Business Web navigation follow-up, 16 December 2026
+
+The requester authorized a connected Business Web shell and a new mapping of current and planned features. The M02.02 workspace switcher previously held a growing list of independent links, leaving Owners and members to return home to change workflows. The [screen map and evidence](../design/BUSINESS_WEB_NAVIGATION.md) document the shared sidebar, top bar, current access checks, draft protection and disabled planned entries. The seven labels are a working proposal pending visual review. Preserve the historical assessment above. No change to milestone dispositions or entitlement rules. If navigation causes a regression, roll back the shared layout, exit guards and workspace links together.
+
+### Supplied screen follow-up, 17 December 2026
+
+The requester authorized replacing the superseded UI with the [supplied designs](../../UI-Screens/product-ui/Final_product_UI_Screens/). This records presentation changes to existing work items. The original assessment, evidence, milestone decisions, flags and role checks remain in force.
+
+| Work item | Observed gap and adjustment | Regression check |
+| --- | --- | --- |
+| M02.01 | Account actions and recovery shared a crowded layout. Use centered access cards and a security action list. | Check validation, focus, recovery, zoom and session actions. |
+| M02.02 | Workspace, search and creation controls were spread across routes. Group them in the sidebar and top bar. | Check keyboard return, workspace changes, restricted destinations and unsaved work. |
+| M02.07 and M02.08 | The handoff between upload, mapping, preview and approval was hard to follow. Show four stages through the receipt. | Keep preview errors, cancellation, resume and Owner approval. |
+| M02.09 | Employee creation, invitation and removal competed for space. Separate directory, dialog, drawer and confirmation. | Verify branch role, expiry, invitation acceptance and scoped offboarding. |
+
+See [browser evidence and rollback](../design/UI_VERIFICATION.md). Proposed integrations and additional entitlements in the reference images remain outside this change.
+
+### M02.01 OTP card sizing
+
+The requester reported that the email verification card was too large. The approved presentation change caps the shared card at 384 CSS pixels, reduces padding and groups the resend countdown beside its action. Registration, sign-in, and recovery use the shared verification component. Roll back the verification CSS and matching layout assertions together.
+
+The Business Web production build and ADS access-screen browser test passed. Chromium exercised signup and reset verification, paste, focus, resend, expiry, the 44-pixel mobile targets, seven viewport widths and 200% CSS zoom. Local captures were taken at 390, 768, and 1440 CSS pixels.
+
+### M02.01 password sign-in in the local preview
+
+The local launcher presented the earlier email-code login. The requester asked to use the approved email-and-password experience in the local instance. The launcher explicitly enables the existing password service in the loopback test composition. Sign-up shows email, code and password in sequence. The server checks the code when it creates the verified account and password credential. Password login opens a standard JWT session. Forgot password follows the current policy for password accounts before passkey enrollment.
+
+The launcher check passed with 30 migrations and 21 web routes. It verified code delivery, browser binding, one-time signup proof, password login, session cookie protections, reset and revocation. The ADS access-screen browser test and the staging password and Google account-linking regression both passed.
+
+Restore the prior launcher configuration and matching local UI and API wiring together to roll this local change back. The existing credential schema and staging gate still apply.
+
+### M02.01 passkey step in the local launcher
+
+The requester asked to remove passkey setup and repeated verification from the local test flow. The default launcher goes directly to workspaces after sign-up or password sign-in and omits the passkey controls from the account screen. The synthetic loopback password composition allows an active session to meet the privilege check through its existing expiry. Tenant and role authorization still apply. Use `-RequirePasskey` to exercise actual step-up in the local fixture under the original rules.
+
+The launcher smoke check advanced beyond the JWT access window, refreshed the session, and verified workspace creation with the default settings. With `-RequirePasskey`, the same creation request was denied without verification. Password reset and session revocation passed in both modes. The ADS browser test confirmed that the default local account screen omits passkey actions. The native owner regression passed session rotation, passkey enrollment, backup credential and account recovery checks. The launcher and local account presentation can be reverted together without a database migration.
+
+### M02.02 and M02.06 first-owner entry
+
+After sign-in, a first-time Owner can name their workspace and proceed directly into the existing wizard. A returning Owner with one eligible workspace resumes its saved setup while it is a draft. With multiple workspaces, the Owner chooses a workspace before setup opens. The handoff checks the server-controlled workspace status and membership. Activation opens Overview and future sign-ins skip automatic onboarding. The Owner can open the read-only activation record from Administration.
+
+The first workspace form uses a setup-specific heading and primary action to explain the handoff. Finish later opens the normal Overview so the Owner can reach other setup tasks without a redirect loop. Activation still uses the existing readiness and approval path. Revert the workspace entry and presentation together to roll back this change.
+
+The Business Web build, scoped ESLint, ADS access checks, and connected Chromium onboarding and navigation tests passed. The owner-entry test observed the initial form at 320 CSS pixels, saved-step resume at 768, and active Overview at 1440. A new session opened the active workspace with one activation audit entry. A Member entry stayed outside the wizard.

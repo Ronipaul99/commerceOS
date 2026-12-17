@@ -16,7 +16,7 @@ const widths = [320, 390, 430, 768, 1280, 1440, 1920];
 const screenshots = new Set([390, 768, 1440]);
 const output = process.env.BUSINESSOS_ADS_EVIDENCE_DIR;
 const canvas = "rgb(247, 248, 252)";
-const authCanvas = "rgb(228, 231, 236)";
+const authCanvas = canvas;
 const white = "rgb(255, 255, 255)";
 const brand = "rgb(22, 70, 245)";
 const fixtureEmail = "tenant-a-owner@example.test";
@@ -180,7 +180,10 @@ test("ADS 1.0 access screens and web shells use the approved theme and reflow", 
   await resetCode.pressSequentially("12");
   assert.equal(await page.locator("[data-active='true']").evaluate(cell => cell === cell.parentElement.children[2]), true);
   assert.equal(await page.getByLabel("New password", { exact: true }).count(), 0);
-  await verifyLayout(page, "reset-code", 544);
+  await verifyLayout(page, "reset-code", 384);
+  await page.setViewportSize({ width: 390, height: 900 });
+  assert.ok((await resetCode.boundingBox()).height >= 44);
+  assert.ok((await resend.boundingBox()).height >= 44);
   await page.clock.fastForward(30_000);
   assert.ok(await resend.isDisabled());
   assert.equal(passwordSends, 1);
@@ -223,7 +226,7 @@ test("ADS 1.0 access screens and web shells use the approved theme and reflow", 
   await page.getByRole("button", { name: "Send verification code" }).click();
   await page.getByRole("heading", { name: "Verify your email", exact: true }).waitFor();
   assert.equal(intent, "REGISTER");
-  await verifyLayout(page, "register-code", 544);
+  await verifyLayout(page, "register-code", 384);
   await page.getByRole("button", { name: "Change email" }).click();
   await page.getByRole("heading", { name: "Create your account" }).waitFor();
   assert.equal(await page.getByRole("textbox", { name: "Email address" }).inputValue(), fixtureEmail);
@@ -255,6 +258,19 @@ test("ADS 1.0 access screens and web shells use the approved theme and reflow", 
     await page.getByRole("heading", { name: title }).waitFor();
     await verifyLayout(page, name);
   }
+  const local = await startApp(t, "business-web", {
+    BUSINESSOS_STAGE_GOOGLE_AUTH: "0", BUSINESSOS_OWNER_AUTH_FIXTURE_UI: "1", BUSINESSOS_WORKSPACES_FIXTURE_UI: "1",
+    BUSINESSOS_LOCAL_PASSWORD_AUTH: "1", BUSINESSOS_LOCAL_PASSKEYS_OPTIONAL: "1",
+  });
+  await page.unroute("**/api/v1/auth/**");
+  await page.route("**/api/v1/auth/session", route => route.fulfill({ json: {
+    state: "ACTIVE", assurance: "ELEVATED", csrfToken: "fixture-csrf",
+    userId: randomUUID(), accessExpiresAt: new Date(Date.now() + 300_000).toISOString(),
+  } }));
+  await page.goto(local + "/account");
+  await page.getByRole("link", { name: "Your workspaces", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: /passkey/i }).count(), 0);
+  await page.locator("button[data-logout-all]").waitFor();
   assert.deepEqual(errors, []);
 });
 

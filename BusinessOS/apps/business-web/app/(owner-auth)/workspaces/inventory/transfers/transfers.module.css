@@ -1,0 +1,9 @@
+.lines { display:grid; gap:var(--ads-space-3); min-inline-size:0; }
+.line { padding-block:var(--ads-space-3); border-block-start:1px solid var(--ads-border); display:grid; gap:var(--ads-space-2); min-inline-size:0; }
+.line dl,.fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr)); gap:var(--ads-space-2); margin:0; }
+.line dt, .meta { font-size:var(--ads-type-small); color:var(--ads-text-secondary); }
+.line dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
+.lines :where(input,select) { min-inline-size:0; width:100%; min-block-size:var(--ads-control-target); }
+.lines summary { min-block-size:var(--ads-control-target); padding-block:var(--ads-space-2); }
+.lines :where(input,button,select) { max-inline-size:100%; }
+@media(max-width: 48rem){.lines input{font-size:1rem;}}

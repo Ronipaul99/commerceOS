@@ -1,5 +1,8 @@
 "use client";
 
+import { WorkspaceHeader } from "../navigation/workflows";
+import { Panel } from "@businessos/ui-web";
+
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -190,15 +193,16 @@ export function AuditHistory() {
   const changed = !!applied && JSON.stringify(applied) !== JSON.stringify(filtersFrom(draft));
 
   return <main className={styles.page}>
-    <header className={styles.header}><div><h1>Audit history</h1><p>{context?.name ?? "Workspace settings"}</p></div>
-      <Link href="/workspaces">Back to workspaces</Link></header>
+    <WorkspaceHeader title="Audit history">
+      {page && <a href="#audit-results">View results</a>}
+    </WorkspaceHeader>
     <div className={local.layout}>
       {error && <div className={styles.notice} role="alert">{error.text}{" "}
         {error.login ? <Link href="/sign-in">Sign in</Link> : error.elevate ? <Link href="/account">Verify with a passkey</Link>
           : error.stale || !context ? <button type="button" onClick={resetView}>Reload history</button> : null}</div>}
       {notice && <p role="status" ref={statusHeading} tabIndex={-1} className={styles.notice}>{notice}</p>}
       {loading && <p role="status" className={styles.notice}>Loading audit history…</p>}
-      {context && <section className={styles.panel} aria-labelledby="audit-filter-title">
+      {context && <Panel className={styles.panel} aria-labelledby="audit-filter-title">
         <h2 id="audit-filter-title">Filter history</h2>
         <form className={styles.form} onSubmit={query}>
           <div className={local.filters}>
@@ -222,8 +226,8 @@ export function AuditHistory() {
               const fresh = initial(); setDraft(fresh); void apply(filtersFrom(fresh)!);
             }}>Reset filters</button></div>
         </form>
-      </section>}
-      {context && page && <section className={styles.panel} aria-labelledby="audit-results" aria-busy={busy === "query"}>
+      </Panel>}
+      {context && page && <Panel className={styles.panel} aria-labelledby="audit-results" aria-busy={busy === "query"}>
         <div className={local.actions}><h2 id="audit-results" ref={resultsHeading} tabIndex={-1}>Workspace activity</h2>
           {page.canExport && <button type="button" disabled={!!busy || changed || !page.items.length}
             onClick={() => { setConfirmation(open => !open); setAcknowledged(false); }}>Export CSV</button>}</div>
@@ -253,9 +257,9 @@ export function AuditHistory() {
         </>}
         {page.nextCursor && applied && <button type="button" disabled={!!busy || changed}
           onClick={() => void apply(applied, page.nextCursor ?? undefined)}>Next page</button>}
-      </section>}
+      </Panel>}
       {busy === "event" && <p role="status" className={styles.notice}>Loading audit event…</p>}
-      {detail && context && <section className={styles.panel} aria-labelledby="audit-detail">
+      {detail && context && <Panel className={styles.panel} aria-labelledby="audit-detail">
         <h2 id="audit-detail" ref={detailHeading} tabIndex={-1}>{label(detail.action)}</h2>
         <dl className={local.data}>
           <div><dt>Time</dt><dd>{new Date(detail.occurredAt).toLocaleString()}</dd></div>
@@ -274,7 +278,7 @@ export function AuditHistory() {
           if (trigger?.offsetWidth) trigger.focus();
           else resultsHeading.current?.focus();
         }}>Close event</button>
-      </section>}
+      </Panel>}
     </div>
   </main>;
 }

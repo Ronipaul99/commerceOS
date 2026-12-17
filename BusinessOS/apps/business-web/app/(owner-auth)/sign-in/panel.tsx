@@ -15,16 +15,10 @@ export function OwnerAuthPanel({ title, description, legal = false, verification
       <div className={styles.layout}>
         <section className={styles.card} aria-labelledby="auth-title">
           <header className={styles.header}>
-            {verification ? <div className={styles.verificationBrand}>
+            <div className={styles.signature}>
               <Image src={businessOsMark} className={styles.mark} alt="" unoptimized />
               <div><strong>Amibey</strong><span>BusinessOS</span></div>
-            </div> : <div className={styles.brand}>
-              <div className={styles.brandRow}>
-                <Image src={businessOsMark} className={styles.mark} alt="" unoptimized />
-                <strong>Amibey</strong>
-              </div>
-              <span>BusinessOS</span>
-            </div>}
+            </div>
             <h1 id="auth-title">{title}</h1>
             {description && <p>{description}</p>}
           </header>

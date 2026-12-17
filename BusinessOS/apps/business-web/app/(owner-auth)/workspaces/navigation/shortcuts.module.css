@@ -1,0 +1,11 @@
+.launch { display:grid; gap: 14px; }
+.launch h3 { margin: 0; font-size:var(--ads-type-panel);font-weight:600; }
+.setup, .shortcuts a { display:flex;align-items:center;gap:12px;color:var(--ads-text);font-weight:600;text-decoration:none;min-block-size:52px; }
+.setup { padding:12px; border-radius:var(--ads-radius-control);background:var(--ads-primary-soft);color:var(--ads-primary-pressed); }
+.setup span,.shortcuts a span:nth-child(2) { flex:1; min-width:0; }
+.shortcuts { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(248px,100%),1fr));gap:0 20px; }
+.shortcuts a { padding-block:14px; border-block-start:1px solid var(--ads-border); }
+.shortcuts a:hover,.setup:hover {color:var(--ads-primary);background:var(--ads-canvas);}
+.shortcuts a > svg {color:var(--ads-text-secondary);}
+.shortcuts small,.setup small { display:block; font-size:13px;line-height:20px;font-weight:400;color:var(--ads-text-secondary); }
+.tile { flex:none;display:grid;place-items:center;inline-size:40px;block-size:40px;background:var(--ads-primary-soft);color:var(--ads-primary);border-radius:var(--ads-radius-control); }

@@ -1,8 +1,24 @@
 # M03.01 Verification
 
-**Status `BLOCKED` for acceptance.** The implementation is available for review, with native PostgreSQL qualification and migration approval pending. The user confirmed Security and QA approved RG1 for the M02 predecessor, [PR #4 candidate `fd4f25e`](https://github.com/Ronipaul99/commerceOS/pull/4). M03.01 has no review approval or release record.
+**Status `PASS_REVIEW_REQUIRED` for the catalog editor follow-up.** The catalog implementation is on `main` through PR #5. The user confirmed Security and QA approved RG1 for the M02 predecessor. [PR #4 candidate `fd4f25e`](https://github.com/Ronipaul99/commerceOS/pull/4) · [PR #5](https://github.com/Ronipaul99/commerceOS/pull/5)
 
-## Applicable checks
+## Catalog editor follow-up
+
+Verified on 14 December 2026 IST on `feature/M03` at `709a934` with the editor and regression changes present. CAT05 first failed against the previous build because starting another category discarded the draft without a confirmation. It passed against the updated build.
+
+| Check | Result |
+| --- | --- |
+| `pnpm.cmd --filter @businessos/business-web build` | Passed with the Owner, workspace and catalog fixture UI flags. Next.js completed its TypeScript check. |
+| `node --test tests/catalog-taxonomy/browser.test.mjs` | CAT05 passed in Chromium. Dismissing the prompt preserves edits when adding or switching categories, cancelling the edit or returning to Workspaces. Accepting it switches category and the published value remains intact. The preset, export, permission and responsive checks also passed. |
+| `node --test tests/catalog-taxonomy/native.test.mjs` | 5 passed against PostgreSQL 17.9, including migration deployment and schema drift, tenant isolation and concurrent writes. The synthetic acceptance sequence took 2,573 ms. |
+| `node --test tests/catalog-taxonomy/embedded.test.mjs` | 5 passed, including a simulated receipt-write failure and successful retry after rollback. |
+| `pnpm.cmd lint` and `node scripts/contracts/generate.mjs --check --base-ref <main SHA>` | Passed. |
+| `pnpm.cmd typecheck` | 14 tasks passed. |
+| `node scripts/release/preflight.mjs` with M02 base `6bd41a4` | Passed with 20 historical migrations and one additive migration. |
+
+The follow-up has no migration, API contract or deployment flag change. Human review of the editor change is pending. Merchant validation, production load testing and a full assistive-technology audit remain unmeasured.
+
+## Initial implementation checks
 
 | Command or check | Actual result |
 | --- | --- |
@@ -39,10 +55,8 @@ The embedded API acceptance sequence took 1,871 ms on Node 22.22.2 with PostgreS
 
 Inspected the [desktop editor with advanced controls](catalog-desktop.png) and the [mobile basic editor](catalog-mobile.png) captured by CAT05. To reproduce, build Business Web with the Owner, workspace and catalog fixture flags on and the staging Google flag off. Set `M0202_PLAYWRIGHT_MODULE` to the installed Playwright entrypoint, `M0202_OPENSSL` to the local OpenSSL executable if needed and `M0301_EVIDENCE_DIR` to the screenshot destination. The browser run covers keyboard focus and reflow. A full assistive-technology and WCAG audit remains unmeasured.
 
-## Release acceptance
+## Baseline release evidence
 
-1. Run the native acceptance through the repository fixture on PostgreSQL 17.9, including migration status and schema diff. Rehearse applying the migration to an M02 baseline and serving that upgraded database with the prior application images.
-2. Obtain migration qualification for the exact SQL and rerun release preflight. The normalized SHA-256 is `3e94669d5b5b24748ec7c3b6b76c6f3832323fe5f5f109eeccf7b78be57748d2`. The existing SQL safety rule and historical digests supply the review baseline.
-3. Complete the registry audit, independent human review and release approval through existing gates. Current authorization covers the local synthetic feature.
+PR #5 candidate `1b8935c` passed all 10 portable release jobs, including contracts, supply chain, independent review, the disposable staging and rollback rehearsal, and the final release gate. The rehearsal manifest binds the exact catalog migration to SHA-256 `3e94669d5b5b24748ec7c3b6b76c6f3832323fe5f5f109eeccf7b78be57748d2`. Catalog use remains limited to the authorized synthetic configuration. [GitHub Actions run](https://github.com/Ronipaul99/commerceOS/actions/runs/49257567235)
 
 See the [design](DESIGN.md) and [implementation and rollback evidence](IMPLEMENTATION_EVIDENCE.md).

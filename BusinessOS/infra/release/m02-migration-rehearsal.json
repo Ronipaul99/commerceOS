@@ -54,5 +54,41 @@
   {
     "migration": "20261209000100_catalog_taxonomy",
     "sha256": "3e94669d5b5b24748ec7c3b6b76c6f3832323fe5f5f109eeccf7b78be57748d2"
+  },
+  {
+    "migration": "20261214000100_catalog_products",
+    "sha256": "643a8e100aa03f9f0844afb37425fb4dab688253f83dc21140714e6adb58cfee"
+  },
+  {
+    "migration": "20261214000200_catalog_media",
+    "sha256": "83d0a3706339b667891748f64b95dde70ffb3eb67fd29470be598bf99cc1fe2d"
+  },
+  {
+    "migration": "20261214000300_pricing",
+    "sha256": "7e7bdadf4241ea0e2c01002bb4705ceead8c1f5c909d1232061a277696c214a0"
+  },
+  {
+    "migration": "20261214000400_inventory",
+    "sha256": "63f7674a919993f4b25076e92d621dead8bb8989d0d399f60648bf32a17c3d2b"
+  },
+  {
+    "migration": "20261214000500_reservations",
+    "sha256": "43407139196ec672472e6dd6a605197c819aaa8c6b96aa8f7fca592a5b1e596f"
+  },
+  {
+    "migration": "20261214000600_adjustments",
+    "sha256": "4c4dd77b2fe6c3833ec1a37bf61aaa318c0f7c1b8957181ed3034e265976cd5d"
+  },
+  {
+    "migration": "20261214000700_stock_counts",
+    "sha256": "86676619c6fd5062eeeac9381ea26db7226e847eb285aaf690560f63f4edeb39"
+  },
+  {
+    "migration": "20261216000100_stock_transfers",
+    "sha256": "7c751b17a21e48238dc9eab1a26eadf071722bf431654debb2a36e9a082d41cf"
+  },
+  {
+    "migration": "20261216000200_stock_monitor",
+    "sha256": "9a61fd71fbdd5317b61709653bdf37b84854544030e4781fd3b441dfb137d389"
   }
 ]

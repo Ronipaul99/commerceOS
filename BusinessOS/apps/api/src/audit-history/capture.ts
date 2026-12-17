@@ -5,13 +5,15 @@ import type { Sql } from "../owner-auth/types.js";
 export const categories = ["SETTINGS", "ACCESS", "INVENTORY", "AUDIT"] as const;
 export type Category = typeof categories[number];
 export type Reason = typeof reasons[number];
-const reasons = ["CREATED", "UPDATED", "REMOVED", "DEFAULT_CHANGED", "ROLE_GRANTED", "ROLE_REVOKED", "RESPONSIBILITY_CHANGED",
+const reasons = ["STOCK_CHANGED","ROSTER_CHANGED","TALLY_MISMATCH","COUNT_ERROR","COUNT_CANCELLED","ASSIGNMENT_UNAVAILABLE","CREATED", "UPDATED", "REMOVED", "DEFAULT_CHANGED", "ROLE_GRANTED", "ROLE_REVOKED", "RESPONSIBILITY_CHANGED",
   "INCORRECT_ASSIGNMENT", "ACCESS_REMOVED", "PROFILE_DECISION", "WORKSPACE_ACTIVATED", "EMPLOYMENT_ENDED", "INVITE_REPLACED",
   "INVITATION_EVENT", "IMPORT_APPROVED", "IMPORT_ERROR", "IMPORT_STATUS", "SCOPED_EXPORT", "AUTHORIZED_CASE",
+  "DAMAGED","DEFECTIVE","UNUSABLE","ENTRY_ERROR","REPORT_ERROR","INVALID_SOURCE","WITHDRAWN",
+  "CANCELLED", "CONVERTED", "PAYMENT_FAILED", "TTL_EXPIRED",
   "EXPORT_STATUS", "EXPORT_DOWNLOAD", "PRIVACY_STATUS", "RETENTION_ASSESSMENT"] as const;
 const relatedKinds = ["BRANCH", "MEMBERSHIP", "PROFILE_PROPOSAL", "INVITATION", "IMPORT_COMMIT", "STOCK_MOVEMENT"] as const;
 type Related = { kind: typeof relatedKinds[number]; id: string };
-const statuses = new Set(["ACTIVE", "ARCHIVED", "SUSPENDED", "DRAFT", "TERMINATED", "QUEUED", "PENDING", "ACCEPTED",
+const statuses = new Set(["OPEN","SECOND_COUNT","IN_REVIEW","NEEDS_RECOUNT","POSTED","ACTIVE", "ARCHIVED", "SUSPENDED", "DRAFT", "TERMINATED", "QUEUED", "PENDING", "ACCEPTED",
   "REJECTED", "PUBLISHED", "WITHDRAWN", "CANCELLED", "REVOKED", "FAILED_NEEDS_REVIEW", "FAILED_RETRYABLE",
   "PREPARING", "COMMITTED", "COMMITTED_WITH_EXCLUSIONS", "REVERSED", "RUNNING", "READY", "FAILED", "EXPIRED",
   "AWAITING_VERIFICATION", "AWAITING_POLICY", "RETENTION_HOLD", "CLOSED_NO_ACTION"]);
@@ -27,7 +29,10 @@ const validators = {
   role: (value: Value) => value === "CASHIER_SALES" || value === "BRANCH_MANAGER_STOCK",
   quantity: (value: Value) => typeof value === "string" && /^-?(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/.test(value),
   unit: (value: Value) => typeof value === "string" && /^[A-Z][A-Z0-9_-]{0,15}$/.test(value),
-  movementKind: (value: Value) => value === "OPENING" || value === "REVERSAL",
+  movementKind: (value: Value) => typeof value === "string" && ["OPENING","REVERSAL","RECEIPT","ISSUE","ADJUSTMENT"].includes(value),
+  holdState: (value: Value) => typeof value === "string" && ["ACTIVE","CONSUMED","RELEASED","EXPIRED"].includes(value),
+  reservationSource: identifier,
+  deadline: (value: Value) => typeof value === "string" && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value,
   primaryLocation: identifier, fulfillmentLocation: identifier, stockLocation: identifier,
 };
 type Field = keyof typeof validators;
@@ -41,12 +46,26 @@ const roleRule = ["ACCESS", "ROLE", "ROLE_ASSIGNMENT", ["version", "status", "ro
 const profileRule = ["SETTINGS", "PROFILE", "PROFILE_PROPOSAL", ["status", "version"], "tenant"] as const;
 const employeeRule = ["ACCESS", "EMPLOYEE", "EMPLOYEE", ["status", "version"], "tenant"] as const;
 const importRule = ["INVENTORY", "IMPORT", "IMPORT_COMMIT", ["status", "version"], "optional"] as const;
+const reservationRule = ["INVENTORY", "STOCK", "RESERVATION",
+  ["holdState", "version", "quantity", "unit", "deadline", "reservationSource"], "branch"] as const;
+const adjustmentRule = ["INVENTORY","STOCK","ADJUSTMENT",["status","version","quantity","unit"],"branch"] as const;
 const stockRule = ["INVENTORY", "STOCK", "STOCK_MOVEMENT", ["quantity", "unit", "movementKind"], "branch"] as const;
 const exportRule = ["AUDIT", "EXPORT", "AUDIT_EXPORT", [], "optional"] as const;
 const reportRule = ["AUDIT", "REPORT", "REPORT_JOB", ["status"], "optional"] as const;
 const reportDownloadRule = ["AUDIT", "REPORT", "REPORT_JOB", [], "optional"] as const;
 const privacyRule = ["AUDIT", "PRIVACY", "PRIVACY_REQUEST", ["status", "version"], "tenant"] as const;
+const monitorRule = ["INVENTORY","STOCK","STOCK_MONITOR",["version"],"branch"] as const;
+const transferRule = ["INVENTORY","STOCK","STOCK_TRANSFER",["version"],"branch"] as const;
+const countRule = ["INVENTORY","STOCK","STOCK_COUNT",["status","version"],"branch"] as const;
 export const rules = {
+  MONITOR_RETRY: ["INVENTORY","STOCK","STOCK_MONITOR",["version"],"tenant"],
+  MONITOR_SET: monitorRule, MONITOR_CLEAR: monitorRule, MONITOR_LOW: monitorRule, MONITOR_NORMAL: monitorRule, MONITOR_DRIFT: monitorRule, MONITOR_ACKNOWLEDGE: monitorRule, MONITOR_RECHECK: monitorRule,
+  TRANSFER_REQUEST: transferRule, TRANSFER_APPROVE: transferRule, TRANSFER_PICK: transferRule, TRANSFER_DISPATCH: transferRule, TRANSFER_RECEIVE: transferRule, TRANSFER_EXCEPTION: transferRule, TRANSFER_RESOLVE: transferRule, TRANSFER_CANCEL: transferRule,
+  COUNT_START: countRule, COUNT_SUBMIT: countRule, COUNT_RECOUNT: countRule, COUNT_POST: countRule, COUNT_CANCEL: countRule,
+  ADJUSTMENT_REQUESTED: adjustmentRule, ADJUSTMENT_POSTED: adjustmentRule, ADJUSTMENT_APPROVED: adjustmentRule,
+  ADJUSTMENT_REJECTED: adjustmentRule, ADJUSTMENT_CANCELLED: adjustmentRule,
+  PRICE_SAVED: ["SETTINGS", "PRICING", "PRICE", ["version"], "optional"],
+  PRICE_OVERRIDDEN: ["SETTINGS", "PRICING", "PRICE_OVERRIDE", ["version"], "branch"],
   BRANCH_CREATED: branchRule, BRANCH_UPDATED: branchRule, BRANCH_REMOVED: branchRule, DEFAULT_CHANGED: branchRule,
   LOCATION_CREATED: locationRule, LOCATION_UPDATED: locationRule, LOCATION_REMOVED: locationRule,
   REGISTER_CREATED: registerRule, REGISTER_UPDATED: registerRule, REGISTER_REMOVED: registerRule,
@@ -57,6 +76,9 @@ export const rules = {
   EMPLOYEE_ACCEPTED: employeeRule, EMPLOYEE_OFFBOARDED: employeeRule,
   IMPORT_APPROVED: importRule, IMPORT_POSTED: importRule, IMPORT_REVERSED: importRule,
   IMPORT_CANCELLED: importRule, IMPORT_RETRIED: importRule, IMPORT_FAILED: importRule,
+  HOLD_EXPIRY_RETRIED: reservationRule,
+  STOCK_RESERVED: reservationRule, HOLD_RELEASED: reservationRule, HOLD_CONSUMED: reservationRule, HOLD_EXPIRED: reservationRule,
+  STOCK_RECEIVED: stockRule, STOCK_ISSUED: stockRule, STOCK_CORRECTED: stockRule,
   STOCK_OPENED: stockRule, STOCK_REVERSED: stockRule,
   AUDIT_EXPORT_CREATED: exportRule, AUDIT_EXPORT_REDEEMED: exportRule,
   SUPPORT_HISTORY_READ: ["AUDIT", "SUPPORT", "SUPPORT_CASE", [], "branch"],
@@ -108,8 +130,11 @@ export class AuditCapture {
     if (this.enabled(tenant) && !await this.rememberBranch(tx, tenant, branch)) throw invalid();
   }
 
-  async append(tx: Sql, fact: AuditFact) {
-    if (!this.enabled(fact.tenantId)) return;
+  async append(tx: Sql, fact: AuditFact, required = false) {
+    if (!this.enabled(fact.tenantId)) {
+      if (required) throw invalid();
+      return;
+    }
     if (Object.keys(fact).some(key => !propertyNames.has(key)) || !isAction(fact.action)
         || !uuid.test(fact.tenantId) || !uuid.test(fact.resourceId) || (fact.sourceId !== undefined && !uuid.test(fact.sourceId))
         || !Number.isInteger(fact.sourceVersion) || fact.sourceVersion < 1 || fact.sourceVersion > 2147483647

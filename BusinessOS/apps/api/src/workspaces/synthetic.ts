@@ -1,6 +1,9 @@
 import type { Type } from "@nestjs/common";
 import type { AuditFixturePolicy } from "../audit-history/service.js";
 import type { BranchPolicy } from "../branch-settings/service.js";
+import type { InventoryFixture } from "../inventory/model.js";
+import type { PricingFixture } from "../pricing/evaluator.js";
+import type { MediaPolicy } from "../catalog-products/images.js";
 import type { CatalogTaxonomyPolicy } from "../catalog-taxonomy/service.js";
 import type { EmployeeFixturePolicy } from "../employees/service.js";
 import type { ImportFixturePolicy } from "../imports/service.js";
@@ -15,8 +18,10 @@ import { workspaceFeature } from "./feature.js";
 export function createSyntheticWorkspaceApi(options: SyntheticIdentityOptions, probes: Type[] = [], branchPolicy?: BranchPolicy,
   rolePolicy?: RoleAdministrationPolicy, profilePolicy?: BusinessProfilePolicy, onboardingPolicy?: OnboardingFixturePolicy,
   importPolicy?: ImportFixturePolicy, employeePolicy?: EmployeeFixturePolicy, auditPolicy?: AuditFixturePolicy,
-  merchantExportPolicy?: MerchantExportPolicy, catalogPolicy?: CatalogTaxonomyPolicy) {
+  merchantExportPolicy?: MerchantExportPolicy, catalogPolicy?: CatalogTaxonomyPolicy, productPolicy?: CatalogTaxonomyPolicy,
+  mediaPolicy?: MediaPolicy, pricing?: PricingFixture, inventory?: InventoryFixture) {
   return createSyntheticOwnerApi(options, undefined, identity => workspaceFeature(identity, {
-    probes, branchPolicy, rolePolicy, profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy, merchantExportPolicy, catalogPolicy,
+    probes, branchPolicy, rolePolicy, profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy, merchantExportPolicy,
+    catalogPolicy, productPolicy, mediaPolicy, pricing, inventory,
   }));
 }

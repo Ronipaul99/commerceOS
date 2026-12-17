@@ -63,3 +63,8 @@
 @media (max-width: 24rem) {
   .fields { grid-template-columns: 1fr; }
 }
+
+.forms .columns {display:none;}
+.forms .timeline li {grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr)); overflow-wrap:anywhere;}
+.forms :where(form,select,input,section) {min-inline-size:0;max-width:100%;}
+@media(max-width:64rem) {.forms {grid-template-columns:minmax(0,1fr);}}

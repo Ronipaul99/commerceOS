@@ -241,6 +241,22 @@ export class RoleAdministrationService {
     if (!permitsOperation(context.tenantId, context.actorId, grants, request)) throw new ForbiddenException();
   }
 
+  // Narrow lookup for the Inventory review queue. Do not infer approval from branch access.
+  async stockChecker(tx: Sql, tenant: string, membership: string, branchId: string,
+    object: { makerId: string; quantity: string; unitCode: string }) {
+    const policy = await this.policy(tx,tenant);
+    if (!policy.useOperationalPermissions) return;
+    const member = (await tx.query<{user_id:string}>(
+      "SELECT m.user_id FROM tenant_memberships m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=$1"
+      +" AND m.id=$2 AND m.kind='MEMBER' AND m.status='ACTIVE' AND u.status='ACTIVE' FOR SHARE OF m",
+    [tenant,membership])).rows[0];
+    if (!member) return;
+    const grants = await this.activeGrants(tx,tenant,membership,policy.approvalUnitCodes);
+    return grants.find(grant=>permitsOperation(tenant,member.user_id,[grant],{
+      resource:"stock",action:"approve",fields:["requestId","version"],object:{tenantId:tenant,branchId,...object}
+    }))?.maxApprovalQuantity;
+  }
+
   private async activeGrants(tx: Sql, tenantId: string, membershipId: string, unitCodes: readonly string[], page?: PageQuery) {
     const sort = "concat_ws(':',a.branch_id,a.role_code,p.resource,p.action) COLLATE \"C\"";
     const { rows } = await tx.query<EffectiveGrant>(

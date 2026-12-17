@@ -13,6 +13,7 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "preview:workspace": "node tests/workspaces/preview.mjs",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "eslint apps packages --max-warnings 0 && pnpm run lint:boundaries",

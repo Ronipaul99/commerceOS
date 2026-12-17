@@ -1,3 +1,4 @@
 @import "tailwindcss";
 @import "@businessos/design-tokens/web.css";
 @import "./product.css";
+@import "./operations.css";

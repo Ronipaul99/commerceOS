@@ -14,7 +14,7 @@ import {
 } from "./contract.js";
 import type { ContractRequest, VerifiedPrincipal } from "./contract.js";
 import { BRANCH_BODY_TARGET, BRANCH_QUERY_TARGET, requireScope, SCOPED_ACCESS } from "./scoped.js";
-import type { ScopeOptions } from "./scoped.js";
+import type { BranchTarget, ScopeOptions } from "./scoped.js";
 import { bearerCredential, COOKIE_AUTH } from "../security/http.js";
 import type { ProtectedAdmission } from "../security/http.js";
 import { withDeadline } from "../security/policy.js";
@@ -71,7 +71,7 @@ export class ContractGuard implements CanActivate {
       request.idempotencyKey = key;
     }
     if (access) await requireScope(request, context.switchToHttp().getResponse<ServerResponse>(), access, this.scope,
-      this.reflector.get<boolean>(BRANCH_BODY_TARGET, context.getHandler()) === true,
+      this.reflector.get<BranchTarget>(BRANCH_BODY_TARGET, context.getHandler()) ?? false,
       this.reflector.get<boolean>(BRANCH_QUERY_TARGET, context.getHandler()) === true);
     return true;
   }
@@ -120,6 +120,9 @@ const explicitErrors = new Set(["VALIDATION_FAILED", "INVALID_CURSOR", "VERSION_
   "IDEMPOTENCY_KEY_REQUIRED", "IDEMPOTENCY_KEY_REUSE", "INVALID_PROFILE_SETTINGS", "EFFECTIVE_DATE_CONFLICT", "PROPOSAL_ALREADY_DECIDED",
   "ONBOARDING_NOT_READY", "ONBOARDING_EVIDENCE_CHANGED", "ONBOARDING_ALREADY_ACTIVE", "ONBOARDING_STEP_UP_REQUIRED",
   "IMPORT_ALREADY_APPROVED", "IMPORT_EXCLUSION_MISMATCH", "IMPORT_COMPENSATION_REQUIRED", "IMPORT_REFERENCE_UNAVAILABLE",
+  "TRANSFER_STATE_CHANGED", "DUPLICATE_DELIVERY", "EXCESS_RECEIPT", "COUNT_STATE_CHANGED", "COUNT_DAMAGE_PENDING", "COUNT_INCOMPLETE", "ADJUSTMENT_REVIEW_REQUIRED", "SOURCE_ALREADY_USED", "RESERVATION_EXPIRED", "RESERVATION_STATE_CHANGED",
+  "DUPLICATE_SOURCE", "STOCK_CHANGED", "OPENING_EXISTS", "INSUFFICIENT_STOCK", "ONE_PIECE_LIMIT", "ALREADY_REVERSED", "STOCK_MISMATCH",
+  "PRICE_CHANGED", "PRICE_UNAVAILABLE", "WINDOW_OVERLAP", "SKU_CONFLICT", "SKU_IMMUTABLE", "VARIANT_CONFLICT", "CATALOG_STATUS_CONFLICT", "CATALOG_TAXONOMY_CONFLICT", "CATALOG_ARCHIVED",
   "INVITATION_UNAVAILABLE", "EMPLOYEE_STATE_CONFLICT", "INVALID_ASSIGNMENT_EXPIRY", "INVALID_AUDIT_RANGE", "AUDIT_EXPORT_TOO_LARGE"]);
 const contextStatuses: Record<ContextError["code"], number> = {
   UNAUTHENTICATED: 401, FORBIDDEN: 403, UNAVAILABLE: 503, INVALID_PROOF: 403,
