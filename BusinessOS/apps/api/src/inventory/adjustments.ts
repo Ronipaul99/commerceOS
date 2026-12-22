@@ -5,6 +5,7 @@ import { invalid } from "../http/contract.js";
 import { canonicalQuantity } from "../role-administration/policy.js";
 import { decimal,scaled } from "./model.js";
 import { clock,closed } from "./reservation-model.js";
+import type { Position } from "./position.js";
 import { AdjustmentRead } from "./adjustment-read.js";
 import type { Row,Auth,Decision,Session,Binding } from "./adjustment-model.js";
 import { scopeOf,scopeValues,grants,checkSize,integer,parseRequest,threshold,stale,mismatch } from "./adjustment-model.js";
@@ -12,19 +13,56 @@ import { recheck,sources } from "./adjustment-sources.js";
 import { intent,post,evidence } from "./adjustment-posting.js";
 
 export class Adjustments extends AdjustmentRead {
-  private async checker(ctx:Session,p:Binding,quantity:string,unitCode:string){
+  private async checker(ctx:Session,p:Binding,quantity:string,unitCode:string,receiving=false){
     if(!canonicalQuantity(quantity))reject("quantity","This quantity exceeds the supported approval precision.");
     for(const member of Object.keys(p.grants)){
       const rights=grants(p,member);
       if(rights.includes("details") && rights.includes("approve") && await this.roles.stockChecker(
         ctx.tx,ctx.tenant,member,p.branchId,{quantity,unitCode,makerId:ctx.actor.userId})) return;
     }
+    if(receiving) conflict("RECEIPT_CHECKER_REQUIRED","An independent stock manager with the right unit and approval limit is required at this branch.");
     reject("quantity","No independent manager can approve this quantity and unit.");
   }
 
   submit(auth:Auth,body:unknown,key:string,request:string){
     const input=parseRequest(body);
-    return this.scoped(auth,async ctx=>{
+    return this.scoped(auth,ctx=>this.submitInTransaction(ctx,input,key,request));
+  }
+
+  // Only the receipt command can supply a new trusted inspection. Subsequent
+  // reviews re-read the immutable source from the receipt in the same scope.
+  async receive(ctx:Session,target:Position,unit:string,scale:number,accepted:string,lineId:string,
+    defects:{id:string;quantity:string;reason:"DAMAGED"|"DEFECTIVE"}[],request:string) {
+    const p=await this.binding(ctx,target,true);
+    if (!ctx.actor.owner || !ctx.actor.elevated || !this.policy.enabled(ctx.tenant)) throw new ForbiddenException();
+    const at=await clock(ctx.tx);
+    // The ledger locks and reconciles the complete position. Only its expected
+    // version is needed here, so a clean line avoids a second reconciliation.
+    let movementId:string|null=null;
+    if(accepted!=="0"){
+      const current=await ctx.tx.query<{version:number}>(`SELECT version FROM stock_balances
+        WHERE tenant_id=$1 AND branch_id=$2 AND location_id=$3 AND variant_id=$4`,scopeValues(ctx.tenant,p));
+      const receipt=await this.ledger.post(ctx.tx,ctx.actor,
+        {...target,quantity:accepted,operation:"RECEIPT",reference:"GRN/"+lineId.toUpperCase(),expectedVersion:current.rows[0]?.version??0},
+        "grn:"+lineId,request,undefined,{receiptLineId:lineId,at});
+      if(receipt.unit!==unit || this.ledger.policy.unitFor(ctx.tenant,target.variantId)?.scale!==scale)return mismatch();
+      movementId=receipt.id;
+    }
+    const links=[];
+    for (const defect of defects) {
+      const locked=await this.lock(ctx,p);
+      if(locked.config.unit!==unit || locked.config.scale!==scale)return mismatch();
+      const next=(await this.position(ctx,p,locked,at)).position;
+      const input=parseRequest({...target,kind:"DAMAGED_INBOUND",reasonCode:defect.reason,inspectedLineId:defect.id,
+        expectedStockVersion:next.stockVersion,expectedQuarantineVersion:next.quarantineVersion,policyVersion:p.version});
+      const result=await this.submitInTransaction(ctx,input,"inspection:"+defect.id,request,defect.quantity);
+      if (!("requestId" in result) || typeof result.requestId!=="string") return mismatch();
+      links.push({...defect,adjustmentId:result.requestId});
+    }
+    return {movementId,links};
+  }
+
+  private async submitInTransaction(ctx:Session,input:ReturnType<typeof parseRequest>,key:string,request:string,inbound?:string){
       const {tx,actor,tenant}=ctx;
       if(!actor.owner || !actor.elevated) throw new ForbiddenException();
       const p=await this.binding(ctx,input,true);
@@ -44,7 +82,10 @@ export class Adjustments extends AdjustmentRead {
       if(last?.id!==input.replaces || (last && ["PENDING","POSTED"].includes(last.status)))
         conflict("SOURCE_ALREADY_USED","Review the existing request for this source.");
       let reference:string, quantity:string;
-      if("quantity" in input){
+      if(inbound!==undefined && input.kind==="DAMAGED_INBOUND"){
+        reference="GRN/"+input.source.toUpperCase();
+        quantity=inbound;
+      }else if("quantity" in input){
         if(input.precision>config.scale) reject("quantity","Check the unit precision.");
         quantity=input.quantity;
         reference=input.source;
@@ -57,12 +98,12 @@ export class Adjustments extends AdjustmentRead {
       const size=checkSize(quantity,config.scale,item.onePiece);
       if(input.kind==="QUARANTINE" && size>scaled(position.available))
         conflict("INSUFFICIENT_STOCK","The uncommitted stock is insufficient.");
-      if(input.kind==="DAMAGED_INBOUND" && item.onePiece && total>0n)
+      if(input.kind==="DAMAGED_INBOUND" && item.onePiece && total>0n && (inbound!==undefined || !reference.startsWith("GRN/")))
         conflict("ONE_PIECE_LIMIT","This piece is already in stock.");
       if(input.direct){
         if(!grants(p,actor.membershipId).includes("smallWrite")) throw new ForbiddenException();
         if(size>=threshold(p,config.scale)) conflict("ADJUSTMENT_REVIEW_REQUIRED","Request manager review for this quantity.");
-      }else await this.checker(ctx,p,quantity,config.unit);
+      }else await this.checker(ctx,p,quantity,config.unit,inbound!==undefined);
       const id=randomUUID();
       const row=(await tx.query<Row>(`INSERT INTO adjustments(tenant_id,branch_id,location_id,variant_id,id,maker_membership_id,
         maker_user_id,kind,reason_code,source_type,source_ref,reference,status,unit,scale,quantity,policy_version,
@@ -76,7 +117,6 @@ export class Adjustments extends AdjustmentRead {
       const entry=input.direct?await post(ctx,this.ledger,row,input.h,input.q,at,command.requestId):null;
       if((await this.position(ctx,p,locked,at)).position.available===null)return mismatch();
       return evidence(ctx,this.ledger,p,row,input.direct?"DIRECT":"SUBMIT",input.reason,at,command,entry);
-    });
   }
 
   decide(auth:Auth,target:string,action:Decision,input:unknown,key:string,request:string,tag:unknown){

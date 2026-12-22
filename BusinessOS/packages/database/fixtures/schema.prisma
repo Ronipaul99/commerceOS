@@ -62,6 +62,15 @@ model TransactionProbe {
 }
 
 model OutboxEvent {
+  bookingAction BookingAction?
+  social_session_actions SocialAction[]
+  quotation_actions QuotationAction[]
+  enquiry_activities EnquiryActivity[]
+  customer_merge_links CustomerMergeLink[]
+  customer_events CustomerEvent[]
+  supplierBills SupplierBill[]
+  childrenGoodsReceipt GoodsReceipt[]
+  poVersions PurchaseVersion[]
   eventId          String   @id @map("event_id") @db.Uuid
   tenantId         String   @map("tenant_id") @db.Uuid
   branchId         String?  @map("branch_id") @db.Uuid
@@ -464,6 +473,9 @@ model CatalogMediaCommand {
 }
 
 model CatalogVariant {
+  social_session_actions SocialAction[]
+  quote_lines QuoteLine[]
+  poLines PurchaseLine[]
   monitor_item StockMonitor[] @relation("monitor_item")
   transfer_item TransferLine[] @relation("transfer_item")
   count_line_item StockCountLine[] @relation("count_line_item")
@@ -506,6 +518,7 @@ model CatalogProductCommand {
 }
 
 model WorkspaceTenant {
+  suppliers Supplier[]
   sweep StockSweep?
   price_lists_rows PriceList[]
   pricing_policies_rows PricingPolicy[]
@@ -529,6 +542,21 @@ model WorkspaceTenant {
 }
 
 model WorkspaceMembership {
+  bookingActions BookingAction[]
+  social_sessions SocialSession[]
+  social_session_actionsActor SocialAction[] @relation("LiveActor")
+  social_session_actionsAssignee SocialAction[] @relation("LiveAssignee")
+  quotation_actions QuotationAction[]
+  enquiry_activitiesActor EnquiryActivity[] @relation("EnquiryActivityActor")
+  enquiry_activitiesAssignee EnquiryActivity[] @relation("EnquiryActivityAssignee")
+  enquiriesAssignee Enquiry[] @relation("EnquiryAssignee")
+  customer_merge_links CustomerMergeLink[]
+  customer_events CustomerEvent[]
+  customer_access CustomerAccess[]
+  supplierBills SupplierBill[]
+  childrenGoodsReceipt GoodsReceipt[]
+  poVersions PurchaseVersion[]
+  supplierEvents SupplierEvent[]
   monitor_actor StockMonitorFact[] @relation("monitor_actor")
   transfer_actor TransferCommand[] @relation("transfer_actor")
   transfer_maker StockTransfer[] @relation("transfer_maker")
@@ -642,6 +670,10 @@ model WorkspaceAccessAudit {
 }
 
 model ConfiguredBranch {
+  enquiries Enquiry[]
+  customers Customer[]
+  purchases PurchaseOrder[]
+  suppliers SupplierBranch[]
   price_lists_rows PriceList[]
   id String @id @db.Uuid
   tenantId String @map("tenant_id") @db.Uuid
@@ -671,6 +703,9 @@ model ConfiguredBranch {
 }
 
 model ConfiguredStockLocation {
+  social_sessions SocialSession[]
+  quotations Quotation[]
+  childrenGoodsReceipt GoodsReceipt[]
   transfer_position TransferEntry[] @relation("transfer_position")
   transfer_destination StockTransfer[] @relation("transfer_destination")
   monitor_location StockMonitor[] @relation("monitor_location")
@@ -1558,6 +1593,7 @@ model ProductCostSnapshot {
 }
 
 model Price {
+  quote_lines QuoteLine[]
   tenant_id String @db.Uuid
   id String @db.Uuid
   list_id String @db.Uuid
@@ -1608,6 +1644,7 @@ model PricingCommand {
 }
 
 model StockMovement {
+  childrenReceiptLine ReceiptLine[]
   transfer_leg TransferEntry[] @relation("transfer_leg")
   count_line_movement StockCountLine[] @relation("count_line_movement")
   adj_movement AdjustmentEntry[] @relation("adj_movement")
@@ -1679,6 +1716,8 @@ model StockBalance {
 }
 
 model Reservation {
+  booking SocialBooking?
+  social_session_actions SocialAction[]
   tenant_id String @db.Uuid
   id String @db.Uuid
   branch_id String @db.Uuid
@@ -1739,6 +1778,7 @@ model ReservationCommand {
 }
 
 model Adjustment {
+  childrenReceiptDisposition ReceiptDisposition[]
   adj_posting AdjustmentEntry[] @relation("adj_posting")
   adj_intake QuarantineLot[] @relation("adj_intake")
   lot QuarantineLot? @relation("adj_lot", fields:[tenant_id,branch_id,location_id,variant_id,quarantine_id],references:[tenant_id,branch_id,location_id,variant_id,id],onDelete:Restrict,onUpdate:Restrict,map:"adj_lot")
@@ -2105,4 +2145,645 @@ model StockSweep {
   tenant WorkspaceTenant @relation(fields:[tenant_id],references:[id],onDelete:Restrict,onUpdate:Restrict)
   @@index([exhausted_at,due_at,tenant_id],map:"sweep_due")
   @@map("stock_sweeps")
+}
+
+model Supplier {
+  purchases PurchaseOrder[]
+  tenantId String @map("tenant_id") @db.Uuid
+  id String @db.Uuid
+  code String @db.VarChar(32)
+  name String @db.VarChar(120)
+  nameKey String @map("name_key")
+  paymentTerms String @map("payment_terms") @db.VarChar(160)
+  leadTimeDays Int? @map("lead_time_days")
+  privateData Bytes @map("private_data")
+  status String
+  version Int
+  tenant WorkspaceTenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  branches SupplierBranch[]
+  events SupplierEvent[]
+  @@id([tenantId,id])
+  @@unique([tenantId,code])
+  @@index([tenantId,nameKey,id], map: "suppliers_name_idx")
+  @@index([tenantId,status,id], map: "suppliers_status_idx")
+  @@map("suppliers")
+}
+
+model SupplierBranch {
+  tenantId String @map("tenant_id") @db.Uuid
+  supplierId String @map("supplier_id") @db.Uuid
+  branchId String @map("branch_id") @db.Uuid
+  supplier Supplier @relation(fields: [tenantId,supplierId], references: [tenantId,id], onDelete: Restrict, onUpdate: Restrict)
+  branch ConfiguredBranch @relation(fields: [tenantId,branchId], references: [tenantId,id], onDelete: Restrict, onUpdate: Restrict)
+  @@id([tenantId,supplierId,branchId])
+  @@index([tenantId,branchId,supplierId], map: "supplier_branches_lookup_idx")
+  @@map("supplier_branches")
+}
+
+model SupplierEvent {
+  tenantId String @map("tenant_id") @db.Uuid
+  supplierId String @map("supplier_id") @db.Uuid
+  memberId String @map("member_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  commandKey String @map("command_key")
+  fingerprint String
+  requestId String @map("request_id")
+  version Int
+  status String
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  supplier Supplier @relation(fields: [tenantId,supplierId], references: [tenantId,id], onDelete: Restrict, onUpdate: Restrict)
+  member WorkspaceMembership @relation(fields: [tenantId,memberId,userId], references: [tenantId,id,userId], onDelete: Restrict, onUpdate: Restrict)
+  @@id([tenantId,memberId,commandKey])
+  @@unique([tenantId,supplierId,version])
+  @@map("supplier_events")
+}
+
+model PurchaseOrder {
+  supplierBills SupplierBill[]
+  childrenGoodsReceipt GoodsReceipt[]
+  tenant_id String @db.Uuid
+  id String @db.Uuid
+  branch_id String @db.Uuid
+  supplier_id String @db.Uuid
+  number BigInt
+  version Int
+  branch ConfiguredBranch @relation(fields:[tenant_id,branch_id],references:[tenantId,id],onUpdate:Restrict,onDelete:Restrict)
+  supplier Supplier @relation(fields:[tenant_id,supplier_id],references:[tenantId,id],onUpdate:Restrict,onDelete:Restrict)
+  versions PurchaseVersion[]
+  @@id([tenant_id,id])
+  @@unique([tenant_id,number])
+  @@unique([tenant_id,id,branch_id,supplier_id],map:"po_receipt_scope")
+  @@map("purchase_orders")
+}
+
+model PurchaseVersion {
+  supplierBills SupplierBill[]
+  childrenGoodsReceipt GoodsReceipt[]
+  tenant_id String @db.Uuid
+  order_id String @db.Uuid
+  version Int
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  command_key String
+  fingerprint String
+  action String
+  status String
+  reason String
+  snapshot Json
+  event_id String @unique @db.Uuid
+  request_id String @db.Uuid
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  order PurchaseOrder @relation(fields:[tenant_id,order_id],references:[tenant_id,id],onUpdate:Restrict,onDelete:Restrict)
+  member WorkspaceMembership @relation(fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onUpdate:Restrict,onDelete:Restrict)
+  event OutboxEvent @relation(fields:[tenant_id,event_id],references:[tenantId,eventId],onUpdate:Restrict,onDelete:Restrict)
+  lines PurchaseLine[]
+  @@id([tenant_id,order_id,version])
+  @@unique([tenant_id,member_id,command_key])
+  @@map("po_versions")
+}
+
+model PurchaseLine {
+  childrenReceiptLine ReceiptLine[]
+  tenant_id String @db.Uuid
+  order_id String @db.Uuid
+  version Int
+  position Int
+  variant_id String @db.Uuid
+  sku String
+  label String
+  unit String
+  scale Int
+  quantity Decimal @db.Decimal(24,8)
+  cancelled Decimal @db.Decimal(24,8)
+  unit_cost_minor BigInt
+  tax_minor BigInt
+  tax_note String
+  total_minor BigInt
+  document PurchaseVersion @relation(fields:[tenant_id,order_id,version],references:[tenant_id,order_id,version],onUpdate:Restrict,onDelete:Restrict)
+  item CatalogVariant @relation(fields:[tenant_id,variant_id],references:[tenantId,id],onUpdate:Restrict,onDelete:Restrict)
+  @@id([tenant_id,order_id,version,position])
+  @@unique([tenant_id,order_id,version,variant_id])
+  @@map("po_lines")
+}
+
+model GoodsReceipt {
+  billLinks SupplierBillReceipt[]
+  @@unique([tenant_id,id,order_id],map:"grn_bill_scope")
+  childrenReceiptLine ReceiptLine[]
+  tenant_id String @db.Uuid
+  id String @db.Uuid
+  order_id String @db.Uuid
+  branch_id String @db.Uuid
+  supplier_id String @db.Uuid
+  location_id String @db.Uuid
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  event_id String @db.Uuid
+  correlation_id String @db.Uuid
+  number BigInt
+  po_version Int
+  receipt_sequence Int
+  currency String
+  exponent Int
+  delivery_key String
+  key_digest String
+  fingerprint String
+  evidence Bytes
+  posted_at DateTime @db.Timestamptz(6)
+  result Json
+  @@id([tenant_id,id])
+  @@unique([tenant_id,number])
+  @@unique([tenant_id,order_id,receipt_sequence])
+  @@unique([tenant_id,supplier_id,delivery_key])
+  @@unique([tenant_id,key_digest])
+  @@unique([tenant_id,event_id])
+  @@unique([tenant_id,id,order_id,po_version,branch_id,location_id])
+  parentPurchaseOrder PurchaseOrder @relation(fields:[tenant_id,order_id,branch_id,supplier_id],references:[tenant_id,id,branch_id,supplier_id],onUpdate:Restrict,onDelete:Restrict)
+  parentPurchaseVersion PurchaseVersion @relation(fields:[tenant_id,order_id,po_version],references:[tenant_id,order_id,version],onUpdate:Restrict,onDelete:Restrict)
+  parentConfiguredStockLocation ConfiguredStockLocation @relation(fields:[tenant_id,branch_id,location_id],references:[tenantId,branchId,id],onUpdate:Restrict,onDelete:Restrict)
+  parentWorkspaceMembership WorkspaceMembership @relation(fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onUpdate:Restrict,onDelete:Restrict)
+  parentOutboxEvent OutboxEvent @relation(fields:[tenant_id,event_id],references:[tenantId,eventId],onUpdate:Restrict,onDelete:Restrict)
+  @@index([tenant_id,branch_id,posted_at,id],map:"grn_history")
+  @@map("goods_receipts")
+}
+
+model ReceiptLine {
+  childrenReceiptDisposition ReceiptDisposition[]
+  tenant_id String @db.Uuid
+  id String @db.Uuid
+  receipt_id String @db.Uuid
+  order_id String @db.Uuid
+  branch_id String @db.Uuid
+  location_id String @db.Uuid
+  variant_id String @db.Uuid
+  po_version Int
+  position Int
+  sku String
+  unit String
+  scale Int
+  received Decimal @db.Decimal(24,8)
+  accepted Decimal @db.Decimal(24,8)
+  rejected Decimal @db.Decimal(24,8)
+  damaged Decimal @db.Decimal(24,8)
+  unit_cost_minor BigInt
+  movement_id String? @db.Uuid
+  evidence Bytes
+  @@id([tenant_id,id])
+  @@unique([tenant_id,receipt_id,variant_id])
+  @@unique([tenant_id,receipt_id,position])
+  @@unique([tenant_id,movement_id])
+  @@unique([tenant_id,id,branch_id,location_id,variant_id])
+  parentGoodsReceipt GoodsReceipt @relation(fields:[tenant_id,receipt_id,order_id,po_version,branch_id,location_id],references:[tenant_id,id,order_id,po_version,branch_id,location_id],onUpdate:Restrict,onDelete:Restrict)
+  parentPurchaseLine PurchaseLine @relation(fields:[tenant_id,order_id,po_version,variant_id],references:[tenant_id,order_id,version,variant_id],onUpdate:Restrict,onDelete:Restrict)
+  parentStockMovement StockMovement? @relation(fields:[tenant_id,branch_id,location_id,variant_id,movement_id],references:[tenant_id,branch_id,location_id,variant_id,id],onUpdate:Restrict,onDelete:Restrict)
+  @@index([tenant_id,order_id,variant_id],map:"grn_totals")
+  @@map("receipt_lines")
+}
+
+model ReceiptDisposition {
+  tenant_id String @db.Uuid
+  id String @db.Uuid
+  line_id String @db.Uuid
+  branch_id String @db.Uuid
+  location_id String @db.Uuid
+  variant_id String @db.Uuid
+  adjustment_id String @db.Uuid
+  condition String
+  quantity Decimal @db.Decimal(24,8)
+  @@id([tenant_id,id])
+  @@unique([tenant_id,line_id,condition])
+  @@unique([tenant_id,adjustment_id])
+  parentReceiptLine ReceiptLine @relation(fields:[tenant_id,line_id,branch_id,location_id,variant_id],references:[tenant_id,id,branch_id,location_id,variant_id],onUpdate:Restrict,onDelete:Restrict)
+  parentAdjustment Adjustment @relation(fields:[tenant_id,branch_id,location_id,variant_id,adjustment_id],references:[tenant_id,branch_id,location_id,variant_id,id],onUpdate:Restrict,onDelete:Restrict)
+  @@index([tenant_id,variant_id,location_id],map:"grn_custody")
+  @@map("receipt_dispositions")
+}
+
+model SupplierBill {
+  tenant_id String @db.Uuid
+  id String @db.Uuid
+  number BigInt
+  order_id String @db.Uuid
+  po_version Int
+  supplier_id String @db.Uuid
+  branch_id String @db.Uuid
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  event_id String @db.Uuid
+  correlation_id String @db.Uuid
+  invoice_key String
+  key_digest String
+  fingerprint String
+  evidence Bytes
+  invoice_date DateTime @db.Date
+  due_date DateTime @db.Date
+  currency String
+  exponent Int
+  total_minor BigInt
+  comparison String
+  snapshot Json
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  receipts SupplierBillReceipt[]
+  parentPurchaseOrder PurchaseOrder @relation(fields:[tenant_id,order_id,branch_id,supplier_id],references:[tenant_id,id,branch_id,supplier_id],onUpdate:Restrict,onDelete:Restrict)
+  parentPurchaseVersion PurchaseVersion @relation(fields:[tenant_id,order_id,po_version],references:[tenant_id,order_id,version],onUpdate:Restrict,onDelete:Restrict)
+  parentWorkspaceMembership WorkspaceMembership @relation(fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onUpdate:Restrict,onDelete:Restrict)
+  parentOutboxEvent OutboxEvent @relation(fields:[tenant_id,event_id],references:[tenantId,eventId],onUpdate:Restrict,onDelete:Restrict)
+  @@id([tenant_id,id])
+  @@unique([tenant_id,number])
+  @@unique([tenant_id,id,order_id])
+  @@unique([tenant_id,supplier_id,invoice_key])
+  @@unique([tenant_id,key_digest])
+  @@unique([tenant_id,event_id])
+  @@index([tenant_id,due_date,id],map:"supplier_bills_due")
+  @@map("supplier_bills")
+}
+
+model SupplierBillReceipt {
+  tenant_id String @db.Uuid
+  bill_id String @db.Uuid
+  receipt_id String @db.Uuid
+  order_id String @db.Uuid
+  bill SupplierBill @relation(fields:[tenant_id,bill_id,order_id],references:[tenant_id,id,order_id],onUpdate:Restrict,onDelete:Restrict)
+  receipt GoodsReceipt @relation(fields:[tenant_id,receipt_id,order_id],references:[tenant_id,id,order_id],onUpdate:Restrict,onDelete:Restrict)
+  @@id([tenant_id,receipt_id])
+  @@index([tenant_id,bill_id],map:"supplier_bill_links")
+  @@map("supplier_bill_receipts")
+}
+
+model Customer {
+  social_session_actions SocialAction[]
+  quotations Quotation[]
+  enquiries Enquiry[]
+  customer_merge_linksTarget CustomerMergeLink[] @relation("CustomerMergeTarget")
+  customer_merge_linksSource CustomerMergeLink[] @relation("CustomerMergeSource")
+  @@unique([tenant_id,branch_id,id])
+  customer_contacts CustomerContact[]
+  customer_addresses CustomerAddress[]
+  customer_events CustomerEvent[]
+  customer_access CustomerAccess[]
+  tenant_id String @db.Uuid
+  id String @db.Uuid
+  branch_id String @db.Uuid
+  version Int
+  private_data Bytes
+  prefixes String[]
+  parentConfiguredBranch ConfiguredBranch @relation(fields:[tenant_id,branch_id],references:[tenantId,id],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,id])
+  @@index([tenant_id,branch_id,id],map:"customer_directory")
+  @@index([prefixes],map:"customer_names",type: Gin)
+  @@map("customers")
+}
+
+model CustomerContact {
+  tenant_id String @db.Uuid
+  customer_id String @db.Uuid
+  ordinal Int
+  private_data Bytes
+  lookup String
+  parentCustomer Customer @relation(fields:[tenant_id,customer_id],references:[tenant_id,id],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,customer_id,ordinal])
+  @@unique([tenant_id,customer_id,lookup])
+  @@index([tenant_id,lookup,customer_id],map:"customer_lookup")
+  @@map("customer_contacts")
+}
+
+model CustomerAddress {
+  tenant_id String @db.Uuid
+  customer_id String @db.Uuid
+  ordinal Int
+  private_data Bytes
+  parentCustomer Customer @relation(fields:[tenant_id,customer_id],references:[tenant_id,id],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,customer_id,ordinal])
+  @@map("customer_addresses")
+}
+
+model CustomerEvent {
+  customer_contact_proofs CustomerContactProof[]
+  tenant_id String @db.Uuid
+  customer_id String @db.Uuid
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  request_id String @db.Uuid
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  version Int
+  action String
+  key_digest String
+  fingerprint String
+  event_id String @db.Uuid
+  purchase_id String? @db.Uuid
+  evidence Bytes
+  parentCustomer Customer @relation(fields:[tenant_id,customer_id],references:[tenant_id,id],onDelete:Restrict,onUpdate:Restrict)
+  parentWorkspaceMembership WorkspaceMembership @relation(fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  parentOutboxEvent OutboxEvent @relation(fields:[tenant_id,event_id],references:[tenantId,eventId],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,customer_id,version])
+  @@unique([tenant_id,member_id,key_digest])
+  @@unique([tenant_id,event_id])
+  @@unique([tenant_id,purchase_id])
+  @@map("customer_events")
+}
+
+model CustomerAccess {
+  tenant_id String @db.Uuid
+  customer_id String @db.Uuid
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  request_id String @db.Uuid
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  id String @db.Uuid
+  action String
+  version Int
+  parentCustomer Customer @relation(fields:[tenant_id,customer_id],references:[tenant_id,id],onDelete:Restrict,onUpdate:Restrict)
+  parentWorkspaceMembership WorkspaceMembership @relation(fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,id])
+  @@index([tenant_id,customer_id,created_at],map:"customer_audit")
+  @@map("customer_access")
+}
+
+model CustomerContactProof {
+  tenant_id String @db.Uuid
+  customer_id String @db.Uuid
+  proof_id String @db.Uuid
+  profile_version Int
+  kind String
+  lookup String
+  verified_at DateTime @db.Timestamptz(6)
+  revoked_at DateTime? @db.Timestamptz(6)
+  parentCustomerEvent CustomerEvent @relation(fields:[tenant_id,customer_id,profile_version],references:[tenant_id,customer_id,version],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,proof_id])
+  @@index([tenant_id,kind,lookup,customer_id,profile_version],map:"customer_proof_lookup")
+  @@map("customer_contact_proofs")
+}
+
+model CustomerMergeLink {
+  tenant_id String @db.Uuid
+  branch_id String @db.Uuid
+  id String @db.Uuid
+  source_id String @db.Uuid
+  target_id String @db.Uuid
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  request_id String @db.Uuid
+  event_id String @db.Uuid
+  source_version Int
+  target_version Int
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  confidence String
+  reason_code String
+  key_digest String
+  fingerprint String
+  preview_digest String
+  match_kinds String[]
+  corroborated Boolean
+  parentCustomerSource Customer @relation("CustomerMergeSource",fields:[tenant_id,branch_id,source_id],references:[tenant_id,branch_id,id],onDelete:Restrict,onUpdate:Restrict)
+  parentCustomerTarget Customer @relation("CustomerMergeTarget",fields:[tenant_id,branch_id,target_id],references:[tenant_id,branch_id,id],onDelete:Restrict,onUpdate:Restrict)
+  parentWorkspaceMembership WorkspaceMembership @relation(fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  parentOutboxEvent OutboxEvent @relation(fields:[tenant_id,event_id],references:[tenantId,eventId],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,id])
+  @@unique([tenant_id,source_id])
+  @@unique([tenant_id,member_id,key_digest])
+  @@unique([tenant_id,event_id])
+  @@index([tenant_id,branch_id,target_id,created_at,id],map:"customer_merge_reverse")
+  @@map("customer_merge_links")
+}
+
+model Enquiry {
+  enquiry_activities EnquiryActivity[]
+  tenant_id String @db.Uuid
+  id String @db.Uuid
+  branch_id String @db.Uuid
+  customer_id String? @db.Uuid
+  channel String
+  priority String
+  private_data Bytes
+  interest_key String
+  task_id String @db.Uuid
+  stage String
+  version Int
+  assignee_id String @db.Uuid
+  assignee_user String @db.Uuid
+  due_at DateTime @db.Timestamptz(6)
+  task_state String
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  parentConfiguredBranch ConfiguredBranch @relation(fields:[tenant_id,branch_id],references:[tenantId,id],onDelete:Restrict,onUpdate:Restrict)
+  parentCustomer Customer? @relation(fields:[tenant_id,branch_id,customer_id],references:[tenant_id,branch_id,id],onDelete:Restrict,onUpdate:Restrict)
+  parentWorkspaceMembershipAssignee WorkspaceMembership @relation("EnquiryAssignee",fields:[tenant_id,assignee_id,assignee_user],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,id])
+  @@unique([tenant_id,task_id])
+  @@index([tenant_id,branch_id,due_at,id],map:"enquiry_directory")
+  @@index([tenant_id,branch_id,assignee_id,task_state,due_at,id],map:"enquiry_queue")
+  @@index([tenant_id,branch_id,channel,interest_key],map:"enquiry_interest")
+  @@map("enquiries")
+}
+
+model EnquiryActivity {
+  tenant_id String @db.Uuid
+  enquiry_id String @db.Uuid
+  stage String
+  version Int
+  assignee_id String @db.Uuid
+  assignee_user String @db.Uuid
+  due_at DateTime @db.Timestamptz(6)
+  task_state String
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  event_id String @db.Uuid
+  request_id String @db.Uuid
+  action String
+  reason String
+  key_digest String
+  fingerprint String
+  note Bytes
+  photo Bytes?
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  parentEnquiry Enquiry @relation(fields:[tenant_id,enquiry_id],references:[tenant_id,id],onDelete:Restrict,onUpdate:Restrict)
+  parentWorkspaceMembershipAssignee WorkspaceMembership @relation("EnquiryActivityAssignee",fields:[tenant_id,assignee_id,assignee_user],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  parentWorkspaceMembershipActor WorkspaceMembership @relation("EnquiryActivityActor",fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  parentOutboxEvent OutboxEvent @relation(fields:[tenant_id,event_id],references:[tenantId,eventId],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,enquiry_id,version])
+  @@unique([tenant_id,member_id,key_digest])
+  @@unique([tenant_id,event_id])
+  @@map("enquiry_activities")
+}
+
+model Quotation {
+  quotation_versions QuotationVersion[]
+  tenant_id String @db.Uuid
+  id String @db.Uuid
+  branch_id String @db.Uuid
+  location_id String @db.Uuid
+  customer_id String @db.Uuid
+  state String
+  revision Int
+  version Int
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  parentConfiguredStockLocation ConfiguredStockLocation @relation(fields:[tenant_id,branch_id,location_id],references:[tenantId,branchId,id],onDelete:Restrict,onUpdate:Restrict)
+  parentCustomer Customer @relation(fields:[tenant_id,branch_id,customer_id],references:[tenant_id,branch_id,id],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,id])
+  @@index([tenant_id,branch_id,id],map:"quotation_directory")
+  @@map("quotations")
+}
+
+model QuotationVersion {
+  quote_lines QuoteLine[]
+  quotation_actions QuotationAction[]
+  tenant_id String @db.Uuid
+  quotation_id String @db.Uuid
+  revision Int
+  valid_until DateTime @db.Timestamptz(6)
+  snapshot Json
+  parentQuotation Quotation @relation(fields:[tenant_id,quotation_id],references:[tenant_id,id],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,quotation_id,revision])
+  @@map("quotation_versions")
+}
+
+model QuoteLine {
+  tenant_id String @db.Uuid
+  quotation_id String @db.Uuid
+  revision Int
+  position Int
+  variant_id String @db.Uuid
+  price_id String @db.Uuid
+  sku String
+  unit String
+  quantity Decimal @db.Decimal(22,6)
+  unit_minor String
+  parentQuotationVersion QuotationVersion @relation(fields:[tenant_id,quotation_id,revision],references:[tenant_id,quotation_id,revision],onDelete:Restrict,onUpdate:Restrict)
+  parentCatalogVariant CatalogVariant @relation(fields:[tenant_id,variant_id],references:[tenantId,id],onDelete:Restrict,onUpdate:Restrict)
+  parentPrice Price @relation(fields:[tenant_id,price_id],references:[tenant_id,id],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,quotation_id,revision,position])
+  @@unique([tenant_id,quotation_id,revision,variant_id])
+  @@map("quote_lines")
+}
+
+model QuotationAction {
+  tenant_id String @db.Uuid
+  quotation_id String @db.Uuid
+  revision Int
+  version Int
+  action String
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  request_id String @db.Uuid
+  event_id String @db.Uuid
+  key_digest String
+  fingerprint String
+  command_id String? @db.Uuid
+  order_command Json?
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  parentQuotationVersion QuotationVersion @relation(fields:[tenant_id,quotation_id,revision],references:[tenant_id,quotation_id,revision],onDelete:Restrict,onUpdate:Restrict)
+  parentWorkspaceMembership WorkspaceMembership @relation(fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  parentOutboxEvent OutboxEvent @relation(fields:[tenant_id,event_id],references:[tenantId,eventId],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,quotation_id,version])
+  @@unique([tenant_id,member_id,key_digest])
+  @@unique([tenant_id,event_id])
+  @@unique([tenant_id,command_id])
+  @@unique([tenant_id,quotation_id,revision,action])
+  @@map("quotation_actions")
+}
+
+model SocialSession {
+  bookings SocialBooking[]
+  social_session_actions SocialAction[]
+  tenant_id String @db.Uuid
+  id String @db.Uuid
+  branch_id String @db.Uuid
+  location_id String @db.Uuid
+  host_id String @db.Uuid
+  host_user String @db.Uuid
+  channel String
+  metadata Bytes
+  started_at DateTime @db.Timestamptz(6)
+  ended_at DateTime? @db.Timestamptz(6)
+  version Int
+  parentConfiguredStockLocation ConfiguredStockLocation @relation(fields:[tenant_id,branch_id,location_id],references:[tenantId,branchId,id],onDelete:Restrict,onUpdate:Restrict)
+  parentWorkspaceMembership WorkspaceMembership @relation(fields:[tenant_id,host_id,host_user],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,id])
+  @@unique([tenant_id,branch_id,id])
+  @@index([tenant_id,branch_id,started_at,id],map:"social_sessions_list")
+  @@map("social_sessions")
+}
+
+model SocialAction {
+  booking SocialBooking?
+  tenant_id String @db.Uuid
+  session_id String @db.Uuid
+  branch_id String @db.Uuid
+  version Int
+  action String
+  actor_id String @db.Uuid
+  actor_user String @db.Uuid
+  assignee_id String? @db.Uuid
+  assignee_user String? @db.Uuid
+  variant_id String? @db.Uuid
+  sku String?
+  queue_version Int?
+  customer_id String? @db.Uuid
+  reservation_id String? @db.Uuid
+  note Bytes?
+  created_at DateTime @db.Timestamptz(6)
+  key_digest String
+  fingerprint String
+  event_id String @db.Uuid
+  request_id String @db.Uuid
+  parentSocialSession SocialSession @relation(fields:[tenant_id,branch_id,session_id],references:[tenant_id,branch_id,id],onDelete:Restrict,onUpdate:Restrict)
+  parentWorkspaceMembershipActor WorkspaceMembership @relation("LiveActor",fields:[tenant_id,actor_id,actor_user],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  parentWorkspaceMembershipAssignee WorkspaceMembership? @relation("LiveAssignee",fields:[tenant_id,assignee_id,assignee_user],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  parentCatalogVariant CatalogVariant? @relation(fields:[tenant_id,variant_id],references:[tenantId,id],onDelete:Restrict,onUpdate:Restrict)
+  parentCustomer Customer? @relation(fields:[tenant_id,branch_id,customer_id],references:[tenant_id,branch_id,id],onDelete:Restrict,onUpdate:Restrict)
+  parentReservation Reservation? @relation(fields:[tenant_id,reservation_id],references:[tenant_id,id],onDelete:Restrict,onUpdate:Restrict)
+  parentOutboxEvent OutboxEvent @relation(fields:[tenant_id,event_id],references:[tenantId,eventId],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,session_id,version])
+  @@unique([tenant_id,actor_id,key_digest])
+  @@unique([tenant_id,event_id])
+  @@unique([tenant_id,reservation_id])
+  @@index([tenant_id,session_id,action,version],map:"social_session_actions_list")
+  @@map("social_session_actions")
+}
+
+model SocialBooking {
+  tenant_id String @db.Uuid
+  id String @db.Uuid
+  branch_id String @db.Uuid
+  session_id String @db.Uuid
+  source_event_id String @db.Uuid
+  hold_version Int
+  created_at DateTime @db.Timestamptz(6)
+  version Int @default(1)
+  reservation Reservation @relation(fields:[tenant_id,id],references:[tenant_id,id],onDelete:Restrict,onUpdate:Restrict)
+  session SocialSession @relation(fields:[tenant_id,branch_id,session_id],references:[tenant_id,branch_id,id],onDelete:Restrict,onUpdate:Restrict)
+  source SocialAction @relation(fields:[tenant_id,session_id,hold_version],references:[tenant_id,session_id,version],onDelete:Restrict,onUpdate:Restrict)
+  actions BookingAction[]
+  @@id([tenant_id,id])
+  @@unique([tenant_id,source_event_id])
+  @@unique([tenant_id,session_id,hold_version])
+  @@index([tenant_id,branch_id,created_at,id],map:"social_booking_history")
+  @@map("social_bookings")
+}
+
+model BookingAction {
+  tenant_id String @db.Uuid
+  booking_id String @db.Uuid
+  version Int
+  action String
+  actor_id String @db.Uuid
+  actor_user String @db.Uuid
+  created_at DateTime @db.Timestamptz(6)
+  event_id String @db.Uuid
+  request_id String @db.Uuid
+  key_digest String
+  fingerprint String
+  price_digest String?
+  amount_minor BigInt?
+  currency String?
+  allocation_line_id String? @db.Uuid
+  receipt Json
+  booking SocialBooking @relation(fields:[tenant_id,booking_id],references:[tenant_id,id],onDelete:Restrict,onUpdate:Restrict)
+  actor WorkspaceMembership @relation(fields:[tenant_id,actor_id,actor_user],references:[tenantId,id,userId],onDelete:Restrict,onUpdate:Restrict)
+  event OutboxEvent @relation(fields:[tenant_id,event_id],references:[tenantId,eventId],onDelete:Restrict,onUpdate:Restrict)
+  @@id([tenant_id,booking_id,version])
+  @@unique([tenant_id,actor_id,key_digest])
+  @@unique([tenant_id,event_id])
+  @@unique([tenant_id,allocation_line_id])
+  @@unique([tenant_id,booking_id,action])
+  @@map("social_booking_actions")
 }

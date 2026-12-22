@@ -62,6 +62,9 @@ export class OwnerIdentity {
   get keys() { return this.options.keys; }
   get stagePasswordEnabled() { return this.stageGoogleOnly && this.options.stagePasswordEnabled === true; }
   get localPasswordEnabled() { return !this.stageGoogleOnly && this.options.localPasswordEnabled === true; }
+  get googleRedirectEnabled() {
+    return this.stageGoogleOnly || (this.localPasswordEnabled && this.options.google.origin === "https://accounts.google.com");
+  }
   get passwordEnabled() { return this.stagePasswordEnabled || this.localPasswordEnabled; }
   get stagePasswordLinkEnabled() { return this.stagePasswordEnabled && this.options.stagePasswordLinkEnabled === true; }
   get stageRolePilot() { return this.stageGoogleOnly && this.stagePasswordEnabled ? this.options.stageRolePilot : undefined; }
@@ -124,7 +127,7 @@ export class OwnerIdentity {
     if (code) {
       const context = unseal<{ nonce: string; verifier: string }>(this.keys.sealing, "google-flow", flow.sealed_context!);
       try {
-        result = await withDeadline(this.stageGoogleOnly ? 3500 : 2000,
+        result = await withDeadline(this.googleRedirectEnabled ? 3500 : 2000,
           signal => this.options.google.exchange({ code, state, ...context }, signal));
       } catch { /* Provider failure cannot authorize a session. */ }
     }
@@ -134,7 +137,7 @@ export class OwnerIdentity {
   private async consumeGoogleFlow(tx: Sql, id: string) {
     return single(await tx.query<Flow>(
       "UPDATE identity_flows SET status='COMPLETED',consumed_at=$2,sealed_context=NULL "
-      + "WHERE id=$1 AND status='EXCHANGING' AND expires_at>$2 RETURNING *", [id, this.now()],
+      + "WHERE id=$1 AND method='GOOGLE' AND status='EXCHANGING' AND expires_at>$2 RETURNING *", [id, this.now()],
     ));
   }
 
@@ -145,13 +148,13 @@ export class OwnerIdentity {
     return this.db.transaction(async (tx) => {
       const accepted = await this.consumeGoogleFlow(tx, flow.id);
       if (!accepted || !result || !/^[\x21-\x7e]{1,255}$/.test(result.subject)
-          || (this.stageGoogleOnly && !result.authoritativeEmail)) return;
-      if (!this.stageGoogleOnly && flow.purpose === "LOGIN") {
+          || (this.googleRedirectEnabled && !result.authoritativeEmail)) return;
+      if (!this.googleRedirectEnabled && flow.purpose === "LOGIN") {
         const identity = await this.lookupIdentity(tx, "GOOGLE", result.subject);
         return identity && this.signIn(tx, identity, flow, request);
       }
       const address = emailAddress(result.email);
-      if (this.stageGoogleOnly) {
+      if (this.googleRedirectEnabled) {
         const linked = await this.lookupIdentity(tx, "GOOGLE", result.subject);
         if (linked) return this.signIn(tx, linked, flow, request);
         if (flow.purpose === "REGISTER") {
@@ -302,7 +305,7 @@ export class OwnerIdentity {
       const pending = deliveryAllowed ? "PENDING" : "ABANDONED";
       if (deliveryAllowed) {
         await tx.query("UPDATE identity_flows SET status='ABANDONED',sealed_context=NULL "
-          + "WHERE method='EMAIL_OTP' AND purpose=$1 AND binding_digest=$2 AND address_digest=$3 AND status='PENDING'",
+          + "WHERE method='EMAIL_OTP' AND purpose=$1 AND binding_digest=$2 AND address_digest=$3 AND status IN ('PENDING','EXCHANGING')",
         [purpose, digest(binding), key]);
       }
       await tx.query(
@@ -389,28 +392,62 @@ export class OwnerIdentity {
     )));
   }
 
+  private async checkPasswordCode(tx: Sql, id: string, binding: string, code: string, signupOnly: boolean) {
+    const flow = single(await tx.query<Flow>("SELECT * FROM identity_flows WHERE id=$1 AND binding_digest=$2 "
+      + "AND method='EMAIL_OTP' AND purpose IN ('PASSWORD_REGISTER','PASSWORD_RESET') "
+      + "AND status='PENDING' AND attempts_left>0 AND expires_at>$3 FOR UPDATE", [id, digest(binding), this.now()]));
+    if (!flow?.sealed_context || !flow.address_digest || (signupOnly && flow.purpose !== "PASSWORD_REGISTER")) return;
+    if (!equal(flow.proof_digest, mac(this.keys.otp, id, flow.purpose, code))) {
+      await tx.query("UPDATE identity_flows SET attempts_left=attempts_left-1 WHERE id=$1", [id]);
+      return;
+    }
+    return flow;
+  }
+
+  async verifyPasswordSignup(id: string, code: string, binding: string) {
+    if (!this.passwordEnabled) return;
+    return this.db.transaction(async tx => {
+      const flow = await this.checkPasswordCode(tx, id, binding, code, true);
+      if (!flow) return;
+      const proof = randomProof();
+      // Replace the OTP under the same lock used by legacy finish. Neither route can reuse it.
+      await tx.query("UPDATE identity_flows SET status='EXCHANGING',proof_digest=$2,attempts_left=0,expires_at=$3 WHERE id=$1",
+        [id, digest(proof), new Date(+this.now() + lifetime)]);
+      return proof;
+    });
+  }
+
+  async completePasswordSignup(id: string, proof: string, binding: string, password: string, request: string) {
+    if (!this.passwordEnabled) return;
+    const verifier = await createPasswordVerifier(password);
+    return this.db.transaction(async tx => {
+      const flow = single(await tx.query<Flow>("SELECT * FROM identity_flows WHERE id=$1 AND binding_digest=$2 "
+        + "AND method='EMAIL_OTP' AND purpose='PASSWORD_REGISTER' AND status='EXCHANGING' "
+        + "AND proof_digest=$3 AND expires_at>$4 FOR UPDATE", [id, digest(binding), digest(proof), this.now()]));
+      if (!flow?.sealed_context) return;
+      return this.registerPassword(tx, flow, verifier, request);
+    });
+  }
+
+  private async registerPassword(tx: Sql, flow: Flow, verifier: Buffer, request: string) {
+    const email = unseal<string>(this.keys.sealing, "email-flow", flow.sealed_context!);
+    await tx.query("UPDATE identity_flows SET status='COMPLETED',consumed_at=$2,sealed_context=NULL WHERE id=$1",
+      [flow.id, this.now()]);
+    const result = await this.register(tx, "EMAIL_PASSWORD", undefined, email, request);
+    if (!result) return;
+    await tx.query("INSERT INTO owner_password_credentials(identity_id,verifier) VALUES ($1,$2)",
+      [result.session.identity_id, verifier]);
+    return result;
+  }
+
   async finishPassword(id: string, code: string, binding: string, password: string, request: string) {
     if (!this.passwordEnabled) return;
     const verifier = await createPasswordVerifier(password);
     return this.db.transaction(async tx => {
-      const now = this.now();
-      const flow = single(await tx.query<Flow>("SELECT * FROM identity_flows WHERE id=$1 AND binding_digest=$2 "
-        + "AND method='EMAIL_OTP' AND purpose IN ('PASSWORD_REGISTER','PASSWORD_RESET') "
-        + "AND status='PENDING' AND attempts_left>0 AND expires_at>$3 FOR UPDATE", [id, digest(binding), now]));
-      if (!flow?.sealed_context || !flow.address_digest) return;
-      if (!equal(flow.proof_digest, mac(this.keys.otp, id, flow.purpose, code))) {
-        await tx.query("UPDATE identity_flows SET attempts_left=attempts_left-1 WHERE id=$1", [id]);
-        return;
-      }
-      await tx.query("UPDATE identity_flows SET status='COMPLETED',consumed_at=$2,sealed_context=NULL WHERE id=$1", [id, now]);
-      if (flow.purpose === "PASSWORD_REGISTER") {
-        const email = unseal<string>(this.keys.sealing, "email-flow", flow.sealed_context);
-        const result = await this.register(tx, "EMAIL_PASSWORD", undefined, email, request);
-        if (!result) return;
-        await tx.query("INSERT INTO owner_password_credentials(identity_id,verifier) VALUES ($1,$2)",
-          [result.session.identity_id, verifier]);
-        return result;
-      }
+      const flow = await this.checkPasswordCode(tx, id, binding, code, false);
+      if (!flow) return;
+      if (flow.purpose === "PASSWORD_REGISTER") return this.registerPassword(tx, flow, verifier, request);
+      await tx.query("UPDATE identity_flows SET status='COMPLETED',consumed_at=$2,sealed_context=NULL WHERE id=$1", [id, this.now()]);
       const contact = single(await tx.query<KnownEmail>("SELECT id,user_id FROM user_verified_emails WHERE address_digest=$1", [flow.address_digest]));
       if (!contact) return;
       const identity = await this.lookupIdentity(tx, "EMAIL_PASSWORD", contact.id);

@@ -1,0 +1,3 @@
+.stock {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:var(--ads-space-3)}
+.stock div {display:grid;gap:var(--ads-space-1);border-top:1px solid var(--ads-border);padding-block:var(--ads-space-3)}
+.stock strong {font-size:1.25rem}

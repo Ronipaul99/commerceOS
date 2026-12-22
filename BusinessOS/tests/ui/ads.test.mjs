@@ -114,7 +114,9 @@ test("ADS 1.0 access screens and web shells use the approved theme and reflow", 
   page.on("pageerror", error => errors.push(error.message));
 
   // The browser exercises the real UI with local transport fixtures for stage-only responses.
-  let intent, passwordSends = 0;
+  let intent, passwordSends = 0, completed;
+  const setupId = randomUUID();
+  const googleIntents = [];
   await page.route("**/api/v1/auth/**", async route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/password/start")) {
@@ -122,6 +124,14 @@ test("ADS 1.0 access screens and web shells use the approved theme and reflow", 
       intent = route.request().postDataJSON().intent;
       if (passwordSends === 1) await setTimeout(1_200);
       return route.fulfill({ status: 202, json: { challengeId: randomUUID(), next: "ENTER_CODE" } });
+    }
+    if (path.endsWith("/google/start")) googleIntents.push(route.request().postDataJSON().intent);
+    if (path.endsWith("/password/verify") && route.request().postDataJSON().code === "123456") {
+      return route.fulfill({ json: { setupId, next: "SET_PASSWORD" } });
+    }
+    if (path.endsWith("/password/complete")) {
+      completed = route.request().postDataJSON();
+      return route.fulfill({ json: { next: "ACCOUNT" } });
     }
     if (path.endsWith("/google/outcome")) return route.fulfill({ json: { email: fixtureEmail } });
     if (path.endsWith("/password/finish")) return route.fulfill({ json: { next: "SIGN_IN" } });
@@ -141,6 +151,10 @@ test("ADS 1.0 access screens and web shells use the approved theme and reflow", 
   }));
   assert.equal(await page.getByRole("button", { name: "Continue with Google" }).count(), 1);
   assert.equal(await page.getByRole("button", { name: /Facebook|Apple/ }).count(), 0);
+  const google = page.getByRole("button", { name: "Continue with Google" });
+  await google.click();
+  await page.getByRole("button", { name: "Dismiss Google error" }).click();
+  assert.deepEqual(googleIntents, ["LOGIN"]);
   await page.setViewportSize({ width: 390, height: 900 });
   assert.ok((await submit.boundingBox()).height >= 44);
   assert.equal(await submit.evaluate(button => globalThis.getComputedStyle(button).transitionDuration), "0s, 0s, 0s");
@@ -220,6 +234,9 @@ test("ADS 1.0 access screens and web shells use the approved theme and reflow", 
 
   await page.goto(web + "/register");
   await verifyLayout(page, "register", 332);
+  await google.click();
+  await page.getByRole("button", { name: "Dismiss Google error" }).click();
+  assert.deepEqual(googleIntents, ["LOGIN", "REGISTER"]);
   const signupSteps = page.getByRole("list", { name: "Signup steps" });
   assert.equal(await signupSteps.count(), 0);
   await page.getByRole("textbox", { name: "Email address" }).fill(fixtureEmail);
@@ -234,16 +251,32 @@ test("ADS 1.0 access screens and web shells use the approved theme and reflow", 
   await page.getByRole("heading", { name: "Verify your email", exact: true }).waitFor();
   await page.clock.fastForward(300_001);
   await page.getByText("Code expired. Request a new one.").waitFor();
-  assert.ok(await page.getByRole("button", { name: "Continue to password", exact: true }).isDisabled());
+  const verifyOtp = page.getByRole("button", { name: "Verify OTP", exact: true });
+  assert.ok(await verifyOtp.isDisabled());
   assert.ok(await resend.isEnabled());
   await resend.click();
   await page.waitForFunction(() => globalThis.document.activeElement?.id === "owner-code");
+  await page.getByLabel("One-time code").fill("654321");
+  await verifyOtp.click();
+  await page.getByText("That verification code is invalid or expired.").waitFor();
+  assert.equal(await page.getByLabel("New password", { exact: true }).count(), 0);
   await page.getByLabel("One-time code").fill("123456");
-  await page.getByRole("button", { name: "Continue to password", exact: true }).click();
+  await verifyOtp.press("Enter");
   await page.getByRole("heading", { name: "Set your password" }).waitFor();
   assert.equal(await signupSteps.locator('[aria-current="step"]').textContent(), "Password");
   await page.getByLabel("Confirm password", { exact: true }).waitFor();
+  await page.waitForFunction(() => globalThis.document.activeElement?.id === "stage-password");
   await verifyLayout(page, "register-password", 332);
+  await page.getByLabel("New password", { exact: true }).fill("Synthetic-only-passphrase");
+  await page.getByLabel("Confirm password", { exact: true }).fill("Different-passphrase");
+  const create = page.getByRole("button", { name: "Create account", exact: true });
+  await create.click();
+  await page.getByText("Passwords don’t match.", { exact: true }).waitFor();
+  assert.equal(completed, undefined);
+  await page.getByLabel("Confirm password", { exact: true }).fill("Synthetic-only-passphrase");
+  await create.click();
+  await page.waitForURL(web + "/account");
+  assert.deepEqual(completed, { setupId, password: "Synthetic-only-passphrase" });
 
   await page.goto(web + "/sign-in?result=existing-account");
   await page.getByRole("heading", { name: "An account already exists" }).waitFor();
@@ -260,13 +293,18 @@ test("ADS 1.0 access screens and web shells use the approved theme and reflow", 
   }
   const local = await startApp(t, "business-web", {
     BUSINESSOS_STAGE_GOOGLE_AUTH: "0", BUSINESSOS_OWNER_AUTH_FIXTURE_UI: "1", BUSINESSOS_WORKSPACES_FIXTURE_UI: "1",
-    BUSINESSOS_LOCAL_PASSWORD_AUTH: "1", BUSINESSOS_LOCAL_PASSKEYS_OPTIONAL: "1",
+    BUSINESSOS_LOCAL_PASSWORD_AUTH: "1", BUSINESSOS_LOCAL_PASSKEYS_OPTIONAL: "1", BUSINESSOS_LOCAL_GOOGLE_AUTH: "1",
   });
   await page.unroute("**/api/v1/auth/**");
   await page.route("**/api/v1/auth/session", route => route.fulfill({ json: {
     state: "ACTIVE", assurance: "ELEVATED", csrfToken: "fixture-csrf",
     userId: randomUUID(), accessExpiresAt: new Date(Date.now() + 300_000).toISOString(),
   } }));
+  for (const path of ["/sign-in", "/register"]) {
+    await page.goto(local + path);
+    await google.waitFor();
+    await page.getByRole("textbox", { name: "Email address" }).waitFor();
+  }
   await page.goto(local + "/account");
   await page.getByRole("link", { name: "Your workspaces", exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: /passkey/i }).count(), 0);

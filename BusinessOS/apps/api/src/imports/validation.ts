@@ -1,3 +1,4 @@
+import { isMarketCurrency } from "../market-currency.js";
 import { fields, uuidPattern } from "./input.js";
 import type { Kind, Mapping, RowStatus } from "./input.js";
 import { formulaText } from "./sheet.js";
@@ -79,7 +80,8 @@ export function validatedSourceRows(kind: Kind, sheet: Sheet, mapping: Mapping, 
       if (draft.effectiveAt && !timestamp(draft.effectiveAt)) add("effectiveAt", "INVALID_TIMESTAMP");
     }
     const priceField = kind === "OPENING_STOCK" ? "unitCost" : "unitPrice";
-    const currency = authority?.currency;
+    const configured = authority?.currency;
+    const currency = configured && isMarketCurrency(configured.code, configured.exponent) ? configured : null;
     if (draft[priceField]) {
       if (!currency || draft.currency !== currency.code) add("currency", "CURRENCY_MISMATCH");
       else {

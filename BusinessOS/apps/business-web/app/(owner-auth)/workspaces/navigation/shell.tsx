@@ -20,7 +20,7 @@ import css from "./shell.module.css";
 const icons: IconName[] = ["workspace", "sales", "box", "wallet", "people", "chart", "settings"];
 const childIcons: Record<PageId,IconName> = {
   home:"workspace", products:"box", categories:"tags", inventory:"layers", holds:"hold", counts:"checklist",
-  adjustments:"settings", transfers:"truck", monitor:"pulse", team:"people", roles:"shield", profile:"building",
+  adjustments:"settings", transfers:"truck", monitor:"pulse", social:"pulse", bookings:"receipt", quotations:"receipt", enquiries:"receipt", customers:"people", suppliers:"building", purchases:"receipt", receipts:"truck", bills:"receipt", team:"people", roles:"shield", profile:"building",
   branches:"location", audit:"history", privacy:"lock", onboarding:"checklist", imports:"upload",
 };
 

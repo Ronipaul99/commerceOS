@@ -138,7 +138,7 @@ test("M03.04 scopes, schedules, discount authority, overrides, audit and reprice
     assert.equal(afterCutover.lines[0].unitMinor, "555");
     const proof = afterCutover.proof;
     await db.query("INSERT INTO pricing_policies(tenant_id,version,currency,exponent,rounding,authority,effective_from)"
-      + " VALUES($1,2,'USD',2,'HALF_EVEN','test-v1',now())", [a.tenantId]);
+      + " VALUES($1,2,'INR',2,'HALF_EVEN','test-v1',now())", [a.tenantId]);
     await quote({ ...input, priorProof: proof }).expect(409);
     await quote(input).expect(422);
     await send("put", path, { ...price, branchId: input.branchId, channelCode: input.channelCode,
@@ -148,5 +148,12 @@ test("M03.04 scopes, schedules, discount authority, overrides, audit and reprice
     await assert.rejects(reprice(missing.proof), cause => cause.getStatus() === 422);
     await assert.rejects(db.query("UPDATE prices SET sale_minor=1 WHERE tenant_id=$1 AND id=$2", [a.tenantId, first.priceId]),
       /Immutable pricing record/);
+    assert.deepEqual([missing.currency, missing.exponent], ["INR", 2]);
+    for (const [version, currency, exponent] of [[3, "USD", 2], [4, "INR", 3]]) {
+      await db.query("INSERT INTO pricing_policies(tenant_id,version,currency,exponent,rounding,authority,effective_from)"
+        + " VALUES($1,$2,$3,$4,'HALF_EVEN','test-v1',now())", [a.tenantId, version, currency, exponent]);
+      const blocked = await quote(input).expect(422);
+      assert.equal(blocked.body.details.field, "currency");
+    }
   });
 });

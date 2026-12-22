@@ -1,3 +1,4 @@
+import { isMarketCurrency } from "../market-currency.js";
 import { ForbiddenException, NotFoundException, ServiceUnavailableException, UnprocessableEntityException } from "@nestjs/common";
 import type { RequestContext } from "@businessos/execution-context";
 import { randomUUID } from "node:crypto";
@@ -44,6 +45,8 @@ export class PricingService {
     if (!rights) throw new ForbiddenException();
     if ((scope.branchId && !rights.branches.includes(scope.branchId))
       || (scope.channelCode && !rights.channels.includes(scope.channelCode))) throw new ForbiddenException();
+    if ((sale || write) && !isMarketCurrency(policy.currency, policy.exponent))
+      reject("currency", "New prices and quotes require INR with two decimal places.");
     return { tx, tenant, member, user, now, policy, rights, elevated };
   }
 
@@ -130,6 +133,12 @@ export class PricingService {
       replacement = row.evidence;
     }
     return { preview: this.quote(ctx, input, prices, replacement, overrideId), prices };
+  }
+
+  // Evaluate a quotation under the caller's transaction and existing pricing authority.
+  async quotation(tx: Sql, auth: Auth, body: unknown) {
+    const input = preview(body);
+    return (await this.priced(tx, await this.products.pricingOwner(tx, auth), input)).preview;
   }
 
   preview(auth: Auth, body: unknown) {

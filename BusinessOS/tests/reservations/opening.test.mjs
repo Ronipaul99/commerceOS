@@ -17,7 +17,7 @@ test("RES06-03 opening reversal respects hold history", {timeout:200000}, async 
       const stop=await startWorker();
       try {
         const header=["sku","locationRef","quantity","effectiveAt","unitCost","currency"];
-        const line=sku=>[sku,locationId,"1","2000-01-01T00:00:00Z","0.05","USD"].join(",");
+        const line=sku=>[sku,locationId,"1","2000-01-01T00:00:00Z","0.05","INR"].join(",");
         async function submit(sku,change=()=>{}) {
           const source=await createPreview(send,[line(sku),line("BAD")],header,"OPENING_STOCK",branchId);
           const selection=await review(send,source,"ELIGIBLE_ROWS_ONLY");
@@ -32,7 +32,7 @@ test("RES06-03 opening reversal respects hold history", {timeout:200000}, async 
         assert.equal(first.status.status,"COMMITTED_WITH_EXCLUSIONS",JSON.stringify(first.status));
         await service.process({tenant:a.tenantId,job:first.id,generation:1});
         assert.deepEqual((await db.query("SELECT variant_id,cost_minor,currency FROM stock_movements WHERE import_id=$1",[first.id])).rows,
-          [{variant_id:a.id,cost_minor:"5",currency:"USD"}]);
+          [{variant_id:a.id,cost_minor:"5",currency:"INR"}]);
         assert.equal((await db.query("SELECT count(*) FROM fixture_opening_movements")).rows[0].count,"0");
         const reverse=({path,status})=>send("post",path+"/reverse",{match:status.version,body:{reasonCode:"IMPORT_ERROR",acknowledged:true}});
         const held=(await hold(a,a.add()).expect(201)).body.reservation;

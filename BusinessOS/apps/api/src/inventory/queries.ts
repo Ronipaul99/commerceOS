@@ -78,7 +78,12 @@ export async function balances(tx: Sql, tenant: string, item: StockItem, config:
     WHERE l.tenant_id=$1 AND l.variant_id=$2 AND h.state IN ('PICKED','IN_TRANSIT','EXCEPTION','RECEIVED')
     GROUP BY h.source_location_id`,[tenant,item.id,config.unit,config.scale,item.onePiece,item.sku]);
   const picks = new Map(custody.rows.map(c=>[c.location_id,scaled(c.picked)]));
-  const total = custody.rows.reduce((sum,c)=>sum+scaled(c.outside),0n) + rows.reduce((sum,row) => sum + scaled(row.on_hand ?? "0"),0n)
+  // A physically isolated unique item remains in custody until its intake posts.
+  const isolated = item.onePiece ? (await tx.query<{qty:string}>(`SELECT coalesce(sum(d.quantity),0)::text AS qty
+    FROM receipt_dispositions d WHERE d.tenant_id=$1 AND d.variant_id=$2 AND NOT EXISTS
+    (SELECT 1 FROM adjustments a WHERE a.tenant_id=d.tenant_id AND a.source_type='INSPECTED_LINE'
+      AND a.source_ref=d.id::text AND a.status='POSTED')`,[tenant,item.id])).rows[0]!.qty : "0";
+  const total = scaled(isolated) + custody.rows.reduce((sum,c)=>sum+scaled(c.outside),0n) + rows.reduce((sum,row) => sum + scaled(row.on_hand ?? "0"),0n)
     + restrictions.rows.reduce((sum,row)=>sum+scaled(row.quarantine),0n);
   const reconciled = custody.rows.every(c=>c.valid && (scaled(c.picked)===0n || rows.some(r=>r.location_id===c.location_id))) && rows.every(r => r.matched && scaled(r.on_hand ?? "0")>=scaled(r.reserved)+scaled(r.allocated)
     +scaled(controls.get(r.location_id)?.damage ?? "0")+(picks.get(r.location_id)??0n))

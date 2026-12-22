@@ -1,3 +1,4 @@
+import { marketCurrency } from "../../apps/api/dist/market-currency.js";
 import { clearInterval, setInterval } from "node:timers";
 import { createHash, randomBytes } from "node:crypto";
 
@@ -20,8 +21,8 @@ async function readBindings(db) {
     const { rows: tenants } = await client.query("SELECT id FROM tenants");
     await client.query(`INSERT INTO pricing_policies
       (tenant_id, version, currency, exponent, rounding, treatment, authority, effective_from)
-      SELECT id, 1, 'USD', 2, 'HALF_EVEN', NULL, 'local-preview', now() FROM tenants
-      ON CONFLICT (tenant_id, version) DO NOTHING`);
+      SELECT id, 1, $1, $2, 'HALF_EVEN', NULL, 'local-preview', now() FROM tenants
+      ON CONFLICT (tenant_id, version) DO NOTHING`, [marketCurrency.code, marketCurrency.exponent]);
     const { rows: owners } = await client.query(`SELECT tenant_id, id FROM tenant_memberships
       WHERE kind = 'OWNER' AND status = 'ACTIVE' AND verified_at IS NOT NULL`);
     const { rows: stock } = await client.query(`SELECT v.tenant_id, v.id

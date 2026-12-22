@@ -90,5 +90,45 @@
   {
     "migration": "20261216000200_stock_monitor",
     "sha256": "9a61fd71fbdd5317b61709653bdf37b84854544030e4781fd3b441dfb137d389"
+  },
+  {
+    "migration": "20261222000100_suppliers",
+    "sha256": "619eccf9358e38a907b22f5946f66f0568c2518248a276fa984b2e177e437280"
+  },
+  {
+    "migration": "20261222000200_purchase_orders",
+    "sha256": "fe0ad3380c94dcee4fd3dd0c6065354b3cd5f7b8c69d284ab7fe83c11918f23d"
+  },
+  {
+    "migration": "20261222000300_goods_receipts",
+    "sha256": "924fe78cbfd1322ae0d0871b8d802ffd6369b0a7aab7d91f265a36539bd0bfb2"
+  },
+  {
+    "migration": "20261222000400_supplier_bills",
+    "sha256": "92c25e8ad9006efcb3c212daba11835a8b84d001308c7fb5d8d4432d8d76f476"
+  },
+  {
+    "migration": "20261223000100_customers",
+    "sha256": "14df675201cad8a07e32ba5d82291c2e21472860fd2c9259e3638edf4be2dced"
+  },
+  {
+    "migration": "20261223000200_customer_merge",
+    "sha256": "075158748899c0cd4278028e154cdf34ecee8b6fd4fc3842e72efdadc8ca2141"
+  },
+  {
+    "migration": "20261223000300_enquiries",
+    "sha256": "84d8b0dcc406d8b3deef4f445eb2c3b5409ef4aca0b541493cc45a2423326cc7"
+  },
+  {
+    "migration": "20261223000400_quotations",
+    "sha256": "cdbb6c729845cd02df6d1a8debf58386949b6f9b5bde22a7a0113272018c911b"
+  },
+  {
+    "migration": "20261223000500_social_sessions",
+    "sha256": "bb93e5dd4f27881b23552c623317fb5fd397aaf6f6471039ce9c75276288b5f6"
+  },
+  {
+    "migration": "20261223000600_social_bookings",
+    "sha256": "471ae7637edd53c4b2996fe2290e93893ad0acb653f8ee68f9c74045578f816f"
   }
 ]

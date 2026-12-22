@@ -6,7 +6,7 @@ import type { Sql } from "../owner-auth/types.js";
 import { decimal, amount, scaled } from "./model.js";
 import { ReservationAccess } from "./reservation-access.js";
 import type { Auth } from "./reservation-access.js";
-import type { Actor, Binding, Row } from "./reservation-model.js";
+import type { Actor, Binding, Line, Row } from "./reservation-model.js";
 import { clock, closed, fields, same } from "./reservation-model.js";
 import { ReservationJournal, snapshot } from "./reservation-journal.js";
 
@@ -21,13 +21,25 @@ export class Reservations extends ReservationAccess {
     const body = closed(input,["sourceId","quantity"]);
     const sourceId = identifier(body.sourceId,"sourceId",true);
     if (typeof body.quantity!=="string") invalid("quantity");
-    return this.scoped(auth,true,async(tx,actor)=>{
-      const tenant = actor.tenantId;
-      const line = this.line(tenant,sourceId,actor,"hold");
+    return this.scoped(auth,true,(tx,actor)=>this.place(tx,actor,
+      this.line(actor.tenantId,sourceId,actor,"hold"),body.quantity,key,request));
+  }
+
+  // Called only after session authority is locked. A new entry needs its own inventory source.
+  sessionHold(tx:Sql,actor:Actor,position:{branchId:string;locationId:string;variantId:string},
+    eventId:string,quantity:string,request:string) {
+    if (!actor.owner || !actor.elevated || !this.policy.enabled(actor.tenantId)) throw new ForbiddenException();
+    const line=this.lines(actor.tenantId,actor).find(l=>same(l,position));
+    if (!line) throw new NotFoundException();
+    return this.place(tx,actor,{...line,sourceId:eventId},quantity,"session/"+eventId,request);
+  }
+
+  private async place(tx:Sql,actor:Actor,line:Line,value:unknown,key:string,request:string) {
+      const tenant=actor.tenantId, sourceId=line.sourceId;
       const {branchId,locationId,variantId} = line;
       const item = await this.position(tx,tenant,line,true);
       const {unit,scale} = this.ledger.unit(tenant,item);
-      const requested = amount(body.quantity,scale), quantity = decimal(requested);
+      const requested = amount(value,scale), quantity = decimal(requested);
       const journal = new ReservationJournal(this.ledger,tx,tenant);
       const command = journal.command(key,["ACTIVE",sourceId,branchId,locationId,variantId,quantity],actor);
       const prior = await journal.replay(command);
@@ -53,7 +65,28 @@ export class Reservations extends ReservationAccess {
       if (availability.available===null) return mismatch();
       const reservation = await journal.append(rows[0],at,"CREATED",command,request,availability);
       return {reservation,availability};
-    });
+  }
+
+  // The caller already holds the workspace and booking locks. Reuse the same
+  // position-first lock order and terminal journal as direct cancellation.
+  async bookingPosition(tx:Sql,tenant:string,id:string,actor:Actor) {
+    if (!actor.owner || !actor.elevated || actor.tenantId!==tenant) throw new ForbiddenException();
+    const initial=await this.find(tx,tenant,id,actor);
+    const line=await this.existingLine(tx,tenant,initial,actor,"release");
+    if (!same(initial,line)) throw new NotFoundException();
+    const item=await this.position(tx,tenant,line,true);
+    const row=await this.find(tx,tenant,id,actor,true);
+    const at=await clock(tx);
+    if(row.state==="ACTIVE" && at>=row.expiresAt){
+      await new ReservationJournal(this.ledger,tx,tenant).expire(row,at);
+      return null;
+    }
+    return {row,item,line};
+  }
+
+  cancelBooking(tx:Sql,actor:Actor,id:string,expected:number,key:string,request:string) {
+    if (!actor.owner || !actor.elevated) throw new ForbiddenException();
+    return this.finish(tx,actor.tenantId,id,expected,key,request,{actor,reason:"CANCELLED"});
   }
 
   async release(auth: Auth, target: string, input: unknown, key: string, request: string) {
@@ -82,14 +115,15 @@ export class Reservations extends ReservationAccess {
     if (!key || !this.policy.enabled(tenant) || !(await tx.query(
       "SELECT id FROM tenants WHERE id=$1 AND status='ACTIVE' FOR UPDATE",[tenant])).rows.length
       || !await this.policy.authorize(tx,caller,binding,reason)) throw new ForbiddenException();
-    return this.finish(tx,tenant,id,version(expectedVersion),key,randomUUID(),{reason,binding});
+    const trustedSource=reason==="CONVERTED" && this.policy.bookingGrant?.(tx,caller,binding)===true;
+    return this.finish(tx,tenant,id,version(expectedVersion),key,randomUUID(),{reason,binding,trustedSource});
   }
 
   private async finish(tx: Sql, tenant: string, id: string, expected: number, key: string, request: string,
-    intent: {actor: Actor; reason:"CANCELLED"} | {binding: Binding; reason:"CONVERTED"|"PAYMENT_FAILED"}) {
+    intent: {actor: Actor; reason:"CANCELLED"} | {binding: Binding; trustedSource:boolean; reason:"CONVERTED"|"PAYMENT_FAILED"}) {
     const actor = "actor" in intent ? intent.actor : undefined;
     const initial = await this.find(tx,tenant,id,actor);
-    const line = this.line(tenant,initial.sourceId,actor,"release");
+    const line = await this.existingLine(tx,tenant,initial,actor,"release","binding" in intent && intent.trustedSource);
     if (!same(initial,line)) throw new NotFoundException();
     const item = await this.position(tx,tenant,line,true);
     const row = await this.find(tx,tenant,id,actor,true);

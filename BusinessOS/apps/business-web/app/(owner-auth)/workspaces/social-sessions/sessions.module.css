@@ -1,0 +1,7 @@
+.stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:var(--ads-space-2)}
+.stats span {display:flex;gap:var(--ads-space-2);align-items:baseline}
+.entry {display:grid;min-width:0;gap:var(--ads-space-2);border-top:1px solid var(--ads-border);padding-top:var(--ads-space-3)}
+.more summary {cursor:pointer;min-height:2.75rem;align-content:center;font-weight:600}
+.more[open] > * + * {margin-top:var(--ads-space-3)}
+.queue {display:flex;flex-wrap:wrap;gap:var(--ads-space-2)}
+.queue button {max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px}

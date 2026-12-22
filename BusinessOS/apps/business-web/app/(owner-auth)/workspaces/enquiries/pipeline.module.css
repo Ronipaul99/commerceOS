@@ -1,0 +1,10 @@
+.board {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ads-space-4);align-items:start}
+.lane,.tile {display:grid;gap:var(--ads-space-3);min-width:0}
+.lane {padding:var(--ads-space-3);border:1px solid var(--ads-border);border-radius:var(--ads-radius-panel)}
+.tile {border:1px solid var(--ads-border);border-radius:var(--ads-radius-card);background:var(--ads-surface);padding:var(--ads-space-3)}
+.line {display:grid;grid-template-columns:1.3fr 1fr 1.1fr auto;align-items:center;gap:var(--ads-space-3);padding-block:var(--ads-space-3);border-block-start:1px solid var(--ads-border)}
+.event {border-block-start:1px solid var(--ads-border);padding-block-start:var(--ads-space-3);display:grid;gap:var(--ads-space-2)}
+.event img {width:100%;max-width:22rem;height:auto;border-radius:var(--ads-radius-card)}
+.fit {min-width:0;max-width:100%}
+@media(max-width:1000px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.line{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.board,.line{grid-template-columns:minmax(0,1fr)}.tile button,.line button{min-height:44px}}

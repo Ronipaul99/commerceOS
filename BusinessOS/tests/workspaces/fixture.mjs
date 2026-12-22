@@ -58,7 +58,7 @@ export async function seedWorkspaceSession(db, identity, key, userId, elevated) 
   };
 }
 
-export async function withWorkspaceFixture({ origin, probes = [], testUpgrade = false, branchPolicy, rolePolicy,
+export async function withWorkspaceFixture({ origin, localPasswordEnabled = false, google, supplierAccess, purchasePolicy, receiptPolicy, billPolicy, customerPolicy, customerMergePolicy, enquiryPolicy, quotationPolicy, socialPolicy, bookingPolicy, bookingUpgrade = false, probes = [], testUpgrade = false, branchPolicy, rolePolicy,
   profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy, merchantExportPolicy, catalogPolicy, productPolicy, mediaPolicy, pricing, inventory }, run) {
   const nodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "test";
@@ -87,28 +87,35 @@ export async function withWorkspaceFixture({ origin, probes = [], testUpgrade = 
           const fresh = await provision();
           await migrate(fresh);
           await verifySchema(fresh);
+        } else if (bookingUpgrade) {
+          upgradeFiles = await mkdtemp(join(tmpdir(), "businessos-m0410-"));
+          const folders = (await readdir(new URL("../../packages/database/fixtures/migrations/", import.meta.url), { withFileTypes: true }))
+            .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
+          const prior = folders.indexOf("20261223000600_social_bookings");
+          assert.ok(prior > 0);
+          await migrate(fixture, await stageMigrations(join(upgradeFiles, "previous"), prior));
         } else {
           await migrate(fixture);
         }
-        await verifySchema(fixture);
+        if (!bookingUpgrade) await verifySchema(fixture);
         const keys = Object.fromEntries(["jwt", "csrf", "otp", "lookup", "sealing"].map(name => [name, randomBytes(32)]));
         const ensureAvailable = () => {
           if (unavailable) throw Object.assign(new Error("fixture database offline"), { code: "ECONNREFUSED" });
         };
         const result = await createSyntheticWorkspaceApi({
-          origin, keys, throttle: async () => true,
+          origin, keys, localPasswordEnabled, localPasskeysOptional: localPasswordEnabled, throttle: async () => true,
           database: {
             async query(...args) { if (unavailable === true) ensureAvailable(); return dbPort.query(...args); },
             async transaction(...args) { ensureAvailable(); return dbPort.transaction(...args); },
           },
-          google: {
+          google: google ?? {
             origin: "https://identity.example.test",
             start: () => { throw new Error("This fixture starts with a verified owner session."); },
             exchange: async () => undefined,
           },
           passkeys: { register: async () => undefined, verify: async () => undefined },
         }, probes, branchPolicy, rolePolicy, profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy, merchantExportPolicy,
-        catalogPolicy, productPolicy, mediaPolicy, pricing, inventory);
+        catalogPolicy, productPolicy, mediaPolicy, pricing, inventory, supplierAccess, purchasePolicy, receiptPolicy, billPolicy, customerPolicy, customerMergePolicy, enquiryPolicy, quotationPolicy, socialPolicy, bookingPolicy);
         app = result.app;
         await app.listen(0, "127.0.0.1");
         await run({

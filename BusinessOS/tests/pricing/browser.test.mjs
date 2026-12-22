@@ -24,7 +24,7 @@ test("M03.04 Owner pricing, conflict recovery, discount and override", { timeout
     await button("Open Clay bowl").click();
     await button("Pricing").click();
     await text("No price set for this scope.").waitFor();
-    const amount = field("Selling price (USD)");
+    const amount = field("Selling price (INR)");
     await amount.fill("5.011");
     await field("Reason for change").fill("New price");
     await button("Save price").press("Enter");
@@ -39,15 +39,15 @@ test("M03.04 Owner pricing, conflict recovery, discount and override", { timeout
     await text("Manual discount").click();
     await field("Discount value").fill("0.02");
     await button("Preview price").click();
-    await text("USD 10.02").waitFor();
-    await text("USD 10.00").waitFor();
+    await text("INR 10.02").waitFor();
+    await text("INR 10.00").waitFor();
     await field("Discount value").fill("");
     await button("Preview price").click();
     await text("Override unit price").click();
     await field("Replacement price").fill("4.50");
     await field("Override reason").fill("Authorized adjustment");
     await confirm("Confirm override");
-    await text("USD 9.02").waitFor();
+    await text("INR 9.02").waitFor();
     await text("Manual discount").click();
     await text("Price history").click();
     await text("Changed by you").waitFor();
@@ -68,7 +68,7 @@ test("M03.04 Owner pricing, conflict recovery, discount and override", { timeout
     await page.getByRole("alert").filter({ hasText: "Pricing changed" }).waitFor();
     assert.equal(await amount.inputValue(), "7.00");
     await confirm("Reload prices");
-    await page.getByText(/Current price USD 8.00/).waitFor();
+    await page.getByText(/Current price INR 8.00/).waitFor();
     t.diagnostic("Owner price creation, two previews, approved override, history, conflict recovery and seven viewport widths.");
   });
 });

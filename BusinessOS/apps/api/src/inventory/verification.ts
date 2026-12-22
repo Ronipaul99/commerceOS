@@ -7,7 +7,7 @@ import type { Database } from "../owner-auth/types.js";
 // Synthetic only. BullMQ carries a signed reference. PostgreSQL owns delivery state.
 export class StockVerification {
   constructor(private readonly db: Database, private readonly enabled: (tenant: string) => boolean,
-    private readonly consumer: "monitor-verification"|"transfer-verification"|"count-verification"|"adjustment-verification"|"inventory-verification"|"reservation-verification" = "inventory-verification") {}
+    private readonly consumer: "booking-verification"|"social-verification"|"quotation-verification"|"enquiry-verification"|"customer-verification"|"bill-verification"|"receipt-verification"|"purchase-verification"|"monitor-verification"|"transfer-verification"|"count-verification"|"adjustment-verification"|"inventory-verification"|"reservation-verification" = "inventory-verification") {}
 
   async expire() {
     const failed = await this.db.query(`WITH exhausted AS (
@@ -31,10 +31,12 @@ export class StockVerification {
     return rows;
   }
 
+  protected verificationQuery():string|undefined { return undefined; }
+
   async process({ tenant,job,generation }: PreviewClaim) {
     if (!this.enabled(tenant)) return;
     await this.db.transaction(async tx=>{
-      const verified = await tx.query(this.consumer==="monitor-verification" ? `SELECT e.event_id FROM outbox_events e
+      const verified = await tx.query(this.verificationQuery() ?? (this.consumer==="monitor-verification" ? `SELECT e.event_id FROM outbox_events e
         JOIN stock_monitor_facts f ON f.tenant_id=e.tenant_id AND f.event_id=e.event_id
         JOIN stock_monitors s ON s.tenant_id=f.tenant_id AND s.id=f.monitor_id
         WHERE e.tenant_id=$1 AND e.event_id=$2 AND e.generation=$3 AND e.consumer='monitor-verification'
@@ -82,7 +84,7 @@ export class StockVerification {
           AND e.aggregate_type='STOCK_POSITION' AND e.aggregate_id=b.id AND e.aggregate_version=m.version
           AND e.payload=jsonb_build_object('movementId',m.id,'variantId',m.variant_id,'locationId',m.location_id,
             'operation',m.operation,'signedQuantity',trim_scale(m.signed_quantity)::text,'unit',m.unit)
-        FOR UPDATE OF e`,[tenant,job,generation]);
+        FOR UPDATE OF e`),[tenant,job,generation]);
       if (!verified.rows.length) return;
       await tx.query(`INSERT INTO inbox_dedupes(consumer,event_id,tenant_id,effect_ref)
         SELECT consumer,event_id,tenant_id,causation_id FROM outbox_events WHERE tenant_id=$1 AND event_id=$2

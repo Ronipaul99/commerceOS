@@ -19,6 +19,7 @@ const googleCookie = "__Host-businessos-google";
 const googleOutcomeCookie = "__Host-businessos-google-outcome";
 const googleOutcomePurpose = "google-existing-account";
 const googleOutcomeLifetime = 120;
+const setupCookie = "__Host-businessos-setup";
 const proofCookie = "__Host-businessos-proof";
 const linkGoogleCookie = "__Host-businessos-link-google";
 const linkProofCookie = "__Host-businessos-link-proof";
@@ -85,7 +86,7 @@ function finish(res: ServerResponse, session: { access: string; refresh: string 
 }
 function clear(res: ServerResponse) {
   set(res, cookieHeader(sessionCookieName), cookieHeader(refreshCookie), cookieHeader(proofCookie),
-    cookieHeader(linkGoogleCookie), cookieHeader(linkProofCookie), cookieHeader(googleOutcomeCookie));
+    cookieHeader(setupCookie), cookieHeader(linkGoogleCookie), cookieHeader(linkProofCookie), cookieHeader(googleOutcomeCookie));
 }
 function redirect(res: ServerResponse, location: string) {
   res.statusCode = 303;
@@ -163,19 +164,20 @@ export class OwnerAuthController {
   @Post("google/start")
   async googleStart(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
     this.write(req);
+    if (this.identity.localPasswordEnabled && !this.identity.googleRedirectEnabled) throw new NotFoundException();
     await this.limit(req, "google-start", 20);
     const intent = fields(body, "intent").intent;
     if (intent !== "REGISTER" && intent !== "LOGIN") throw new BadRequestException();
     const binding = randomProof();
     const authorizationUrl = await this.identity.startGoogle(intent, binding);
-    set(res, cookieHeader(googleCookie, binding, 300, this.identity.stageGoogleOnly ? "Lax" : "None"));
+    set(res, cookieHeader(googleCookie, binding, 300, this.identity.googleRedirectEnabled ? "Lax" : "None"));
     if (this.identity.stageGoogleOnly) set(res, cookieHeader(googleOutcomeCookie));
     return { authorizationUrl };
   }
 
   @Post("google/callback")
   async googleCallback(@Body() body: unknown, @Req() req: ContractRequest, @Res() res: ServerResponse) {
-    this.requireSynthetic();
+    if (this.identity.googleRedirectEnabled) throw new NotFoundException();
     this.write(req, this.identity.options.google.origin, "application/x-www-form-urlencoded");
     await this.limit(req, "google-finish", 30);
     const binding = cookie(req, googleCookie);
@@ -198,7 +200,7 @@ export class OwnerAuthController {
 
   @Get("google/callback")
   async stageGoogleCallback(@Req() req: ContractRequest, @Res() res: ServerResponse) {
-    if (!this.identity.stageGoogleOnly) throw new NotFoundException();
+    if (!this.identity.googleRedirectEnabled) throw new NotFoundException();
     this.boundary(req);
     await this.limit(req, "google-finish", 30);
     const raw = req.url ?? "";
@@ -239,7 +241,8 @@ export class OwnerAuthController {
       redirect(res, "/sign-in?result=existing-account");
     } else if (result && typeof result === "object" && "session" in result) {
       finish(res, result);
-      redirect(res, "/account");
+      redirect(res, this.identity.localPasswordEnabled && this.identity.elevated(result.session)
+        ? "/workspaces?entry=setup" : "/account");
     } else redirect(res, "/sign-in?result=retry");
   }
 
@@ -288,6 +291,36 @@ export class OwnerAuthController {
     if (intent !== "REGISTER" && intent !== "RESET") throw new BadRequestException();
     return this.identity.startEmail(intent === "REGISTER" ? "PASSWORD_REGISTER" : "PASSWORD_RESET",
       emailAddress(string(email, /^.{3,254}$/)).toLowerCase(), this.binding(req, res));
+  }
+
+  @Post("password/verify")
+  @HttpCode(200)
+  async passwordVerify(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.passwordBoundary(req);
+    await this.limit(req, "password-verify", 15);
+    const { challengeId, code } = fields(body, "challengeId", "code");
+    const setupId = string(challengeId, uuid);
+    const binding = this.binding(req);
+    const proof = await this.identity.verifyPasswordSignup(setupId, string(code, /^\d{6}$/), binding);
+    if (!proof) throw unauthorized();
+    set(res, cookieHeader(proofCookie, binding, 300), cookieHeader(setupCookie, proof, 300, "Strict"));
+    return { setupId, next: "SET_PASSWORD" };
+  }
+
+  @Post("password/complete")
+  @HttpCode(200)
+  async passwordComplete(@Body() body: unknown, @Req() req: ContractRequest, @Res({ passthrough: true }) res: ServerResponse) {
+    this.passwordBoundary(req);
+    await this.limit(req, "password-finish", 15);
+    const { setupId, password } = fields(body, "setupId", "password");
+    const proof = cookie(req, setupCookie);
+    if (!proof || !opaque.test(proof)) throw unauthorized();
+    const result = await this.identity.completePasswordSignup(string(setupId, uuid), proof,
+      this.binding(req), passwordInput(password, true), randomUUID());
+    if (!result) throw unauthorized();
+    set(res, cookieHeader(proofCookie), cookieHeader(setupCookie));
+    finish(res, result);
+    return { next: "ACCOUNT" };
   }
 
   @Post("password/finish")

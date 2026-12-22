@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
+import { localGoogle, localGoogleOrigin } from "../../apps/api/dist/owner-auth/google-stage-provider.js";
 import { createSyntheticWorkspaceApi } from "../../apps/api/dist/workspaces/synthetic.js";
 import { deliverOwnerEmail, scheduleOwnerEmail } from "../../apps/api/dist/owner-auth/delivery.js";
 import { startStaffDelivery } from "../../apps/api/dist/employees/delivery.js";
@@ -34,6 +35,15 @@ import {
   TransferVerification, startAdjustmentVerification, startCountVerification, startMonitorVerification,
   startReservationVerification, startStockVerification, startTransferVerification,
 } from "../../apps/api/dist/inventory/verification.js";
+import { BookingVerification, startBookingVerification } from "../../apps/api/dist/social-bookings/verification.js";
+import { SocialVerification, startSocialVerification } from "../../apps/api/dist/social-sessions/verification.js";
+import { QuotationVerification, startQuotationVerification } from "../../apps/api/dist/quotations/verification.js";
+import { EnquiryVerification, startEnquiryVerification } from "../../apps/api/dist/enquiries/verification.js";
+import { CustomerVerification, startCustomerVerification } from "../../apps/api/dist/customers/verification.js";
+import { BillVerification, startBillVerification } from "../../apps/api/dist/supplier-bills/verification.js";
+import { ReceiptVerification, startReceiptVerification } from "../../apps/api/dist/goods-receipts/verification.js";
+import { PurchaseVerification, startPurchaseVerification } from "../../apps/api/dist/purchase-orders/verification.js";
+import { marketCurrency } from "../../apps/api/dist/market-currency.js";
 import { createLocalPolicies } from "./policies.mjs";
 
 const smoke = process.argv.includes("--check");
@@ -43,6 +53,23 @@ const requirePasskey = process.argv.includes("--require-passkey");
 let testTimeOffset = smoke ? -301_000 : 0;
 const previewNow = () => new Date(Date.now() + testTimeOffset);
 const run = promisify(execFile);
+// Optional local-only credentials stay in this process. Do not pass them to Next or the browser.
+const googleConfig = process.env.BUSINESSOS_LOCAL_GOOGLE_CONFIG;
+async function configuredGoogle(path) {
+  let config;
+  try {
+    config = JSON.parse(await readFile(path, "utf8"));
+  } catch {
+    // Parser diagnostics can include fragments of the client secret.
+    return undefined;
+  }
+  if (![config?.clientId, config?.clientSecret, config?.allowedGmail].every(value => typeof value === "string")) {
+    throw new Error("Local Google configuration requires clientId, clientSecret and allowedGmail.");
+  }
+  return localGoogle(config.clientId, config.clientSecret, config.allowedGmail);
+}
+const google = googleConfig ? await configuredGoogle(googleConfig) : undefined;
+if (googleConfig && !google) throw new Error("Cannot read local Google configuration. Check the JSON file.");
 const localEnvironment = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
   !/^DOCKER_(HOST|CONTEXT|TLS_VERIFY|CERT_PATH)$/i.test(name)));
 const dockerCall = (args, env = localEnvironment) => run("docker", args, { env, timeout: 180_000, windowsHide: true });
@@ -109,7 +136,18 @@ async function checkPasswordFlow(origin, cert) {
 
   const signIn = await request("/sign-in");
   assert.match(signIn.body, /<input[^>]+type="password"/, "The local sign-in form renders a password field");
-  assert.doesNotMatch(signIn.body, /Continue with Google/, "The local instance uses email and password");
+  for (const screen of [signIn, await request("/register")]) {
+    assert.equal(screen.body.includes("Continue with Google"), Boolean(google));
+  }
+  if (google) {
+    const start = await post("google/start", { intent: "REGISTER" });
+    assert.equal(start.status, 201);
+    const url = new URL(JSON.parse(start.body).authorizationUrl);
+    assert.equal(url.origin, "https://accounts.google.com");
+    assert.equal(url.searchParams.get("redirect_uri"), origin + "/api/v1/auth/google/callback");
+  } else {
+    assert.equal((await post("google/start", { intent: "REGISTER" })).status, 404);
+  }
   assert.equal((await post("email/start", { intent: "REGISTER", email })).status, 404);
   assert.equal((await post("email/start", { intent: "LOGIN", email })).status, 404);
   assert.equal((await auth("password/start", { json: { intent: "REGISTER", email },
@@ -125,12 +163,21 @@ async function checkPasswordFlow(origin, cert) {
   }
 
   const registration = await challenge("REGISTER");
-  const signup = { challengeId: registration.id, code: registration.code, password };
-  assert.equal((await post("password/finish", signup)).status, 401, "Registration proof is browser-bound");
-  const created = await post("password/finish", signup, registration.proof);
-  assert.equal(created.status, 200, "Sign-up accepts the verification code and new password");
+  const signup = { challengeId: registration.id, code: registration.code };
+  assert.equal((await post("password/verify", signup)).status, 401, "Code is browser-bound");
+  const verified = await post("password/verify", signup, registration.proof);
+  assert.equal(verified.status, 200);
+  assert.equal(JSON.parse(verified.body).next, "SET_PASSWORD");
+  assert.ok(!verified.cookies.some(value => value.startsWith("__Host-businessos-session=")));
+  assert.equal((await post("password/verify", signup, registration.proof)).status, 401, "Code is single use");
+  const setup = { setupId: JSON.parse(verified.body).setupId, password };
+  const proof = registration.proof + "; " + browserCookie(verified, "__Host-businessos-setup");
+  assert.equal((await post("password/complete", setup, registration.proof)).status, 401);
+  const created = await post("password/complete", setup, proof);
+  assert.equal(created.status, 200);
   assert.equal(JSON.parse(created.body).next, "ACCOUNT");
-  assert.equal((await post("password/finish", signup, registration.proof)).status, 401, "Code can only be used once");
+  assert.match(browserCookie(created, "__Host-businessos-session"), /^__Host-businessos-session=[\w-]+\.[\w-]+\.[\w-]+$/);
+  assert.equal((await post("password/complete", setup, proof)).status, 401, "Setup is single use");
   const login = await post("password/login", { email, password });
   assert.equal(login.status, 200);
   const session = browserCookie(login, "__Host-businessos-session");
@@ -205,8 +252,8 @@ function passkeysFor(origin) {
   };
 }
 
-async function listen(server) {
-  server.listen(0, "127.0.0.1");
+async function listen(server, port = 0) {
+  server.listen(port, "127.0.0.1");
   await once(server, "listening");
   return server.address().port;
 }
@@ -254,11 +301,12 @@ try {
   await close(reservation);
   const flags = ["OWNER_AUTH", "WORKSPACES", "BRANCH_SETTINGS", "ROLE_ADMIN", "PROFILE", "ONBOARDING", "IMPORTS", "IMPORT_COMMIT",
     "EMPLOYEES", "AUDIT_HISTORY", "MERCHANT_EXPORT", "CATALOG_TAXONOMY", "CATALOG_PRODUCTS", "CATALOG_MEDIA",
-    "PRICING", "INVENTORY", "RESERVATIONS", "ADJUSTMENTS", "COUNTS", "TRANSFERS", "STOCK_MONITOR"];
+    "PRICING", "INVENTORY", "RESERVATIONS", "ADJUSTMENTS", "COUNTS", "TRANSFERS", "STOCK_MONITOR", "SUPPLIERS", "PURCHASE_ORDERS", "GOODS_RECEIPTS", "SUPPLIER_BILLS", "CUSTOMERS", "ENQUIRIES", "QUOTATIONS", "SOCIAL_SESSIONS", "SOCIAL_BOOKINGS"];
   next = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(webPort)], {
     cwd: join(files, "../../apps/business-web"), windowsHide: true, stdio: ["ignore", "inherit", "inherit"],
     env: { ...process.env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", BUSINESSOS_STAGE_GOOGLE_AUTH: "0",
       BUSINESSOS_STAGE_PASSWORD_AUTH: "0", BUSINESSOS_STAGE_ROLE_PILOT: "0", BUSINESSOS_STAGE_PASSWORD_LINK: "0",
+      BUSINESSOS_LOCAL_GOOGLE_AUTH: google ? "1" : "0",
       BUSINESSOS_LOCAL_PASSWORD_AUTH: "1", BUSINESSOS_LOCAL_PASSKEYS_OPTIONAL: requirePasskey ? "0" : "1",
       ...Object.fromEntries(flags.map(flag => [`BUSINESSOS_${flag}_FIXTURE_UI`, "1"])) },
   });
@@ -288,7 +336,7 @@ try {
     res.on("close", () => { if (!res.writableEnded) upstream.destroy(); });
     req.pipe(upstream);
   });
-  origin = "https://localhost:" + await listen(proxy);
+  origin = "https://localhost:" + await listen(proxy, google ? Number(new URL(localGoogleOrigin).port) : 0);
 
   const { Queue, Worker } = createRequire(new URL("../../apps/worker/package.json", import.meta.url))("bullmq");
   const connection = { host: "127.0.0.1", port: Number(redis.address.split(":").at(-1)), maxRetriesPerRequest: 1 };
@@ -329,7 +377,7 @@ try {
             [scope.tenantId, kind]);
           const { rows: contacts } = await tx.query(`SELECT normal_key FROM fixture_import_entities
             WHERE tenant_id=$1 AND namespace=$2 AND NOT archived`, [scope.tenantId, kind]);
-          return authority({ locations: new Set(rows.map(row => row.id)), skus: new Set(catalog.map(row => row.sku)),
+          return authority({ currency: marketCurrency, locations: new Set(rows.map(row => row.id)), skus: new Set(catalog.map(row => row.sku)),
             skuQuantityScales: new Map(catalog.map(row => [row.sku, row.scale])),
             contactReferences: new Set(contacts.map(row => row.normal_key)) });
         },
@@ -368,7 +416,7 @@ try {
           const result = await driver.multi().incr(key).expire(key, window, "NX").exec();
           return !!result && result.every(([error]) => error === null) && Number(result[0][1]) <= limit;
         },
-        google: {
+        google: google ?? {
           origin: "https://local-provider-disabled.invalid",
           start: () => { throw new Error("Use email registration and the local inbox."); },
           exchange: async () => undefined,
@@ -377,7 +425,10 @@ try {
       { entitled: allowed }, { capture: allowed, read: allowed, export: allowed },
       { exportAllowed: allowed, privacyAllowed: allowed, customerNames: () => false, assess: async () => undefined,
         artifactKey: randomBytes(32), proofKey: randomBytes(32) },
-      catalog.catalogPolicy, catalog.productPolicy, catalog.mediaPolicy, policies.pricing, policies.inventory);
+      catalog.catalogPolicy, catalog.productPolicy, catalog.mediaPolicy, policies.pricing, policies.inventory, allowed, {
+        unitFor: policies.inventory.unitFor,
+        authorize: () => ({ version: 1, canApprove: true, reviewFromMinor: null }),
+      }, allowed, allowed, allowed, allowed, allowed, allowed, allowed, {enabled:allowed,destination:allowed});
       app = composition.app;
       const identity = composition.identity;
       appIdentity = identity;
@@ -404,6 +455,14 @@ try {
         [StockVerification, startStockVerification], [ReservationVerification, startReservationVerification],
         [AdjustmentVerification, startAdjustmentVerification], [CountVerification, startCountVerification],
         [TransferVerification, startTransferVerification], [MonitorVerification, startMonitorVerification],
+        [PurchaseVerification, startPurchaseVerification],
+        [BillVerification, startBillVerification],
+        [CustomerVerification, startCustomerVerification],
+        [EnquiryVerification, startEnquiryVerification],
+        [QuotationVerification, startQuotationVerification],
+        [SocialVerification, startSocialVerification],
+        [BookingVerification, startBookingVerification],
+        [ReceiptVerification, startReceiptVerification],
       ]) {
         workerStops.push(await start(app.get(service), workerConnection, prefix, workerKey));
       }
@@ -432,13 +491,20 @@ try {
       assert.equal(await verify(inboxPath), 200);
       assert.equal(await verify("/api/v1/auth/session"), 401);
       const pages = ["/sign-in", "/recover", "/account", "/workspaces", ...[
-        "branches", "roles", "profile", "onboarding", "imports", "imports/commit?job=" + randomUUID(), "team", "audit-history",
+        "suppliers", "purchase-orders", "goods-receipts", "supplier-bills", "customers", "enquiries", "quotations", "social-sessions", "social-bookings", "branches", "roles", "profile", "onboarding", "imports", "imports/commit?job=" + randomUUID(), "team", "audit-history",
         "data-and-privacy", "catalog", "products", "inventory", "inventory/reservations", "inventory/adjustments",
         "inventory/counts", "inventory/transfers", "inventory/monitor",
       ].map(path => "/workspaces/" + path)];
       for (const path of pages) assert.equal(await verify(path), 200, path);
       if (smoke) {
         await checkPasswordFlow(origin, cert);
+        if (!requirePasskey) {
+          await waitFor(async () => {
+            const { rows } = await connectionPool.query("SELECT currency, exponent FROM pricing_policies");
+            return rows.length > 0 && rows.every(row => row.currency === "INR" && row.exponent === 2);
+          }, "New workspace did not receive the INR pricing policy.");
+          process.stdout.write("Verified INR pricing with two decimal places for the new workspace.\n");
+        }
       }
       process.stdout.write(`Verified ${pages.length} web routes, the local inbox and a signed-out session.\n`);
       if (!smoke && !stopping) {

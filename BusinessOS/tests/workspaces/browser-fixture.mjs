@@ -81,7 +81,7 @@ export async function withWorkspaceBrowser(t, { path, flags, interactive = false
       browser = await chromium.launch({ headless: !interactive });
       async function open(actor) {
         const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: interactive ? null : { width: 390, height: 844 } });
-        await context.addCookies([{ name: "__Host-businessos-session", value: actor.token, url: origin, httpOnly: true, secure: true, sameSite: "Lax" }]);
+        if (actor) await context.addCookies([{ name: "__Host-businessos-session", value: actor.token, url: origin, httpOnly: true, secure: true, sameSite: "Lax" }]);
         const page = await context.newPage();
         await page.goto(origin + path, { waitUntil: "domcontentloaded" });
         return page;

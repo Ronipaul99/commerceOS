@@ -1,3 +1,6 @@
+import type { EnquiryPolicy } from "../enquiries/model.js";
+import type { ReceiptPolicy } from "../goods-receipts/model.js";
+import type { PurchasePolicy } from "../purchase-orders/model.js";
 import type { Type } from "@nestjs/common";
 import type { AuditFixturePolicy } from "../audit-history/service.js";
 import type { BranchPolicy } from "../branch-settings/service.js";
@@ -19,9 +22,13 @@ export function createSyntheticWorkspaceApi(options: SyntheticIdentityOptions, p
   rolePolicy?: RoleAdministrationPolicy, profilePolicy?: BusinessProfilePolicy, onboardingPolicy?: OnboardingFixturePolicy,
   importPolicy?: ImportFixturePolicy, employeePolicy?: EmployeeFixturePolicy, auditPolicy?: AuditFixturePolicy,
   merchantExportPolicy?: MerchantExportPolicy, catalogPolicy?: CatalogTaxonomyPolicy, productPolicy?: CatalogTaxonomyPolicy,
-  mediaPolicy?: MediaPolicy, pricing?: PricingFixture, inventory?: InventoryFixture) {
+  mediaPolicy?: MediaPolicy, pricing?: PricingFixture, inventory?: InventoryFixture,
+  supplierAccess?: (tenant: string) => boolean, purchasePolicy?: PurchasePolicy, receiptPolicy?: ReceiptPolicy, billPolicy?: ReceiptPolicy, customerPolicy?: (tenant:string)=>boolean,
+  customerMergePolicy?: (tenant:string)=>boolean, enquiryPolicy?:EnquiryPolicy, quotationPolicy?:import("../quotations/model.js").Policy,
+  socialPolicy?:import("../social-sessions/model.js").SocialPolicy,
+  bookingPolicy?:import("../social-bookings/service.js").BookingPolicy) {
   return createSyntheticOwnerApi(options, undefined, identity => workspaceFeature(identity, {
     probes, branchPolicy, rolePolicy, profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy, merchantExportPolicy,
-    catalogPolicy, productPolicy, mediaPolicy, pricing, inventory,
+    catalogPolicy, productPolicy, mediaPolicy, pricing, inventory, supplierAccess, purchasePolicy, receiptPolicy, billPolicy, customerPolicy, customerMergePolicy, enquiryPolicy, quotationPolicy, socialPolicy, bookingPolicy,
   }));
 }

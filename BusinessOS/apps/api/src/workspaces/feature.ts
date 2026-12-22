@@ -1,3 +1,33 @@
+import {BookingController} from "../social-bookings/controller.js";
+import {SocialBookings,bookingDestination} from "../social-bookings/service.js";
+import type {BookingPolicy} from "../social-bookings/service.js";
+import {bookingEvent,BookingVerification} from "../social-bookings/verification.js";
+import {SocialSessions,sessionSource} from "../social-sessions/service.js";
+import type {SocialPolicy} from "../social-sessions/model.js";
+import {SocialSessionController} from "../social-sessions/controller.js";
+import {SocialVerification} from "../social-sessions/verification.js";
+import {Quotations} from "../quotations/service.js";
+import type {Policy as QuotationPolicy} from "../quotations/model.js";
+import {QuotationController} from "../quotations/controller.js";
+import {QuotationVerification} from "../quotations/verification.js";
+import type { EnquiryPolicy } from "../enquiries/model.js";
+import { Enquiries } from "../enquiries/service.js";
+import { EnquiryController } from "../enquiries/controller.js";
+import { EnquiryVerification } from "../enquiries/verification.js";
+import { Customers } from "../customers/service.js";
+import { CustomerController } from "../customers/controller.js";
+import { CustomerVerification } from "../customers/verification.js";
+import { SupplierBills } from "../supplier-bills/service.js";
+import { BillController } from "../supplier-bills/controller.js";
+import { BillVerification } from "../supplier-bills/verification.js";
+import { GoodsReceipts } from "../goods-receipts/service.js";
+import { ReceiptController } from "../goods-receipts/controller.js";
+import { ReceiptVerification } from "../goods-receipts/verification.js";
+import type { ReceiptPolicy } from "../goods-receipts/model.js";
+import { PurchaseController } from "../purchase-orders/controller.js";
+import { PurchaseOrders } from "../purchase-orders/service.js";
+import type { PurchasePolicy } from "../purchase-orders/model.js";
+import { PurchaseVerification } from "../purchase-orders/verification.js";
 import { Module } from "@nestjs/common";
 import type { Type } from "@nestjs/common";
 import { AuditCapture } from "../audit-history/capture.js";
@@ -67,6 +97,8 @@ import type { OnboardingFixturePolicy } from "../onboarding/service.js";
 import { RoleAdministrationController } from "../role-administration/controller.js";
 import { RoleAdministrationService } from "../role-administration/service.js";
 import type { RoleAdministrationPolicy } from "../role-administration/service.js";
+import { Suppliers } from "../suppliers/service.js";
+import { SupplierController } from "../suppliers/controller.js";
 import { WorkspaceController } from "./controller.js";
 import { WorkspaceService } from "./service.js";
 
@@ -79,18 +111,30 @@ type WorkspaceOptions = {
   catalogPolicy?: CatalogTaxonomyPolicy;
   pricing?: PricingFixture;
   inventory?: InventoryFixture;
+  billPolicy?: ReceiptPolicy;
+  socialPolicy?: SocialPolicy;
+  bookingPolicy?: BookingPolicy;
+  quotationPolicy?: QuotationPolicy;
+  enquiryPolicy?: EnquiryPolicy;
+  customerMergePolicy?: (tenant:string)=>boolean;
+  customerPolicy?: (tenant:string)=>boolean;
+  receiptPolicy?: ReceiptPolicy;
+  purchasePolicy?: PurchasePolicy;
+  supplierAccess?: (tenant: string) => boolean;
   mediaPolicy?: MediaPolicy;
   productPolicy?: CatalogTaxonomyPolicy;
 };
 
 export function workspaceFeature(identity: OwnerIdentity,
   { probes = [], branchPolicy, rolePolicy, profilePolicy, onboardingPolicy, importPolicy, employeePolicy, auditPolicy,
-    merchantExportPolicy, catalogPolicy, productPolicy, mediaPolicy, pricing, inventory }: WorkspaceOptions) {
+    merchantExportPolicy, catalogPolicy, productPolicy, mediaPolicy, pricing, inventory, supplierAccess, purchasePolicy, receiptPolicy, billPolicy, customerPolicy, customerMergePolicy, enquiryPolicy, quotationPolicy, socialPolicy, bookingPolicy }: WorkspaceOptions) {
   if (identity.stageGoogleOnly && (!identity.stageRolePilot || !rolePolicy || profilePolicy || onboardingPolicy || importPolicy || employeePolicy
-      || auditPolicy || merchantExportPolicy || catalogPolicy || productPolicy || mediaPolicy || pricing || inventory || probes.length)) {
+      || auditPolicy || merchantExportPolicy || catalogPolicy || productPolicy || mediaPolicy || pricing || inventory || supplierAccess || purchasePolicy || receiptPolicy || billPolicy || customerPolicy || customerMergePolicy || enquiryPolicy || quotationPolicy || socialPolicy || bookingPolicy || probes.length)) {
     throw new Error("Staging workspace composition requires the isolated role pilot");
   }
   const service = new WorkspaceService(identity);
+  const orders = purchasePolicy && supplierAccess && new PurchaseOrders(identity,service,supplierAccess,purchasePolicy);
+  const suppliers = supplierAccess && new Suppliers(identity,service,supplierAccess);
   const catalog = catalogPolicy && new CatalogTaxonomyService(identity, service, catalogPolicy);
   if (productPolicy && !catalogPolicy) throw new Error("Catalog products need a taxonomy policy");
   const products = productPolicy && catalogPolicy && new CatalogProductsService(identity, service,
@@ -132,7 +176,27 @@ export function workspaceFeature(identity: OwnerIdentity,
   const counts=stock && ledger && inventory?.counts && roles && new StockCounts(ledger,inventory.counts,stock,service,roles);
   const adjustments=stock && ledger && inventory?.adjustments && roles &&
     new Adjustments(ledger,inventory.adjustments,stock,service,roles);
-  const holds = stock && ledger && inventory?.reservations && new Reservations(ledger,inventory.reservations,stock,service,roles);
+  const customers = customerPolicy && new Customers(identity,service,customerPolicy,customerMergePolicy);
+  const quotations = customers && customerPolicy && quotationPolicy && prices && ledger &&
+    new Quotations(identity,service,customers,customerPolicy,quotationPolicy,prices,ledger);
+  const enquiries = customers && customerPolicy && enquiryPolicy && new Enquiries(identity,service,customers,customerPolicy,enquiryPolicy,mediaPolicy);
+  const bills = billPolicy && receiptPolicy && orders && stock && adjustments && inventory?.adjustments && supplierAccess && purchasePolicy &&
+    new SupplierBills(identity,service,stock,adjustments,inventory.adjustments,(tenant,member,action)=>
+      supplierAccess(tenant) && !!purchasePolicy.authorize(tenant,member) && receiptPolicy(tenant,member,"read") &&
+      billPolicy(tenant,member,action));
+  const receipts = receiptPolicy && orders && stock && adjustments && inventory?.adjustments && supplierAccess && purchasePolicy &&
+    new GoodsReceipts(identity,service,stock,adjustments,inventory.adjustments,
+      (tenant,member,action)=>supplierAccess(tenant) && !!purchasePolicy.authorize(tenant,member) && receiptPolicy(tenant,member,action));
+  const destination=bookingPolicy && inventory?.reservations && bookingDestination(inventory.reservations,bookingPolicy);
+  const holds = stock && ledger && inventory?.reservations && new Reservations(ledger,destination?.scoped??inventory.reservations,stock,service,roles,
+    socialPolicy ? sessionSource : undefined);
+  const sessions = holds && customers && ledger && customerPolicy && socialPolicy &&
+    new SocialSessions(identity,service,customers,customerPolicy,socialPolicy,ledger,holds,
+      bookingPolicy && destination && prices ? async(tx,tenant,branch,id,source,request)=>{
+        if(bookingPolicy.enabled(tenant))await bookingEvent(tx,tenant,branch,id,source,request);
+      }:undefined);
+  const bookings=sessions && customers && prices && ledger && holds && bookingPolicy && destination &&
+    new SocialBookings(sessions,customers,prices,ledger,holds,identity,bookingPolicy,destination);
   const targets = importPolicy?.commitEnabled ? new FixtureImportTargets(importPolicy, identity.keys.sealing, new OpeningTarget(ledger), capture) : undefined;
   const previewPolicy: ImportFixturePolicy | undefined = importPolicy && targets ? {
     ...importPolicy,
@@ -149,7 +213,7 @@ export function workspaceFeature(identity: OwnerIdentity,
   const commits = importPolicy && targets ? new ImportCommitService(identity, service, importPolicy, targets, branches, capture) : undefined;
   class Workspaces {}
   Module({
-    controllers: [WorkspaceController, ...probes, ...(catalog ? [CatalogTaxonomyController] : []),
+    controllers: [WorkspaceController, ...(bookings ? [BookingController] : []), ...probes, ...(sessions ? [SocialSessionController] : []), ...(quotations ? [QuotationController] : []), ...(enquiries ? [EnquiryController] : []), ...(customers ? [CustomerController] : []), ...(bills ? [BillController] : []), ...(receipts ? [ReceiptController] : []), ...(orders ? [PurchaseController] : []), ...(suppliers ? [SupplierController] : []), ...(catalog ? [CatalogTaxonomyController] : []),
       ...(monitor ? [MonitorController] : []), ...(transfers ? [TransferController] : []), ...(counts ? [CountController] : []), ...(adjustments ? [AdjustmentController] : []), ...(holds ? [ReservationController] : []), ...(stock ? [InventoryController] : []), ...(prices ? [PricingController] : []),
       ...(media ? [CatalogMediaController] : []),
       ...(products ? [CatalogProductsController] : []), ...(branches ? [BranchSettingsController] : []),
@@ -159,6 +223,39 @@ export function workspaceFeature(identity: OwnerIdentity,
       ...(reports && privacy ? [MerchantExportController, MerchantPrivacyController] : [])],
     providers: [
       { provide: WorkspaceService, useValue: service },
+      ...(bookings && bookingPolicy ? [
+        {provide:SocialBookings,useValue:bookings},
+        {provide:BookingVerification,useValue:new BookingVerification(identity.db,bookingPolicy.enabled)},
+      ] : []),
+      ...(sessions && customerPolicy ? [
+        {provide:SocialSessions,useValue:sessions},
+        {provide:SocialVerification,useValue:new SocialVerification(identity.db,customerPolicy)},
+      ] : []),
+      ...(quotations && customerPolicy ? [
+        {provide:Quotations,useValue:quotations},
+        {provide:QuotationVerification,useValue:new QuotationVerification(identity.db,customerPolicy)},
+      ] : []),
+      ...(enquiries && customerPolicy ? [
+        {provide:Enquiries,useValue:enquiries},
+        {provide:EnquiryVerification,useValue:new EnquiryVerification(identity.db,customerPolicy)},
+      ] : []),
+      ...(customers && customerPolicy ? [
+        {provide:Customers,useValue:customers},
+        {provide:CustomerVerification,useValue:new CustomerVerification(identity.db,customerPolicy)},
+      ] : []),
+      ...(bills && supplierAccess ? [
+        {provide:SupplierBills,useValue:bills},
+        {provide:BillVerification,useValue:new BillVerification(identity.db,supplierAccess)},
+      ] : []),
+      ...(receipts && supplierAccess ? [
+        {provide:GoodsReceipts,useValue:receipts},
+        {provide:ReceiptVerification,useValue:new ReceiptVerification(identity.db,supplierAccess)},
+      ] : []),
+      ...(orders && supplierAccess ? [
+        {provide:PurchaseOrders,useValue:orders},
+        {provide:PurchaseVerification,useValue:new PurchaseVerification(identity.db,supplierAccess)},
+      ] : []),
+      ...(suppliers ? [{ provide: Suppliers, useValue: suppliers }] : []),
       ...(catalog ? [{ provide: CatalogTaxonomyService, useValue: catalog }] : []),
       ...(stock && inventory ? [{ provide: StockVerification, useValue: new StockVerification(identity.db, inventory.enabled) }] : []),
       ...(monitor && ledger && inventory?.monitor ? [

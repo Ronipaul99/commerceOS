@@ -47,3 +47,19 @@ On 2 December 2026 IST, Roni paul confirmed manual verification, testing and rev
 - Logout rejected bad CSRF, cleared valid browser credentials and denied reuse of the prior session. The tests used only synthetic addresses, ephemeral keys and isolated state.
 
 For a repeatable native run, start a disposable `redis:7.4.8-alpine` container with a dynamically assigned port bound to `127.0.0.1`. Set `M0201_REDIS_URL=redis://127.0.0.1:<port>` in the test process and run the command above from BusinessOS root. Stop only that test container after the run. PostgreSQL fixture creation and cleanup belong to the integration helper.
+
+## Signup verification and sign-in choices
+
+18 December 2026 · OWN-001 and SEC-002 · [Approved design, implementation and rollback](../../transition/M02_RECONCILIATION_PLAN.md#m0201-signup-verification-and-sign-in-choices) · Local evidence only
+
+| Check | Observed result |
+| --- | --- |
+| Builds and contracts | `pnpm.cmd --filter @businessos/api build`, `pnpm.cmd --filter @businessos/business-web build` and `node scripts/contracts/generate.mjs --check --base-ref (git rev-parse HEAD)` passed. Added verify and complete operations, regenerated contract types and client, retained all existing operations. |
+| Provider and JWT controls | `node --test tests/owner-auth/controls.test.mjs tests/owner-auth/google-stage.test.mjs` passed 7/7. Signed fixtures cover callback configuration, verified mailbox restrictions, wrong audience, nonce and signature. |
+| API and PostgreSQL | `node --test --test-concurrency=1 tests/owner-auth/google-stage-http.test.mjs tests/contracts/http.test.mjs tests/security/http.test.mjs` passed 11/11. Concurrent verification and completion each yielded one success and one rejection. Covered exhausted attempts, expired OTP and setup, binding, purpose, legacy replay, password policy, reset, Google conflict and linking, session revocation and CSRF. |
+| Native identity | `node --test --test-concurrency=1 tests/owner-auth/native.test.mjs` passed 4/4 including subtests with a dedicated Redis queue. Covered legacy registration, refresh replay, privileged passkeys and recovery. |
+| Connected Chromium | `node --test tests/owner-auth/signup.browser.test.mjs` passed 1/1. A first run timed out during repeat login. The test now waits for the sign-in heading before filling the shared email field. A fresh PostgreSQL database and four browser contexts exercised signup and repeat login with both methods. A wrong code stayed on verification. The password screen had zero users in the database before submission. JWT cookies reached the unchanged workspace entry. Two registrations, two logins and zero membership grants were recorded. Email delivery was captured locally and the external Google provider was simulated. |
+| Access screens | `node --test --test-name-pattern="access screens" tests/ui/ads.test.mjs` passed 1/1 with Chromium and fixture responses. Checked independent Google intents, OTP errors, password mismatch, focus, keyboard submission, reduced motion and reflow at 320, 390, 430, 768, 1280, 1440 and 1920 CSS pixels. Local captures at 390, 768 and 1440 are under `.turbo/signup-evidence`. No assistive technology certification. |
+| Launcher | `scripts/local/start.ps1 -SkipBuild -Check` passed in default mode and with `-RequirePasskey` plus dummy local OAuth configuration. Both used temporary PostgreSQL and Redis, 30 migrations and 21 routes. Verified the local inbox, single-use proofs, JWT expiry and refresh, workspace authorization, password reset and revocation. The configured run checked the redirect URL without contacting Google. |
+
+No hosted deployment, live Google exchange, external email delivery, independent engineering or security review, or merge approval is claimed. Existing live provider permissions remain unchanged.

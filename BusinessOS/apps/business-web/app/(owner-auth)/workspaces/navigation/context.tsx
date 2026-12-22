@@ -101,6 +101,18 @@ export function useScope(path: string, flags: Flags) {
     check("profile", async () => Boolean(await api.getBusinessProfile(options)));
     if (!owner) check("branches", async () => Boolean(await api.listBranchSettings(one, options)));
     if (workspace.tenant.status !== "ACTIVE") return () => controller.abort();
+    if (owner) check("bills", async () => Boolean(await api.listSupplierBills({limit:1},options)));
+    if (owner) check("receipts", async () => Boolean(await api.listReceivingOrders({limit:1},options)));
+    if (owner) check("purchases", async () => Boolean(await api.getPurchaseOptions({},options)));
+    if (owner) check("bookings", async () => {
+      const branch=(await api.getSocialOptions({},options)).branches[0];
+      return !!branch && !!(await api.listSocialBookings({branchId:branch.id},options));
+    });
+    if (owner) check("social", async () => Boolean((await api.getSocialOptions({},options)).branches.length));
+    if (owner) check("quotations", async () => Boolean((await api.getQuotationOptions({},options)).branches.length));
+    if (owner) check("enquiries", async () => Boolean((await api.getEnquiryOptions(options)).branches.length));
+    if (owner) check("customers", async () => Boolean(await api.getCustomerOptions(options)));
+    if (owner) check("suppliers", async () => Boolean(await api.getSupplierOptions(options)));
     check("monitor", async () => { monitor = await api.listMonitorLocations(options); return monitor.items.length > 0; });
     check("transfers", async () => (await api.getTransferOptions(one, options)).routes.length > 0);
     if (!owner) {
@@ -117,7 +129,7 @@ export function useScope(path: string, flags: Flags) {
     for (const id of Object.keys(flags) as PageId[]) {
       if (!flags[id]) continue;
       if (workspace.tenant.status === "DRAFT" && ["counts", "holds", "adjustments"].includes(id)) continue;
-      if (id === "roles" || (owner && id !== "monitor" && id !== "transfers" && id !== "profile") ||
+      if (id === "roles" || (owner && id !== "bills" && id !== "receipts" && id !== "purchases" && id !== "social" && id !== "bookings" && id !== "quotations" && id !== "enquiries" && id !== "customers" && id !== "suppliers" && id !== "monitor" && id !== "transfers" && id !== "profile") ||
         (access?.workspace === workspace && access.pages.has(id))) allowed.add(id);
     }
   }

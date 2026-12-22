@@ -43,7 +43,7 @@ export async function seed(fixture, config, name, url = origin) {
     discountBps: 1000, overrideBps: 2000 };
   config.grants.set(owner.tenantId + owner.membershipId, rights);
   await fixture.db.query("INSERT INTO pricing_policies(tenant_id,version,currency,exponent,rounding,treatment,authority,effective_from)"
-    + " VALUES($1,1,'USD',2,'HALF_EVEN','sample','test-v1',now())", [owner.tenantId]);
+    + " VALUES($1,1,'INR',2,'HALF_EVEN','sample','test-v1',now())", [owner.tenantId]);
   const draft = product(owner.category.id, [variant("BOWL"), variant("BOWL-L")], { name: "Clay bowl" });
   const { body: created } = await owner.send("post", "products", { body: draft }).expect(201);
   const active = { ...draft, status: "ACTIVE", variants: draft.variants.map((v, index) => ({

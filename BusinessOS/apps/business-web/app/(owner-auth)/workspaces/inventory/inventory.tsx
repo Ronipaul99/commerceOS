@@ -252,13 +252,13 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
           {history && !history.items.length && <p>No movements yet.</p>}
           <ol className={styles.list}>{history?.items.filter(m=>matches(m.sku+" "+m.reference)).map(m=><li key={m.id}>
             <div><strong>{m.sku} / {m.reference}</strong>
-              <p>{m.reference.startsWith("COUNT/")?"Count correction":m.reference.startsWith("TRF/")?(m.operation==="ISSUE"?"Transfer out":"Transfer in"):m.operation.toLowerCase()} {m.signedQuantity} {m.unit} / Balance {m.quantityAfter}</p>
+              <p>{m.reference.startsWith("GRN/")?"Goods receipt":m.reference.startsWith("COUNT/")?"Count correction":m.reference.startsWith("TRF/")?(m.operation==="ISSUE"?"Transfer out":"Transfer in"):m.operation.toLowerCase()} {m.signedQuantity} {m.unit} / Balance {m.quantityAfter}</p>
               <details><summary>Entry details</summary>
                 <p>{new Date(m.postedAt).toLocaleString()} / {m.sourceType}</p><p>{m.id}</p>
                 {m.reversesId && <p>Corrects {m.reversesId}</p>}
               </details>
             </div>
-            {m.sourceType==="MANUAL" && !m.reference.startsWith("TRF/") && !m.reference.startsWith("COUNT/") && !m.reversesId && !history.items.some(other=>other.reversesId===m.id) &&
+            {m.sourceType==="MANUAL" && !m.reference.startsWith("GRN/") && !m.reference.startsWith("TRF/") && !m.reference.startsWith("COUNT/") && !m.reversesId && !history.items.some(other=>other.reversesId===m.id) &&
               (adjustments ? <Link href={"/workspaces/inventory/adjustments?variantId="+m.variantId+"&locationId="+m.locationId+
                 (m.reference.startsWith("ADJ/")?"&requestId="+m.reference.slice(4).toLowerCase():"&movementId="+m.id)}>{m.reference.startsWith("ADJ/")?"View adjustment":"Request correction"}</Link>
                 : <button type="button" disabled={disabled || stale || !context.elevated} onClick={()=>{setDrawer(true);select(m.variantId,m);}}>Correct entry</button>)}

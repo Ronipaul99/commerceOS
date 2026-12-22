@@ -160,3 +160,20 @@ After sign-in, a first-time Owner can name their workspace and proceed directly 
 The first workspace form uses a setup-specific heading and primary action to explain the handoff. Finish later opens the normal Overview so the Owner can reach other setup tasks without a redirect loop. Activation still uses the existing readiness and approval path. Revert the workspace entry and presentation together to roll back this change.
 
 The Business Web build, scoped ESLint, ADS access checks, and connected Chromium onboarding and navigation tests passed. The owner-entry test observed the initial form at 320 CSS pixels, saved-step resume at 768, and active Overview at 1440. A new session opened the active workspace with one activation audit entry. A Member entry stayed outside the wizard.
+
+### M02.01 signup verification and sign-in choices
+
+**Signup design approved by the requester on 18 December 2026. Implementation verified locally.** · OWN-001, SEC-002 · [Existing approvals](../features/M02.01/APPROVAL.md) · [Earlier split-flow proposal](../features/M02.01/PASSWORD_SETUP_DESIGN.md)
+
+Before this change, `submitPassword` in `apps/business-web/app/(owner-auth)/owner-auth.tsx` advanced after a six-digit format check. The API checked the OTP only on `password/finish`. The two password fields, password sign-in, JWT access and rotating refresh cookies already existed. Google was available in restricted staging only.
+
+**Approved signup scope**
+
+1. Reuse the existing Google control on `/register` and `/sign-in` with distinct REGISTER and LOGIN intents wherever the provider is configured. Preserve provider restrictions, duplicate-contact handling and explicit account linking. The local launcher defaults to email only. It supports [optional local credentials](../../scripts/local/README.md#optional-local-google-signup-and-sign-in) restricted to a single test mailbox and a fixed loopback callback. No live configuration was activated.
+2. Keep the existing email challenge and send limits. On signup only, submit `{challengeId, code}` to `POST /api/v1/auth/password/verify`. Stay on the code screen on failure. Verify purpose, browser binding, expiry and attempts under a row lock. On success replace the OTP digest with a fresh setup proof digest, move the existing `PASSWORD_REGISTER` flow from `PENDING` to `EXCHANGING` and return `{setupId, next: "SET_PASSWORD"}` with a five-minute Secure HttpOnly cookie. Issue no session at this point.
+3. Show **New password** and **Confirm password** only after verification. Check both fields match and send only `{setupId, password}` to `POST /api/v1/auth/password/complete`. Retain the 15-character minimum. Require the setup cookie and the correct unexpired flow. Atomically consume the proof, recheck uniqueness, create the identity and credential, audit registration and issue the normal session. Expired setup requires a fresh code. Keep the existing combined endpoint for older clients, reset and Add password behavior unchanged.
+4. Keep email and password login on `password/login`. Preserve session revocation, MFA policy and the existing workspace handoff. Registration grants no tenant membership or branch access. No workspace UI changes.
+
+**Implementation and acceptance** · Update owner-auth service/controller, OpenAPI and generated client, gateway route allowlist, access forms, launcher checks and tests. Reuse the current identity schema and encrypted delivery pipeline. Check invalid, expired, throttled, replayed, concurrent, wrong-purpose and cross-browser requests, mismatched passwords, duplicate addresses, JWT refresh and revocation, Google callback failures and recovery. Exercise keyboard focus, mobile, tablet and desktop layouts. Independent engineering and security review remains required before merge.
+
+**Rollback** · Restore the previous web client before closing the new routes and reverting the API. Outstanding setup proofs expire and users can request another code. Preserve accounts, sessions and audit history. No schema change is required. [Verification evidence](../features/M02.01/VERIFICATION.md#signup-verification-and-sign-in-choices)

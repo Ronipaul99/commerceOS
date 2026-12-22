@@ -9,7 +9,7 @@ export default async function InventoryPage({searchParams}:{searchParams:Promise
   const params=await searchParams;
   const {branch,location,variant,reference}=params;
   const scoped=(v:unknown):v is string=>typeof v==="string" && /^[0-9a-f-]{36}$/.test(v);
-  const movement=scoped(branch)&&scoped(location)&&scoped(variant)&&typeof reference==="string"&&((counts&&/^COUNT\/[0-9A-F-]{36}$/.test(reference))||(transfers&&/^TRF\/[0-9A-F-]{36}$/.test(reference)))
+  const movement=scoped(branch)&&scoped(location)&&scoped(variant)&&typeof reference==="string"&&((process.env.BUSINESSOS_GOODS_RECEIPTS_FIXTURE_UI==="1"&&/^GRN\/[0-9A-F-]{36}$/.test(reference))||(counts&&/^COUNT\/[0-9A-F-]{36}$/.test(reference))||(transfers&&/^TRF\/[0-9A-F-]{36}$/.test(reference)))
     ? {branch,location,variant,reference}:undefined;
   const initialVariant=!movement && scoped(variant) && typeof params.revision==="string" && /^\d+$/.test(params.revision)
     ? {variant,revision:Number(params.revision)} : undefined;

@@ -17,6 +17,7 @@ export type ReservationFixture = {
   policy(tenant: string): { ttlSeconds: number; version: number } | undefined;
   lines(tenant: string): readonly Line[];
   recoveryOperator?(tx: Sql, caller: unknown, tenant: string, id: string): Promise<Owner | undefined>;
+  bookingGrant?(tx:Sql,caller:unknown,binding:Binding):boolean;
   authorize(tx: Sql, caller: unknown, binding: Binding, operation: "CONVERTED" | "PAYMENT_FAILED"): Promise<boolean>;
 };
 export type State = "ACTIVE" | "RELEASED" | "CONSUMED" | "EXPIRED";

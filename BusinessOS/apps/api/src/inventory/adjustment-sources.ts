@@ -26,7 +26,15 @@ export async function sources({tx,tenant}:Session,p:Binding,config:Unit,kind:Kin
     const used=await tx.query<{source_ref:string}>(`SELECT source_ref FROM adjustments WHERE tenant_id=$1
       AND source_type='INSPECTED_LINE' AND status IN ('PENDING','POSTED') AND id IS DISTINCT FROM $2`,[tenant,own]);
     const unavailable=new Set(used.rows.map(r=>r.source_ref));
-    return p.inspected.filter(i=>i.unit===config.unit && !unavailable.has(i.id) && (!target || target===i.id) && (!after || i.id>after))
+    const receipts=await tx.query<Binding["inspected"][number]>(`SELECT d.id, 'GRN/'||upper(d.id::text) AS reference,
+      trim_scale(d.quantity)::text AS quantity,l.unit,d.condition AS reason
+      FROM receipt_dispositions d JOIN receipt_lines l ON l.tenant_id=d.tenant_id AND l.id=d.line_id
+      WHERE d.tenant_id=$1 AND d.branch_id=$2 AND d.location_id=$3 AND d.variant_id=$4
+        AND ($5::uuid IS NULL OR d.id>$5) AND ($7::uuid IS NULL OR d.id=$7)
+        AND NOT EXISTS (SELECT 1 FROM adjustments a WHERE a.tenant_id=d.tenant_id AND a.source_type='INSPECTED_LINE'
+          AND a.source_ref=d.id::text AND a.status IN ('PENDING','POSTED') AND a.id IS DISTINCT FROM $8)
+      ORDER BY d.id LIMIT $6`,args);
+    return [...p.inspected,...receipts.rows].filter(i=>i.unit===config.unit && !unavailable.has(i.id) && (!target || target===i.id) && (!after || i.id>after))
       .sort((a,b)=>a.id<b.id?-1:1).slice(0,limit).map(i=>({id:i.id,type:"INSPECTED_LINE" as const,
         reference:i.reference,quantity:decimal(amount(i.quantity,config.scale)),unit:i.unit,reasonCode:i.reason,version:p.version}));
   }
@@ -44,14 +52,14 @@ export async function sources({tx,tenant}:Session,p:Binding,config:Unit,kind:Kin
   return (await tx.query<Source>(`SELECT id,type,reference,quantity,unit,'ENTRY_ERROR' AS "reasonCode",version FROM (
     SELECT m.id,'MOVEMENT' AS type,m.reference,trim_scale(abs(m.signed_quantity))::text AS quantity,m.unit,m.version
       FROM stock_movements m WHERE m.tenant_id=$1 AND m.branch_id=$2 AND m.location_id=$3 AND m.variant_id=$4
-      AND m.source_type='MANUAL' AND m.operation<>'ADJUSTMENT' AND m.reference NOT LIKE 'ADJ/%' AND m.reference NOT LIKE 'TRF/%'
+      AND m.source_type='MANUAL' AND m.operation<>'ADJUSTMENT' AND m.reference NOT LIKE 'ADJ/%' AND m.reference NOT LIKE 'TRF/%' AND m.reference NOT LIKE 'GRN/%'
       AND NOT EXISTS (SELECT 1 FROM stock_count_lines c WHERE c.tenant_id=m.tenant_id AND c.movement_id=m.id)
       AND NOT EXISTS (SELECT 1 FROM stock_movements r WHERE r.tenant_id=m.tenant_id AND r.reverses_id=m.id)
     UNION ALL
     SELECT a.id,'DISPOSITION',a.reference,trim_scale(a.quantity)::text,a.unit,a.version FROM adjustments a
       JOIN adjustment_entries e ON e.tenant_id=a.tenant_id AND e.adjustment_id=a.id
       WHERE a.tenant_id=$1 AND a.branch_id=$2 AND a.location_id=$3 AND a.variant_id=$4 AND a.status='POSTED'
-      AND a.kind<>'CORRECTION' AND (a.kind<>'QUARANTINE' OR a.id=ANY($9::uuid[]))
+      AND a.reference NOT LIKE 'GRN/%' AND a.kind<>'CORRECTION' AND (a.kind<>'QUARANTINE' OR a.id=ANY($9::uuid[]))
       AND NOT EXISTS (SELECT 1 FROM adjustment_entries r WHERE r.tenant_id=e.tenant_id AND r.quarantine_id=e.quarantine_id
         AND r.position_sequence>e.position_sequence)
       AND NOT EXISTS (SELECT 1 FROM adjustments w WHERE w.tenant_id=e.tenant_id AND w.quarantine_id=e.quarantine_id AND w.status='PENDING')

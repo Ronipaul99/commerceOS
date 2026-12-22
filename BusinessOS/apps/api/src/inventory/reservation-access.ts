@@ -16,7 +16,8 @@ export type Auth = RequestContext["auth"];
 export class ReservationAccess {
   constructor(protected readonly ledger: Ledger, protected readonly policy: ReservationFixture,
     private readonly inventory: InventoryService, private readonly workspace: WorkspaceService,
-    private readonly roles?: RoleAdministrationService) {}
+    private readonly roles?: RoleAdministrationService,
+    private readonly sessionSource?: (tx:Sql,tenant:string,row:Row)=>Promise<boolean>) {}
 
   protected scoped<T>(auth: Auth, write: boolean, work: (tx: Sql, actor: Actor)=>Promise<T>) {
     return this.inventory.transaction(auth,async tx=>{
@@ -58,6 +59,15 @@ export class ReservationAccess {
     return line;
   }
 
+  protected async existingLine(tx:Sql,tenant:string,row:Row,actor?:Actor,action?:"release",trustedSource=false) {
+    if (this.sessionSource && (actor?.owner || trustedSource) && await this.sessionSource(tx,tenant,row)) {
+      const line=this.lines(tenant,actor).find(l=>same(l,row));
+      if (!line) throw new NotFoundException();
+      return {...line,sourceId:row.sourceId};
+    }
+    return this.line(tenant,row.sourceId,actor,action);
+  }
+
   protected async position(tx: Sql, tenant: string, line: Line, write: boolean) {
     await this.ledger.check(tx,tenant,line.branchId,line.locationId,true);
     const [item] = await this.ledger.products.stockItems(tx,tenant,[line.variantId]);
@@ -78,7 +88,7 @@ export class ReservationAccess {
   get(auth: Auth, id: string) {
     return this.scoped(auth,false,async (tx,actor)=>{
       const row = await this.find(tx,actor.tenantId,identifier(id,"id",true),actor);
-      const line = this.line(actor.tenantId,row.sourceId,actor);
+      const line = await this.existingLine(tx,actor.tenantId,row,actor);
       if (!same(row,line)) throw new NotFoundException();
       await this.ledger.check(tx,actor.tenantId,row.branchId,row.locationId,false);
       return view(row,await clock(tx));

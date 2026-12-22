@@ -14,10 +14,14 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
   const { result } = await searchParams;
   const stageGoogleOnly = process.env.BUSINESSOS_STAGE_GOOGLE_AUTH === "1";
   const stagePassword = process.env.BUSINESSOS_STAGE_PASSWORD_AUTH === "1";
+  const localPassword = process.env.BUSINESSOS_OWNER_AUTH_FIXTURE_UI === "1"
+    && process.env.BUSINESSOS_LOCAL_PASSWORD_AUTH === "1";
+  const googleEnabled = stageGoogleOnly || (localPassword && process.env.BUSINESSOS_LOCAL_GOOGLE_AUTH === "1");
   if (stageGoogleOnly && stagePassword && result === "existing-account") return <OwnerGoogleConflict />;
-  if (stageGoogleOnly && result === "retry") return (
+  if (googleEnabled && result === "retry") return (
     <OwnerAuthPanel title="Google sign-in couldn’t be completed"
-      description="Choose the Google account invited to BusinessOS staging when you try again." legal>
+      description={stageGoogleOnly ? "Choose the Google account invited to BusinessOS staging when you try again."
+        : "Try again with the Google account configured for this local instance."} legal={stageGoogleOnly}>
       <div className={styles.form}>
         {stagePassword && <div className={styles.accountConflict}>
           <p><strong>Already have an account?</strong> Sign in using the method you used to create it.</p>
@@ -28,9 +32,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
       </div>
     </OwnerAuthPanel>
   );
-  const localPassword = process.env.BUSINESSOS_OWNER_AUTH_FIXTURE_UI === "1"
-    && process.env.BUSINESSOS_LOCAL_PASSWORD_AUTH === "1";
-  return <OwnerSignIn mode="LOGIN" stageGoogleOnly={stageGoogleOnly}
+  return <OwnerSignIn mode="LOGIN" stageGoogleOnly={stageGoogleOnly} googleEnabled={googleEnabled}
     passwordAuth={stageGoogleOnly ? stagePassword : localPassword}
     openWorkspaceList={!stageGoogleOnly && process.env.BUSINESSOS_WORKSPACES_FIXTURE_UI === "1"}
     passwordAdded={result === "password-added"} />;

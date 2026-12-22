@@ -42,7 +42,7 @@ export class Ledger {
   }
 
   async post(tx: Sql, owner: Owner, input: Command, key: string, requestId: string, source?: Provenance,
-    posting?: { id:string; quarantineDebit:bigint; at:Date } | { countLineId:string; at:Date } | { transferEntryId:string; at:Date }) {
+    posting?: { id:string; quarantineDebit:bigint; at:Date } | { countLineId:string; at:Date } | { transferEntryId:string; at:Date } | { receiptLineId:string; at:Date }) {
     const { tenantId: tenant, membershipId, userId } = owner;
     const { branchId, locationId, variantId, operation, expectedVersion, reference, reversesId } = input;
     await this.check(tx,tenant,branchId,locationId,true);
@@ -58,6 +58,10 @@ export class Ledger {
       apiTelemetry.signal("inventory.replay","ok");
       return movement(tx,tenant,prior.id);
     }
+    if (posting && "receiptLineId" in posting) {
+      if (source || reversesId || operation!=="RECEIPT" || reference!=="GRN/"+posting.receiptLineId.toUpperCase())
+        throw new NotFoundException();
+    } else if (reference.startsWith("GRN/")) reject("reference","Use Goods receipts for purchase deliveries.");
     const transfer=posting && "transferEntryId" in posting?posting:undefined;
     if (transfer) {
       if (source || reversesId || reference!=="TRF/"+transfer.transferEntryId.toUpperCase() ||
@@ -85,6 +89,7 @@ export class Ledger {
     let delta: bigint;
     if (reversesId) {
       const old = await movement(tx,tenant,reversesId);
+      if (old.reference.startsWith("GRN/")) conflict("ADJUSTMENT_REVIEW_REQUIRED","Review the original goods receipt.");
       if (old.reference.startsWith("TRF/")) conflict("ADJUSTMENT_REVIEW_REQUIRED","Review the original transfer.");
       if (old.variantId !== variantId || old.locationId !== locationId || old.branchId !== branchId
           || old.sourceType !== type || old.operation === "ADJUSTMENT") throw new NotFoundException();

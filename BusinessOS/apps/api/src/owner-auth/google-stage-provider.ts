@@ -6,13 +6,22 @@ import type { GoogleProvider } from "./types.js";
 
 export const stageOrigin = "https://dev.amibey.com";
 const issuer = "https://accounts.google.com";
-const redirectUri = stageOrigin + "/api/v1/auth/google/callback";
+export const localGoogleOrigin = "https://localhost:4443";
 
 export function stagingGoogle(clientId: string, clientSecret: string, allowedGmail: string, request?: CustomFetch): GoogleProvider {
+  return googleProvider(stageOrigin, clientId, clientSecret, allowedGmail, request);
+}
+
+export function localGoogle(clientId: string, clientSecret: string, allowedGmail: string, request?: CustomFetch): GoogleProvider {
+  return googleProvider(localGoogleOrigin, clientId, clientSecret, allowedGmail, request);
+}
+
+function googleProvider(origin: string, clientId: string, clientSecret: string, allowedGmail: string, request?: CustomFetch): GoogleProvider {
+  const redirectUri = origin + "/api/v1/auth/google/callback";
   if (!/^\d{5,}-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(clientId)
       || !/^[A-Za-z0-9_-]{16,200}$/.test(clientSecret)
       || !/^[a-z\d.]+@gmail\.com$/.test(allowedGmail)) {
-    throw new Error("Invalid staging Google configuration");
+    throw new Error("Invalid Google configuration");
   }
   const config = new Configuration({
     issuer,
