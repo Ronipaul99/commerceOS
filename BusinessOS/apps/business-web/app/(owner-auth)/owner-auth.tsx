@@ -9,6 +9,8 @@ import { OwnerAuthPanel, OwnerAuthProviders, OwnerPasswordField } from "./sign-i
 import { CodeField, EmailVerification } from "./sign-in/verification";
 import cardStyles from "./sign-in/sign-in.module.css";
 
+const workspaceEntry = "/workspaces?entry=setup";
+
 const headings = {
   REGISTER: "Create your account", LOGIN: "Sign in", RECOVER: "Recover access",
   CONFIRM_GOOGLE_EMAIL: "Verify your email",
@@ -98,7 +100,7 @@ export function OwnerGoogleConflict() {
     return () => abort.abort();
   }, []);
 
-  if (outcome && continueWithPassword) return <OwnerSignIn mode="LOGIN" stageGoogleOnly stagePassword initialEmail={outcome.email} />;
+  if (outcome && continueWithPassword) return <OwnerSignIn mode="LOGIN" stageGoogleOnly passwordAuth initialEmail={outcome.email} />;
   return <OwnerAuthPanel title={outcome ? "An account already exists" : "Continue to sign-in"} legal>
     <div className={cardStyles.form}>
       {outcome === undefined && <p className={cardStyles.stepText} role="status">Checking your sign-in options…</p>}
@@ -118,15 +120,15 @@ export function OwnerGoogleConflict() {
   </OwnerAuthPanel>;
 }
 
-export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = false, passwordAdded = false,
-  initialEmail = "", googleSignup = false, openWorkspaceList = false }:
-  { mode: Mode; stageGoogleOnly?: boolean; stagePassword?: boolean; passwordAdded?: boolean;
-    initialEmail?: string; googleSignup?: boolean; openWorkspaceList?: boolean }) {
+export function OwnerSignIn({ mode, stageGoogleOnly = false, passwordAuth = false, passwordAdded = false,
+  initialEmail = "", googleEnabled = stageGoogleOnly, googleSignup = false, openWorkspaceList = false }:
+  { mode: Mode; stageGoogleOnly?: boolean; passwordAuth?: boolean; passwordAdded?: boolean;
+    initialEmail?: string; googleEnabled?: boolean; googleSignup?: boolean; openWorkspaceList?: boolean }) {
   const { run, pending, message, setMessage, actionFailed } = useAction();
   const [email, setEmail] = useState(initialEmail);
   const [challenge, setChallenge] = useState<EmailChallenge>();
   const challengeId = challenge?.id ?? "";
-  const [passwordCode, setPasswordCode] = useState("");
+  const [passwordStep, setPasswordStep] = useState<{ setupId: string } | { resetCode: string }>();
   const [recovery, setRecovery] = useState(false);
   const [passwordReset, setPasswordReset] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -185,7 +187,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
   }
   function showCode(id: string, requestedAt: number) {
     setChallenge({ id, resendAt: Date.now() + resendDelayMs, expiresAt: requestedAt + codeLifetimeMs });
-    setPasswordCode("");
+    setPasswordStep(undefined);
     clearFieldError("code");
     setFeedbackField("code");
   }
@@ -205,7 +207,7 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
       const { next } = await auth().verifyOwnerEmail({ challengeId, code: String(code) });
       if (next === "RECOVERY_PROOF") { setRecovery(true); setFeedbackField(undefined); return; }
       if (next === "ACCOUNT") {
-        window.location.assign(mode === "LOGIN" && openWorkspaceList ? "/workspaces" : "/account");
+        window.location.assign(mode === "LOGIN" && openWorkspaceList ? workspaceEntry : "/account");
       } else {
         window.location.assign("/sign-in?result=recovered");
       }
@@ -232,31 +234,50 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
     if (pending || !validateFields(form)) return;
     const values = new FormData(form);
     const signingIn = mode === "LOGIN" && !passwordReset;
-    if (challenge && !passwordCode) {
+    if (challenge && !passwordStep) {
       if (Date.now() >= challenge.expiresAt) return;
-      setPasswordCode(String(values.get("code")));
-      setMessage("");
-      setFeedbackField(undefined);
-      requestAnimationFrame(() => document.getElementById("stage-password")?.focus());
+      const code = String(values.get("code"));
+      setFeedbackField("code");
+      void run(async () => {
+        if (passwordReset) {
+          setPasswordStep({ resetCode: code });
+        } else {
+          const { setupId } = await auth().verifyOwnerPasswordSignup({ challengeId, code });
+          setPasswordStep({ setupId });
+        }
+        setFeedbackField(undefined);
+        requestAnimationFrame(() => document.getElementById("stage-password")?.focus());
+      }, error => {
+        requestAnimationFrame(() => {
+          const input = document.getElementById("owner-code");
+          if (input instanceof HTMLInputElement) { input.focus(); input.select(); }
+        });
+        return error instanceof ApiError && error.status === 401
+          ? "That verification code is invalid or expired." : failure(error);
+      });
       return;
     }
-    const target = signingIn || passwordCode ? "password" : "email";
+    const target = signingIn || passwordStep ? "password" : "email";
     setFeedbackField(target);
     void run(async () => {
       const password = String(values.get("password") ?? "");
       if (signingIn) {
         await auth().loginOwnerPassword({ email, password });
-        window.location.assign("/account");
+        window.location.assign(openWorkspaceList ? workspaceEntry : "/account");
         return;
       }
       if (!challengeId) {
         await startPasswordCode();
         return;
       }
-      const result = await auth().finishOwnerPassword({ challengeId, code: passwordCode, password });
-      setPasswordCode("");
-      if (result.next === "ACCOUNT") window.location.assign("/account");
-      else {
+      if (!passwordStep) return;
+      const result = "setupId" in passwordStep
+        ? await auth().completeOwnerPasswordSignup({ setupId: passwordStep.setupId, password })
+        : await auth().finishOwnerPassword({ challengeId, code: passwordStep.resetCode, password });
+      if (result.next === "ACCOUNT") {
+        window.location.assign(openWorkspaceList ? workspaceEntry : "/account");
+      } else {
+        setPasswordStep(undefined);
         setChallenge(undefined);
         setPasswordReset(false);
         setFeedbackField("password");
@@ -269,8 +290,13 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
           return "Choose a longer, unique password.";
         }
         if (error.status === 400 && target === "email") return "Enter a valid email address.";
-        if (error.status === 401 && passwordCode) {
-          setPasswordCode("");
+        if (error.status === 401 && passwordStep && "setupId" in passwordStep) {
+          restartEmailStep();
+          setFeedbackField("email");
+          return "Password setup is no longer valid. Request a new code or sign in.";
+        }
+        if (error.status === 401 && passwordStep) {
+          setPasswordStep(undefined);
           setFeedbackField("code");
           return "That verification code is invalid or expired.";
         }
@@ -279,24 +305,24 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
       return failure(error);
     });
   }
-  const passwordEntry = stageGoogleOnly && (mode === "LOGIN" || mode === "REGISTER");
+  const passwordEntry = passwordAuth && (mode === "LOGIN" || mode === "REGISTER");
   function restartEmailStep() {
     setChallenge(undefined);
-    setPasswordCode("");
+    setPasswordStep(undefined);
     setMessage("");
     setFieldErrors({});
     setFeedbackField(undefined);
     requestAnimationFrame(() => document.getElementById(emailId)?.focus());
   }
 
-  if (challenge && !passwordCode && !recovery) {
+  if (challenge && !passwordStep && !recovery) {
     const entry = fieldFeedback("code");
     const canEditEmail = mode !== "CONFIRM_GOOGLE_EMAIL";
     const backLabel = mode === "REGISTER" || mode === "CONFIRM_GOOGLE_EMAIL" ? "Back to sign up"
       : passwordReset ? "Back to password reset" : mode === "RECOVER" ? "Back to recovery" : "Back to sign-in";
     return <EmailVerification key={challenge.id} email={canEditEmail ? email : undefined}
-      resendAt={challenge.resendAt} expiresAt={challenge.expiresAt} pending={pending} legal={passwordEntry}
-      submitLabel={passwordEntry ? "Continue to password" : "Verify OTP"} backLabel={backLabel}
+      resendAt={challenge.resendAt} expiresAt={challenge.expiresAt} pending={pending} legal={stageGoogleOnly && passwordEntry}
+      submitLabel={passwordEntry && passwordReset ? "Continue to password" : "Verify OTP"} backLabel={backLabel}
       describedBy={entry.describedBy} invalid={entry.invalid} feedback={entry.note}
       onSubmit={passwordEntry ? submitPassword : submit} onChange={onFieldChange}
       onChangeEmail={canEditEmail ? restartEmailStep : undefined}
@@ -315,53 +341,53 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
       {mode !== "CONFIRM_GOOGLE_EMAIL" && <div className={cardStyles.field}>
         <label htmlFor={emailId}>Email address</label>
         <input id={emailId} name="email" type="email" placeholder="Enter your email address" autoComplete="email"
-          value={email} onChange={event => setEmail(event.target.value)} maxLength={254} required
+          value={email} readOnly={pending} onChange={event => setEmail(event.target.value)} maxLength={254} required
           aria-describedby={entry.describedBy} aria-invalid={entry.invalid || undefined} />
       </div>}
       {entry.note}
     </div>
   );
-  if (passwordEntry) {
+  if (stageGoogleOnly || passwordEntry) {
     const registering = mode === "REGISTER";
     function togglePasswordReset() {
       restartEmailStep();
       setPasswordReset(!passwordReset);
     }
     function backToCode() {
-      setPasswordCode("");
+      setPasswordStep(undefined);
       setFieldErrors({});
       setMessage("");
       setFeedbackField("code");
     }
-    const title = passwordCode ? "Set your password"
+    const title = passwordStep ? "Set your password"
       : registering ? "Create your account" : passwordReset ? "Reset your password" : "Sign in to your account";
-    const description = passwordCode ? (passwordReset ? "We’ll check your code when you reset your password."
-      : "We’ll check your code when you create your account.")
+    const description = passwordStep ? (passwordReset ? "We’ll check your code when you reset your password."
+      : "Email verified. Create a password for your account.")
       : passwordReset ? "Enter the email you use to sign in with a password."
       : registering ? (googleSignup ? "Continue with Google to create your account."
-        : stagePassword ? "Use an email address you control." : "Use your invited Google account.")
+        : passwordAuth ? "Use an email address you control." : "Use your invited Google account.")
       : passwordAdded ? "Password added. Sign in with Google or your new password." : "Access your BusinessOS workspace.";
-    const showPasswordField = Boolean(passwordCode) || (!registering && !passwordReset);
-    const submitLabel = passwordCode ? (passwordReset ? "Reset password" : "Create account")
+    const showPasswordField = Boolean(passwordStep) || (!registering && !passwordReset);
+    const submitLabel = passwordStep ? (passwordReset ? "Reset password" : "Create account")
       : showPasswordField ? "Sign in" : "Send verification code";
     const password = fieldFeedback("password");
     const confirmation = fieldFeedback("confirmPassword");
     const providerFeedback = feedbackField === undefined ? message : "";
     return (
-      <OwnerAuthPanel title={title} description={description} legal>
-        {stagePassword && passwordCode && <ol className={cardStyles.steps} role="list"
+      <OwnerAuthPanel title={title} description={description} legal={stageGoogleOnly}>
+        {passwordAuth && passwordStep && <ol className={cardStyles.steps} role="list"
           aria-label={passwordReset ? "Password reset steps" : "Signup steps"}>
           {passwordSteps.map(item => <li key={item} aria-current={item === "Password" ? "step" : undefined}>{item}</li>)}
         </ol>}
-        {stagePassword && <form key={passwordReset ? "reset" : mode} className={cardStyles.form}
+        {passwordAuth && <form key={passwordReset ? "reset" : mode} className={cardStyles.form}
           onSubmit={submitPassword} onChange={onFieldChange} noValidate>
-          {!passwordCode && entryField}
+          {!passwordStep && entryField}
           {showPasswordField && <div>
             <OwnerPasswordField key={challengeId || "login"} fresh={Boolean(challengeId)}
               describedBy={password.describedBy} invalid={password.invalid} />
             {password.note}
           </div>}
-          {passwordCode && <div>
+          {passwordStep && <div>
             <OwnerPasswordField confirm describedBy={confirmation.describedBy} invalid={confirmation.invalid} />
             {confirmation.note}
           </div>}
@@ -372,8 +398,8 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
             {pending ? "Please wait…" : submitLabel}
           </button>
         </form>}
-        {!passwordReset && !(registering && challengeId) && <>
-          <OwnerAuthProviders pending={pending} showDivider={stagePassword} onGoogle={() => {
+        {googleEnabled && !passwordReset && !(registering && challengeId) && <>
+          <OwnerAuthProviders pending={pending} showDivider={passwordAuth} onGoogle={() => {
             setFeedbackField(undefined);
             void run(google);
           }} />
@@ -383,9 +409,11 @@ export function OwnerSignIn({ mode, stageGoogleOnly = false, stagePassword = fal
           }} />
         </>}
         <nav aria-label="Account options" className={cardStyles.account}>
-          {passwordCode && <button type="button" disabled={pending} onClick={backToCode}>Back to verification code</button>}
+          {passwordStep && <button type="button" disabled={pending} onClick={passwordReset ? backToCode : restartEmailStep}>
+            {passwordReset ? "Back to verification code" : "Back to sign up"}
+          </button>}
           {passwordReset
-            ? <><p>Use Google to sign in? Go back to sign-in and choose Google. For help with a passkey-protected account, contact the staging administrator.</p>
+            ? <>{stageGoogleOnly && <p>Use Google to sign in? Go back to sign-in and choose Google. For help with a passkey-protected account, contact the staging administrator.</p>}
               <button type="button" disabled={pending} onClick={togglePasswordReset}>Back to sign-in</button></>
             : registering ? <p>Already have an account? <Link href="/sign-in">Sign in</Link></p>
             : <p>Don’t have an account? <Link href="/register">Sign up</Link></p>}
@@ -538,8 +566,10 @@ function OwnerPasswordLink({ csrfToken, returning }: { csrfToken: string; return
   );
 }
 
-export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = false, stageRolePilot = false, passwordLinkEnabled = false, passwordLinkReturn = false }:
-  { workspacesEnabled?: boolean; stageGoogleOnly?: boolean; stageRolePilot?: boolean; passwordLinkEnabled?: boolean; passwordLinkReturn?: boolean }) {
+export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = false, stageRolePilot = false,
+  passwordLinkEnabled = false, passwordLinkReturn = false, localPasskeysOptional = false }:
+  { workspacesEnabled?: boolean; stageGoogleOnly?: boolean; stageRolePilot?: boolean;
+    passwordLinkEnabled?: boolean; passwordLinkReturn?: boolean; localPasskeysOptional?: boolean }) {
   const { pending, message, setMessage, run, actionFailed } = useAction();
   const [session, setSession] = useState<OwnerSessionView>();
   const [sessionError, setSessionError] = useState("");
@@ -619,6 +649,7 @@ export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = fals
   }
   const description = loading ? undefined : !active ? "Sign in to manage your account."
     : stageGoogleOnly ? "Signed in to BusinessOS staging."
+    : localPasskeysOptional ? "Signed in to the local BusinessOS preview."
     : elevated ? "Privileged verification is active." : "Verify with a passkey for privileged actions.";
   return (
     <OwnerAuthPanel title="Your account" description={description} legal={stageGoogleOnly} variant="account">
@@ -626,28 +657,31 @@ export function OwnerAccount({ workspacesEnabled = false, stageGoogleOnly = fals
         {loading ? <p className={cardStyles.stepText} role="status">Checking your session…</p>
           : !active ? <Link id="account-sign-in" className={cardStyles.submit} data-ads-button="" data-variant="primary" href="/sign-in">Sign in</Link> : <>
             {stageGoogleOnly && passwordLinkEnabled && csrfToken && <OwnerPasswordLink csrfToken={csrfToken} returning={passwordLinkReturn} />}
-            {(!stageGoogleOnly && workspacesEnabled || stageAccess) && <Link className={cardStyles.secondary} data-ads-button="" href="/workspaces">Your workspaces</Link>}
+            {(!stageGoogleOnly && workspacesEnabled || stageAccess) && <Link className={cardStyles.submit} data-ads-button="" data-variant="primary" href={workspaceEntry}>Your workspaces</Link>}
             {(!stageGoogleOnly || stageAccess === "OWNER") && <>
-              {!challengeId ? <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void contact()}>
-                Set up a passkey
-              </button> : <form className={cardStyles.form} onSubmit={enrollment} onChange={() => setCodeError("")} noValidate>
-                <div>
-                  <div className={cardStyles.field}>
-                    <CodeField describedBy={codeError ? "enrollment-code-feedback" : undefined} invalid={Boolean(codeError)} />
+              <h2 className={cardStyles.accountLabel}>Account security</h2>
+              {!localPasskeysOptional && <>
+                {!challengeId ? <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void contact()}>
+                  Set up a passkey
+                </button> : <form className={cardStyles.form} onSubmit={enrollment} onChange={() => setCodeError("")} noValidate>
+                  <div>
+                    <div className={cardStyles.field}>
+                      <CodeField describedBy={codeError ? "enrollment-code-feedback" : undefined} invalid={Boolean(codeError)} />
+                    </div>
+                    <AuthFeedback id="enrollment-code-feedback" text={codeError} error={Boolean(codeError)} dismissLabel="Dismiss verification code error"
+                      onDismiss={() => { setCodeError(""); document.getElementById("owner-code")?.focus(); }} />
                   </div>
-                  <AuthFeedback id="enrollment-code-feedback" text={codeError} error={Boolean(codeError)} dismissLabel="Dismiss verification code error"
-                    onDismiss={() => { setCodeError(""); document.getElementById("owner-code")?.focus(); }} />
-                </div>
-                <button className={cardStyles.submit} type="submit" disabled={pending}>Verify code and add passkey</button>
-              </form>}
-              <button className={cardStyles.submit} data-variant="primary" type="button" disabled={pending} onClick={() => void verify(false)}>Verify with passkey</button>
+                  <button className={cardStyles.submit} type="submit" disabled={pending}>Verify code and add passkey</button>
+                </form>}
+                <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void verify(false)}>Verify with passkey</button>
+              </>}
               {elevated && !stageGoogleOnly && <>
-                <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void verify(true)}>Add a backup passkey</button>
+                {!localPasskeysOptional && <button className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void verify(true)}>Add a backup passkey</button>}
                 {confirm ? <div className={cardStyles.form} role="group" aria-label="Confirm sign out everywhere">
                   <p className={cardStyles.stepText}>All devices will need to sign in again.</p>
                   <button className={cardStyles.submit} data-variant="danger" type="button" disabled={pending} onClick={() => void logout(true)}>Confirm sign out everywhere</button>
                   <button className={cardStyles.secondary} type="button" onClick={() => setConfirm(false)}>Cancel</button>
-                </div> : <button className={cardStyles.secondary} type="button" onClick={() => setConfirm(true)}>Sign out everywhere</button>}
+                </div> : <button className={cardStyles.secondary} data-logout-all="" type="button" onClick={() => setConfirm(true)}>Sign out everywhere</button>}
               </>}
             </>}
             <button id="account-sign-out" className={cardStyles.secondary} type="button" disabled={pending} onClick={() => void logout(false)}>Sign out</button>

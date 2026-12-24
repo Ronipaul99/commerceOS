@@ -26,26 +26,26 @@ M02.08,"Import commit, idempotency and opening balances",M02,IN_REVIEW,,,,../../
 M02.09,Employee invites and assignment baseline,M02,IN_REVIEW,,,,../../docs/features/M02.09/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Roni paul approved local synthetic implementation signoff on 2026-12-08. Native invitation and offboarding tests plus Chromium and migration checks passed. Independent review and hosted RG1 qualification remain pending.
 M02.10,Auditing and permissioned history,M02,IN_REVIEW,Roni paul,2026-12-08,,../../docs/features/M02.10/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Roni paul reviewed and tested the local synthetic implementation and approved signoff on 2026-12-08. Verification is PASS_REVIEW_REQUIRED. Independent review remains pending. G-11 and G-12 decisions plus hosted RG1 qualification remain pending.
 M02.11,Merchant data export and privacy controls skeleton,M02,IN_REVIEW,Roni paul,2026-12-08,,../../docs/features/M02.11/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Roni paul reviewed and tested the local synthetic implementation and approved signoff on 2026-12-08. Verification is PASS_REVIEW_REQUIRED. Independent review remains pending. Hosted G-12 policy and RG1 remain pending.
-M03.01,Category taxonomy and typed attributes,M03,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M03.02,"Products, variants and SKU lifecycle",M03,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M03.03,Product media and search,M03,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M03.04,"Pricing, tax display and discount controls",M03,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M03.05,Stock movement ledger and projections,M03,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M03.06,Reservation and release state machine,M03,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M03.07,Stock adjustments and quarantine,M03,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M03.08,Physical counts and cycle counts,M03,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M03.09,Inter-branch stock transfer,M03,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M03.10,Low-stock settings and stock reconciliation worker,M03,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M04.01,Supplier directory and payment terms,M04,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M04.02,"Purchase order drafting, approval and lifecycle",M04,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M04.03,Goods receipt and quality disposition,M04,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M04.04,Supplier bill and payable groundwork,M04,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M04.05,Customer profiles and addresses,M04,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M04.06,"Customer dedupe, merge and history preservation",M04,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M04.07,Enquiries/leads and follow-up pipeline,M04,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M04.08,Versioned quotations and conversion,M04,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M04.09,Social live-session workflow,M04,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
-M04.10,"Social bookings, expiry and order handoff",M04,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
+M03.01,Category taxonomy and typed attributes,M03,IN_REVIEW,,,edef326,../../docs/features/M03.01/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,PR #5 baseline passed portable release checks. Catalog editor follow-up passed local verification and awaits human review.
+M03.02,"Products, variants and SKU lifecycle",M03,IN_REVIEW,,,,../../docs/features/M03.02/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Local catalog checks passed. Historical order snapshot verification depends on M05.01.
+M03.03,Product media and search,M03,IN_REVIEW,,,,../../docs/features/M03.03/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Local media and indexed search checks passed. Hosted scanner and object storage qualification pending.
+M03.04,"Pricing, tax display and discount controls",M03,IN_REVIEW,Requester (synthetic scope),2026-12-14,,../../docs/features/M03.04/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Independent financial/security review pending. Live G-06/G-17 disabled. Confirmed-order proof depends on M05.01-03.
+M03.05,Stock movement ledger and projections,M03,IN_REVIEW,Requester (synthetic scope),2026-12-14,,../../docs/features/M03.05/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Independent inventory concurrency and security review pending. RG2 and live rollout remain gated. Review hot SKU latency before wider use.
+M03.06,Reservation and release state machine,M03,IN_REVIEW,Requester (synthetic scope),2026-12-14,,../../docs/features/M03.06/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Independent security and inventory concurrency review pending. Review contention timing. G-04 live policy and RG2 remain gated. Full SC-02 awaits booking and order handoff.
+M03.07,Stock adjustments and quarantine,M03,IN_REVIEW,Requester (synthetic scope),2026-12-14,,../../docs/features/M03.07/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Independent security and inventory concurrency review pending. Review contention timing. G-04 live policy and RG2 remain gated. Full SC-05 and SC-06 await downstream workflows.
+M03.08,Physical counts and cycle counts,M03,IN_REVIEW,Requester (synthetic scope),2026-12-14,,../../docs/features/M03.08/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Independent security and inventory concurrency review pending. Manual accessibility and live policy review remain open. RG2 pending.
+M03.09,Inter-branch stock transfer,M03,IN_REVIEW,Requester (synthetic scope),2026-12-16,,../../docs/features/M03.09/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Independent Security and Inventory Engineering review pending. Manual accessibility and live exception policy open. RG2 pending.
+M03.10,Low-stock settings and stock reconciliation worker,M03,IN_REVIEW,,,,../../docs/features/M03.10/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Human review and RG2 pending. Synthetic scope only. Manual accessibility and live schedule review pending.
+M04.01,Supplier directory and payment terms,M04,IN_REVIEW,,,,../../docs/features/M04.01/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Human review pending. Synthetic only. Existing dependency audit findings block release.
+M04.02,"Purchase order drafting, approval and lifecycle",M04,IN_REVIEW,,,,../../docs/features/M04.02/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Human review pending. Synthetic only. Existing dependency audit findings block release.
+M04.03,Goods receipt and quality disposition,M04,IN_REVIEW,Requester (synthetic scope),2026-12-22,,../../docs/features/M04.03/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Independent stock concurrency and security review pending. Synthetic only. Existing dependency audit findings block release.
+M04.04,Supplier bill and payable groundwork,M04,IN_REVIEW,,,,../../docs/features/M04.04/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Independent financial and security review pending. Synthetic drafts only. Existing dependency audit findings block release.
+M04.05,Customer profiles and addresses,M04,IN_REVIEW,,,,../../docs/features/M04.05/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Human review pending. Synthetic owner scope only. Existing dependency findings block release.
+M04.06,"Customer dedupe, merge and history preservation",M04,IN_REVIEW,,,,../../docs/features/M04.06/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Design approved. Synthetic verified contacts only. Independent security and data integrity review pending. Existing audit findings block release.
+M04.07,Enquiries/leads and follow-up pipeline,M04,IN_REVIEW,,,,../../docs/features/M04.07/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Human review pending. Synthetic in-app follow-ups only. Existing dependency audit findings block release.
+M04.08,Versioned quotations and conversion,M04,IN_REVIEW,,,,../../docs/features/M04.08/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Synthetic validated draft-order command only. M05 execution pending. Human and independent review required. Existing audit findings block release.
+M04.09,Social live-session workflow,M04,IN_REVIEW,,,,../../docs/features/M04.09/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Synthetic live sessions with M03.06 holds. Independent review pending. M04.10 handoff excluded.
+M04.10,"Social bookings, expiry and order handoff",M04,IN_REVIEW,,,,../../docs/features/M04.10/VERIFICATION.md,PENDING,NOT_REVIEWED,NOT_PERFORMED,Synthetic design approved. Independent review pending. Full SC-02 awaits M05 orders and later financial workflows.
 M05.01,Orders aggregate and immutable snapshots,M05,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
 M05.02,Manual/social order draft and server quote,M05,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,
 M05.03,Confirmation and reservation allocation,M05,NOT_STARTED,,,,,PENDING,NOT_REVIEWED,NOT_PERFORMED,

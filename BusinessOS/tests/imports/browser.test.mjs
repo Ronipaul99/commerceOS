@@ -114,6 +114,7 @@ test("M027-06: browser upload, mapping, preview, download and resume", { timeout
         assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), true);
         if (folder && [390, 768, 1440].includes(width)) {
           await mkdir(folder, { recursive: true });
+          await page.evaluate(()=>globalThis.scrollTo({top:0,behavior:"instant"}));
           await page.screenshot({ path: join(folder, "import-preview-" + width + ".png"), fullPage: true });
         }
       }

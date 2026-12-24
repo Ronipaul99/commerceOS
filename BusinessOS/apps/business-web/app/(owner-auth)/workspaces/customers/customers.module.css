@@ -1,0 +1,10 @@
+.check.check.check {display:flex;align-items:center;gap:var(--ads-space-2);min-height:44px}
+.check.check input {width:auto}
+.item {border-block-start:1px solid var(--ads-border);padding-block-start:var(--ads-space-3)}
+.item p {margin-block:var(--ads-space-1)}
+.item strong {font-weight:600}
+.compare {display:grid;gap:var(--ads-space-4);grid-template-columns:repeat(2,minmax(0,1fr))}
+.card,.warning {border:1px solid var(--ads-border);padding:var(--ads-space-4);border-radius:var(--ads-radius-card)}
+.card h3 {margin-block:var(--ads-space-2)}
+.warning {border-inline-start:4px solid var(--ads-warning);background:var(--ads-warning-soft);color:var(--ads-warning)}
+@media(max-width:700px){.compare {grid-template-columns:minmax(0,1fr)}}

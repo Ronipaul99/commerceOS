@@ -3,7 +3,7 @@ import { Buffer } from "node:buffer";
 import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { test } from "node:test";
 import { URL } from "node:url";
-import { stagingGoogle } from "../../apps/api/dist/owner-auth/google-stage-provider.js";
+import { localGoogle, stagingGoogle } from "../../apps/api/dist/owner-auth/google-stage-provider.js";
 
 const clientId = "123456-stagefixture.apps.googleusercontent.com";
 const allowed = "invited.fixture@gmail.com";
@@ -26,16 +26,27 @@ function token(claims, key) {
   return body + "." + sign("RSA-SHA256", Buffer.from(body), key).toString("base64url");
 }
 
-function provider(claims = {}, key = privateKey) {
-  return stagingGoogle(clientId, proof(), allowed, async (url, init) => {
+function provider(claims = {}, key = privateKey, local = false) {
+  const configured = local ? localGoogle : stagingGoogle;
+  return configured(clientId, proof(), allowed, async (url, init) => {
     if (url === "https://www.googleapis.com/oauth2/v3/certs") return asJson({ keys: [jwk] });
     assert.equal(url, "https://oauth2.googleapis.com/token");
-    assert.equal(init.body.get("redirect_uri"), callback);
+    assert.equal(init.body.get("redirect_uri"), local ? "https://localhost:4443/api/v1/auth/google/callback" : callback);
     assert.equal(init.body.get("code_verifier"), verifier);
     assert.equal(init.body.get("code"), input.code);
     return asJson({ access_token: "fixture", token_type: "Bearer", id_token: token(claims, key) });
   });
 }
+
+test("Local Google requires a separate loopback callback and verified allowlisted account", async () => {
+  const google = provider({}, privateKey, true);
+  const url = new URL(google.start({ state, nonce, challenge: proof() }));
+  assert.equal(url.searchParams.get("redirect_uri"), "https://localhost:4443/api/v1/auth/google/callback");
+  const signal = new globalThis.AbortController().signal;
+  assert.equal((await google.exchange(input, signal)).email, allowed);
+  assert.equal(await provider({ email_verified: false }, privateKey, true).exchange(input, signal), undefined);
+  assert.equal(await provider({ email: "other.fixture@gmail.com" }, privateKey, true).exchange(input, signal), undefined);
+});
 
 test("Google-only staging requests a bound identity and accepts the invited, verified account", async () => {
   const google = provider();

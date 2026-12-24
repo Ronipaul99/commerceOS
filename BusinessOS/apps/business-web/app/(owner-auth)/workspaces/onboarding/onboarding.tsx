@@ -1,5 +1,10 @@
 "use client";
 
+import { WorkspaceHeader } from "../navigation/workflows";
+import { Panel } from "@businessos/ui-web";
+
+import { useNavigationGuard } from "../navigation/context";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -141,6 +146,8 @@ export function Onboarding({ importsEnabled }: { importsEnabled: boolean }) {
           await api.validateOnboarding({}, options);
         } else {
           await api.activateOnboarding({ evidenceVersion: evidenceVersion!, acknowledgment: true }, options);
+          if (!signal?.aborted && latest.current === view) window.location.replace("/workspaces");
+          return;
         }
         next = await api.getOnboarding({ workspaceContextVersion, signal });
       }
@@ -154,7 +161,7 @@ export function Onboarding({ importsEnabled }: { importsEnabled: boolean }) {
         else setDraft(next.steps.find(entry => entry.key === action.step)!.draft);
       }
       setNotice(action.kind === "save" ? "Step saved." : action.kind === "skip" ? "Optional task skipped."
-        : action.kind === "activate" ? "Workspace activated." : next.evidenceVersion ? "Readiness verified. Review and acknowledge the checklist."
+        : next.evidenceVersion ? "Readiness verified. Review and acknowledge the checklist."
           : "Complete the required checks to continue.");
     } catch (failure) {
       if (signal?.aborted || latest.current !== view) return;
@@ -210,15 +217,15 @@ export function Onboarding({ importsEnabled }: { importsEnabled: boolean }) {
       : { ...previous, branchReference: branch.id, primaryStockLocationId: branch.primaryLocationId, fulfilmentOriginId: branch.fulfillmentOriginId });
   }
 
+  useNavigationGuard(() => !(busy || hasUnsavedChanges) || window.confirm("Leave setup and discard unsaved changes?"));
   function confirmLeave(event: { preventDefault(): void }) {
     if ((busy || hasUnsavedChanges) && !window.confirm("Leave setup? Changes you haven’t saved will be lost.")) event.preventDefault();
   }
 
   return <main className={styles.page} aria-busy={loading}>
-    <header className={`${styles.header} ${local.header}`}>
-      <div><h1>Set up your workspace</h1>{view && <p>{view.name} · {label(view.progress.status)}</p>}</div>
-      <Link href="/workspaces" onNavigate={confirmLeave}>Finish later</Link>
-    </header>
+    <WorkspaceHeader title={progress?.tenantStatus === "ACTIVE" ? "Workspace activation record" : "Set up your workspace"} description={view ? view.name + " / " + label(view.progress.status) : undefined}>
+      <Link href="/workspaces" onNavigate={confirmLeave}>{progress?.tenantStatus === "ACTIVE" ? "Go to overview" : "Finish later"}</Link>
+    </WorkspaceHeader>
     <div className={local.shell} aria-live="polite">
       {(loading || notice) && <p className={styles.notice} role="status">{loading ? "Loading workspace setup…" : notice}</p>}
       {error && <p className={styles.notice} role="alert">{error.message}
@@ -229,12 +236,18 @@ export function Onboarding({ importsEnabled }: { importsEnabled: boolean }) {
     </div>
     {view && progress && step && <div className={local.wizard}>
       <nav className={local.steps} aria-label="Onboarding steps">
+        <div className={local.progress}>
+          <strong>Workspace setup</strong>
+          <span>{progress.steps.filter(s => guidedSteps.includes(s.key) && s.status === "COMPLETE").length} of {guidedSteps.length} complete</span>
+          <progress aria-label="Completed setup steps" max={guidedSteps.length}
+            value={progress.steps.filter(s => guidedSteps.includes(s.key) && s.status === "COMPLETE").length} />
+        </div>
         <ol>{guidedSteps.map((key, position) => <li key={key}>
           <button type="button" disabled={busy} aria-current={(index === -1 ? "GO_LIVE_CHECK" : current) === key ? "step" : undefined}
-            onClick={() => select(key)}><span className={local.stepNumber} aria-hidden="true">{position + 1}</span>{setup[key].label}</button>
+            onClick={() => select(key)}><span className={local.stepNumber} aria-hidden="true">{progress.steps.find(s => s.key === key)?.status === "COMPLETE" ? "\u2713" : position + 1}</span>{setup[key].label}</button>
         </li>)}</ol>
       </nav>
-      <section className={styles.panel} aria-labelledby="setup-heading">
+      <Panel className={styles.panel} aria-labelledby="setup-heading">
         <div className={local.preamble}>
           <p className={local.position}>{index === -1 ? "Required for activation" : `Step ${index + 1} of ${guidedSteps.length}`}</p>
           <h2 id="setup-heading" ref={heading} tabIndex={-1}>{setup[current].label}</h2>
@@ -316,7 +329,7 @@ export function Onboarding({ importsEnabled }: { importsEnabled: boolean }) {
                 onClick={() => void execute({ kind: "validate" })}>Check readiness</button>)}
           </div>
         </section>}
-      </section>
+      </Panel>
     </div>}
   </main>;
 }

@@ -80,6 +80,16 @@ export type OwnerPasswordStart = {
   "intent": "REGISTER" | "RESET";
 };
 
+export type OwnerPasswordSetup = {
+  "setupId": string;
+  "next": "SET_PASSWORD";
+};
+
+export type OwnerPasswordComplete = {
+  "setupId": string;
+  "password": string;
+};
+
 export type OwnerPasswordFinish = {
   "challengeId": string;
   "code": string;
@@ -1097,4 +1107,2354 @@ export type CatalogValidation = {
   "revision": number;
   "valid": boolean;
   "issues": Array<CatalogValueIssue>;
+};
+
+export type ProductStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
+
+export type CatalogBarcodeMatch = {
+  "product": ProductDetail;
+  "variantId": string;
+  "kind": "PRIMARY" | "ALIAS";
+  "source": "MANUFACTURER" | "INTERNAL" | "LEGACY";
+};
+
+export type ProductBarcodeWrite = {
+  "variantId": string;
+  "aliases": Array<string>;
+};
+
+export type ProductBarcodes = {
+  "version": number;
+  "variants": Array<{
+  "variantId": string;
+  "review": boolean;
+  "aliases": Array<string>;
+}>;
+};
+
+export type ProductVariant = {
+  "id": string;
+  "sku": string;
+  "label": string;
+  "barcode": string | null;
+  "status": ProductStatus;
+  "onePiece": boolean;
+  "attributes": Record<string, unknown>;
+};
+
+export type ProductWrite = {
+  "categoryId": string;
+  "name": string;
+  "description": string | null;
+  "brand": string | null;
+  "tags": Array<string>;
+  "status": ProductStatus;
+  "taxonomyRevision": number;
+  "variants": Array<ProductVariant>;
+};
+
+export type ProductSummary = {
+  "id": string;
+  "categoryId": string;
+  "name": string;
+  "description": string | null;
+  "brand": string | null;
+  "tags": Array<string>;
+  "status": ProductStatus;
+  "version": number;
+};
+
+export type ProductDetail = {
+  "id": string;
+  "categoryId": string;
+  "name": string;
+  "description": string | null;
+  "brand": string | null;
+  "tags": Array<string>;
+  "status": ProductStatus;
+  "version": number;
+  "variants": Array<ProductVariant>;
+  "canEdit": boolean;
+};
+
+export type ProductReceipt = {
+  "id": string;
+  "version": number;
+  "status": ProductStatus;
+};
+
+export type ProductPage = {
+  "items": Array<ProductSummary>;
+  "nextCursor": string | null;
+  "canEdit": boolean;
+};
+
+export type ProductMediaIntent = {
+  "alt": string;
+  "mediaType": "image/jpeg" | "image/png";
+  "sizeBytes": number;
+  "sha256": string;
+};
+
+export type ProductMediaReceipt = {
+  "id": string;
+};
+
+export type ProductMediaEntry = {
+  "id": string;
+  "alt": string;
+  "grant": string;
+};
+
+export type ProductMediaPage = {
+  "version": number;
+  "items": Array<ProductMediaEntry>;
+};
+
+export type ProductMediaEdit = {
+  "id": string;
+  "alt": string;
+};
+
+export type ProductMediaArrangement = {
+  "items": Array<ProductMediaEdit>;
+};
+
+export type ProductMediaVersion = {
+  "version": number;
+};
+
+export type PriceWindow = {
+  "priceId": string;
+  "revision": number;
+  "validFrom": string;
+  "validUntil": string | null;
+  "saleMinor": string;
+  "comparisonMinor": string | null;
+  "taxDisplay": "UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE";
+  "costMinor"?: string | null;
+  "currency": string;
+  "exponent": number;
+  "policyVersion": number;
+};
+
+export type PriceHistoryItem = {
+  "priceId": string;
+  "revision": number;
+  "validFrom": string;
+  "validUntil": string | null;
+  "saleMinor": string;
+  "comparisonMinor": string | null;
+  "taxDisplay": "UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE";
+  "costMinor"?: string | null;
+  "currency": string;
+  "exponent": number;
+  "policyVersion": number;
+  "actor": string;
+  "recordedAt": string;
+};
+
+export type PriceHistory = {
+  "items": Array<PriceHistoryItem>;
+  "nextCursor": string | null;
+};
+
+export type PriceSchedule = {
+  "currency": string;
+  "exponent": number;
+  "policyVersion": number;
+  "revision": number;
+  "evaluatedAt": string;
+  "taxDisplayOptions": Array<"UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE">;
+  "windows": Array<PriceWindow>;
+  "capabilities": {
+  "edit": boolean;
+  "readCost": boolean;
+  "writeCost": boolean;
+  "override": boolean;
+  "discount": boolean;
+  "channels": Array<string>;
+  "branches": Array<string>;
+};
+};
+
+export type PriceWrite = {
+  "branchId"?: string;
+  "channelCode"?: string;
+  "validFrom": string | "NOW";
+  "validUntil": string | null;
+  "saleMinor": string;
+  "comparisonMinor"?: string;
+  "costMinor"?: string | null;
+  "replacePriceId"?: string;
+  "taxDisplay": "UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE";
+  "reason": string;
+};
+
+export type PriceReceipt = {
+  "priceId": string;
+  "revision": number;
+  "policyVersion": number;
+  "effectiveFrom": string;
+};
+
+export type PriceDiscount = {
+  "amountMinor": string;
+} | {
+  "basisPoints": number;
+};
+
+export type PriceLineInput = {
+  "variantId": string;
+  "quantity": string;
+  "discount"?: PriceDiscount;
+};
+
+export type PricePreviewInput = {
+  "branchId": string;
+  "channelCode": string;
+  "lines": Array<PriceLineInput>;
+  "orderDiscount"?: PriceDiscount;
+  "priorProof"?: string;
+};
+
+export type PriceLine = {
+  "variantId": string;
+  "priceId": string;
+  "revision": number;
+  "sourceScope": string;
+  "quantity": string;
+  "unitMinor": string;
+  "taxDisplay": "UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE";
+  "subtotalMinor": string;
+  "discountMinor": string;
+  "taxMinor": string | null;
+  "payableMinor": string | null;
+};
+
+export type PricePreview = {
+  "currency": string;
+  "exponent": number;
+  "policyVersion": number;
+  "evaluatedAt": string;
+  "lines": Array<PriceLine>;
+  "subtotalMinor": string;
+  "discountMinor": string;
+  "taxMinor": string | null;
+  "payableMinor": string | null;
+  "taxStatus": "UNAVAILABLE" | "FIXTURE";
+  "proof": string;
+};
+
+export type PriceOverrideInput = {
+  "previewInput": PricePreviewInput;
+  "priorProof": string;
+  "variantId": string;
+  "replacementMinor": string;
+  "reason": string;
+};
+
+export type PriceOverride = {
+  "overrideId": string;
+  "preview": PricePreview;
+};
+
+export type StockMovementInput = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "reference": string;
+  "expectedVersion": number;
+  "quantity": string;
+  "operation": "OPENING" | "RECEIPT" | "ISSUE";
+};
+
+export type StockAdjustmentInput = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "reference": string;
+  "expectedVersion": number;
+  "reversesId": string;
+  "reasonCode": "ENTRY_ERROR";
+};
+
+export type StockMovement = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "id": string;
+  "sku": string;
+  "unit": string;
+  "version": number;
+  "operation": "OPENING" | "RECEIPT" | "ISSUE" | "ADJUSTMENT";
+  "signedQuantity": string;
+  "quantityAfter": string;
+  "sourceType": "MANUAL" | "IMPORT";
+  "reference": string;
+  "reasonCode": string;
+  "reversesId": string | null;
+  "occurredAt": string;
+  "postedAt": string;
+};
+
+export type StockBalance = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "version": number | null;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "journalTotal": string | null;
+  "status": "EMPTY" | "MATCHED" | "MISMATCH";
+};
+
+export type StockBalancePage = {
+  "items": Array<StockBalance>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type StockMovementPage = {
+  "items": Array<StockMovement>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type Availability = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "sourceId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "checkedAt": string;
+  "ttlSeconds": number;
+  "status": "EMPTY" | "MATCHED" | "MISMATCH";
+};
+
+export type Hold = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "id": string;
+  "sourceId": string;
+  "sourceType": "SOCIAL" | "ORDER" | "POS" | "API";
+  "quantity": string;
+  "unit": string;
+  "state": "ACTIVE" | "EXPIRED" | "RELEASED" | "CONSUMED";
+  "version": number;
+  "createdAt": string;
+  "expiresAt": string;
+  "terminalAt": string | null;
+  "checkedAt": string;
+  "expiryPending": boolean;
+};
+
+export type ReservationReceipt = {
+  "reservation": Hold;
+  "availability": Availability;
+};
+
+export type ReserveInput = {
+  "sourceId": string;
+  "quantity": string;
+};
+
+export type ReleaseInput = {
+  "expectedVersion": number;
+  "reasonCode": "CANCELLED";
+};
+
+export type AvailabilityPage = {
+  "items": Array<ReservationLine>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type HoldPage = {
+  "items": Array<Hold>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type ReservationLine = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "sourceId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "checkedAt": string;
+  "ttlSeconds": number;
+  "status": "EMPTY" | "MATCHED" | "MISMATCH";
+  "canHold": boolean;
+  "canRelease": boolean;
+  "onePiece": boolean;
+};
+
+export type AdjustmentPosition = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "pendingDamage": string | null;
+  "quarantined": string | null;
+  "available": string | null;
+  "stockVersion": number | null;
+  "quarantineVersion": number | null;
+  "policyVersion": number;
+  "status": "MATCHED" | "EMPTY" | "MISMATCH";
+  "allowedKinds": Array<"QUARANTINE" | "DAMAGED_INBOUND" | "WRITE_OFF" | "CORRECTION">;
+  "writeOffReviewFrom": string | null;
+};
+
+export type AdjustmentSource = {
+  "id": string;
+  "type": "INSPECTED_LINE" | "QUARANTINE" | "MOVEMENT" | "DISPOSITION";
+  "reference": string;
+  "quantity": string;
+  "unit": string;
+  "reasonCode": "DAMAGED" | "DEFECTIVE" | "UNUSABLE" | "ENTRY_ERROR";
+  "version": number;
+};
+
+export type AdjustmentEffect = {
+  "sellableDelta": string;
+  "quarantineDelta": string;
+  "restrictionDelta": string;
+};
+
+export type AdjustmentReview = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "id": string;
+  "sku": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "reference": string;
+  "unit": string;
+  "quantity": string;
+  "kind": "QUARANTINE" | "DAMAGED_INBOUND" | "WRITE_OFF" | "CORRECTION";
+  "reasonCode": "DAMAGED" | "DEFECTIVE" | "UNUSABLE" | "ENTRY_ERROR";
+  "status": "PENDING" | "POSTED" | "CANCELLED" | "REJECTED";
+  "version": number;
+  "requiresReview": boolean;
+  "submittedAt": string;
+  "resolvedAt": string | null;
+  "decisionReason": string | null;
+  "effect": AdjustmentEffect;
+  "canApprove": boolean;
+  "canReject": boolean;
+  "canCancel": boolean;
+  "checkedAt": string;
+};
+
+export type AdjustmentReceipt = {
+  "requestId": string;
+  "status": "PENDING" | "POSTED" | "CANCELLED" | "REJECTED";
+  "version": number;
+  "recordedAt": string;
+  "entryId": string | null;
+};
+
+export type QuarantineRecord = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "id": string;
+  "intakeAdjustmentId": string;
+  "sku": string;
+  "unit": string;
+  "condition": "DAMAGED" | "DEFECTIVE";
+  "received": string;
+  "remaining": string;
+  "receivedAt": string;
+};
+
+export type AdjustmentEntry = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "id": string;
+  "adjustmentId": string;
+  "movementId": string | null;
+  "quarantineId": string | null;
+  "reversesEntryId": string | null;
+  "kind": "QUARANTINE" | "DAMAGED_INBOUND" | "WRITE_OFF" | "CORRECTION";
+  "reasonCode": "DAMAGED" | "DEFECTIVE" | "UNUSABLE" | "ENTRY_ERROR";
+  "reference": string;
+  "sku": string;
+  "unit": string;
+  "signedSellable": string;
+  "signedQuarantine": string;
+  "occurredAt": string;
+  "postedAt": string;
+};
+
+export type AdjustmentApproval = {
+  "version": number;
+};
+
+export type AdjustmentRejection = {
+  "version": number;
+  "reasonCode": "REPORT_ERROR" | "INVALID_SOURCE";
+};
+
+export type AdjustmentCancellation = {
+  "version": number;
+  "reasonCode": "WITHDRAWN";
+};
+
+export type AdjustmentInput = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedStockVersion": number;
+  "expectedQuarantineVersion": number;
+  "policyVersion": number;
+  "kind": "QUARANTINE";
+  "reference": string;
+  "quantity": string;
+  "reasonCode": "DAMAGED" | "DEFECTIVE";
+  "replacesId"?: string;
+} | {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedStockVersion": number;
+  "expectedQuarantineVersion": number;
+  "policyVersion": number;
+  "kind": "DAMAGED_INBOUND";
+  "inspectedLineId": string;
+  "reasonCode": "DAMAGED" | "DEFECTIVE";
+  "replacesId"?: string;
+} | {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedStockVersion": number;
+  "expectedQuarantineVersion": number;
+  "policyVersion": number;
+  "kind": "WRITE_OFF";
+  "quarantineId": string;
+  "reasonCode": "UNUSABLE";
+  "intent": "REQUEST_REVIEW" | "CONFIRM_WRITE_OFF";
+  "replacesId"?: string;
+} | {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedStockVersion": number;
+  "expectedQuarantineVersion": number;
+  "policyVersion": number;
+  "kind": "CORRECTION";
+  "sourceType": "MOVEMENT" | "DISPOSITION";
+  "sourceId": string;
+  "reasonCode": "ENTRY_ERROR";
+  "replacesId"?: string;
+};
+
+export type AdjustmentPositionPage = {
+  "items": Array<AdjustmentPosition>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type AdjustmentSourcePage = {
+  "items": Array<AdjustmentSource>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type AdjustmentReviewPage = {
+  "items": Array<AdjustmentReview>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type QuarantineRecordPage = {
+  "items": Array<QuarantineRecord>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type AdjustmentEntryPage = {
+  "items": Array<AdjustmentEntry>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type CountSummary = {
+  "id": string;
+  "mode": "FULL" | "CYCLE";
+  "state": "OPEN" | "SECOND_COUNT" | "IN_REVIEW" | "NEEDS_RECOUNT" | "POSTED" | "CANCELLED";
+  "branchId": string;
+  "locationId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "round": number;
+  "version": number;
+  "view": "OWNER" | "COUNTER" | "VERIFIER" | "SUPERVISOR";
+  "updatedAt": string;
+  "completed": number;
+  "total": number;
+};
+
+export type CountLocation = {
+  "branchId": string;
+  "locationId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "policyVersion": number;
+  "maxLines": number;
+  "secondCount": boolean;
+};
+
+export type CountCandidate = {
+  "id": string;
+  "label": string;
+};
+
+export type CountSku = {
+  "variantId": string;
+  "sku": string;
+  "unit": string;
+};
+
+export type CountOptions = {
+  "locations": Array<CountLocation>;
+  "items": Array<CountSku>;
+  "counters": Array<CountCandidate>;
+  "nextCursor": string | null;
+};
+
+export type CountSummaryPage = {
+  "items": Array<CountSummary>;
+  "nextCursor": string | null;
+};
+
+export type CountBarcodeMatch = {
+  "lineId": string;
+  "round": number;
+  "version": number;
+  "canTally": boolean;
+};
+
+export type CountReceipt = {
+  "countId": string;
+  "state": "OPEN" | "SECOND_COUNT" | "IN_REVIEW" | "NEEDS_RECOUNT" | "POSTED" | "CANCELLED";
+  "round": number;
+  "version": number;
+  "recordedAt": string;
+  "lineId": string | null;
+};
+
+export type CreateCountInput = {
+  "branchId": string;
+  "locationId": string;
+  "mode": "FULL" | "CYCLE";
+  "counterMembershipId": string;
+  "verifierMembershipId"?: string;
+  "policyVersion": number;
+  "variantIds"?: Array<string>;
+};
+
+export type SaveCountLineInput = {
+  "expectedVersion": number;
+  "quantity": string;
+};
+
+export type CountVersionInput = {
+  "expectedVersion": number;
+};
+
+export type CountRecountInput = {
+  "expectedVersion": number;
+  "reason": "STOCK_CHANGED" | "ROSTER_CHANGED" | "TALLY_MISMATCH" | "COUNT_ERROR";
+};
+
+export type CountCancelInput = {
+  "expectedVersion": number;
+  "reason": "COUNT_CANCELLED" | "ASSIGNMENT_UNAVAILABLE";
+};
+
+export type CountBlindLine = {
+  "id": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "quantity": string | null;
+  "savedAt": string | null;
+};
+
+export type CountReviewLine = {
+  "id": string;
+  "variantId": string;
+  "sku": string;
+  "unit": string;
+  "expected": string;
+  "quantity": string | null;
+  "verified": string | null;
+  "variance": string | null;
+  "onHand": string | null;
+  "held": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "changed": boolean;
+  "commitmentBlocked": boolean;
+  "pieceBlocked": boolean;
+  "movementId": string | null;
+};
+
+export type CountReview = {
+  "rows": Array<CountReviewLine>;
+  "rosterChanged": boolean;
+  "policyChanged": boolean;
+  "assignmentChanged": boolean;
+  "canApprove": boolean;
+};
+
+export type CountMovement = {
+  "id": string;
+  "sku": string;
+  "variantId": string;
+  "unit": string;
+  "variance": string;
+  "reference": string;
+};
+
+export type CountBlindDetail = {
+  "id": string;
+  "mode": "FULL" | "CYCLE";
+  "state": "OPEN" | "SECOND_COUNT" | "IN_REVIEW" | "NEEDS_RECOUNT" | "POSTED" | "CANCELLED";
+  "branchId": string;
+  "locationId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "round": number;
+  "version": number;
+  "view": "COUNTER" | "VERIFIER";
+  "updatedAt": string;
+  "completed": number;
+  "total": number;
+  "accepting": boolean;
+  "checkedAt": string;
+  "lines": Array<CountBlindLine>;
+};
+
+export type CountOversightDetail = {
+  "id": string;
+  "mode": "FULL" | "CYCLE";
+  "state": "OPEN" | "SECOND_COUNT" | "IN_REVIEW" | "NEEDS_RECOUNT" | "POSTED" | "CANCELLED";
+  "branchId": string;
+  "locationId": string;
+  "branchLabel": string;
+  "locationLabel": string;
+  "round": number;
+  "version": number;
+  "view": "OWNER" | "SUPERVISOR";
+  "updatedAt": string;
+  "completed": number;
+  "total": number;
+  "accepting": boolean;
+  "checkedAt": string;
+  "review"?: CountReview;
+  "movements"?: Array<CountMovement>;
+};
+
+export type CountDetail = CountBlindDetail | CountOversightDetail;
+
+export type TransferRoute = {
+  "sourceLabel": string;
+  "destinationLabel": string;
+  "allowedActions": Array<"REQUEST" | "APPROVE" | "PICK" | "DISPATCH" | "CANCEL" | "RECEIVE" | "EXCEPTION" | "RESOLVE">;
+  "id": string;
+  "maxLines": number;
+  "policyVersion": number;
+};
+
+export type TransferStock = {
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "pickedAllocation": string | null;
+  "version": number | null;
+  "status": "EMPTY" | "MATCHED" | "MISMATCH";
+};
+
+export type TransferSku = {
+  "variantId": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "source": TransferStock;
+};
+
+export type TransferLine = {
+  "variantId": string;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "source"?: TransferStock;
+  "lineId": string;
+  "destination"?: TransferStock;
+  "requested": string;
+  "picked": string;
+  "accepted": string;
+  "damaged": string;
+  "dispatched": string;
+  "outstanding": string;
+  "missing": boolean;
+};
+
+export type TransferSummary = {
+  "sourceLabel": string;
+  "destinationLabel": string;
+  "allowedActions": Array<"REQUEST" | "APPROVE" | "PICK" | "DISPATCH" | "CANCEL" | "RECEIVE" | "EXCEPTION" | "RESOLVE">;
+  "id": string;
+  "routeId": string;
+  "state": "REQUESTED" | "APPROVED" | "PICKED" | "IN_TRANSIT" | "EXCEPTION" | "RECEIVED" | "CANCELLED";
+  "version": number;
+  "partial": boolean;
+  "lineCount": number;
+  "updatedAt": string;
+  "dispatchedAt": string | null;
+};
+
+export type TransferBarcodeMatch = {
+  "lineId": string;
+  "leg": "PICK" | "RECEIVE";
+  "version": number;
+};
+
+export type TransferDetail = {
+  "sourceLabel": string;
+  "destinationLabel": string;
+  "allowedActions": Array<"REQUEST" | "APPROVE" | "PICK" | "DISPATCH" | "CANCEL" | "RECEIVE" | "EXCEPTION" | "RESOLVE">;
+  "id": string;
+  "routeId": string;
+  "state": "REQUESTED" | "APPROVED" | "PICKED" | "IN_TRANSIT" | "EXCEPTION" | "RECEIVED" | "CANCELLED";
+  "version": number;
+  "partial": boolean;
+  "lineCount": number;
+  "updatedAt": string;
+  "dispatchedAt": string | null;
+  "lines": Array<TransferLine>;
+  "checkedAt": string;
+};
+
+export type TransferEntry = {
+  "lineId": string;
+  "variantId": string;
+  "kind": "OUT" | "ACCEPTED" | "DAMAGED" | "MISSING";
+  "quantity": string;
+  "reference": string | null;
+  "branchId": string | null;
+  "locationId": string | null;
+};
+
+export type TransferFact = {
+  "action": "REQUEST" | "APPROVE" | "PICK" | "DISPATCH" | "CANCEL" | "RECEIVE" | "EXCEPTION" | "RESOLVE";
+  "version": number;
+  "reason": string;
+  "occurredAt": string;
+  "deliveryRef": string | null;
+  "entries": Array<TransferEntry>;
+};
+
+export type TransferPage = {
+  "items": Array<TransferSummary>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type TransferOptions = {
+  "items": Array<TransferSku>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+  "routes": Array<TransferRoute>;
+};
+
+export type TransferHistory = {
+  "items": Array<TransferFact>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type TransferReceipt = {
+  "transferId": string;
+  "commandId": string;
+  "version": number;
+  "state": "REQUESTED" | "APPROVED" | "PICKED" | "IN_TRANSIT" | "EXCEPTION" | "RECEIVED" | "CANCELLED";
+  "occurredAt": string;
+};
+
+export type TransferRequestLine = {
+  "variantId": string;
+  "quantity": string;
+};
+
+export type TransferRequest = {
+  "routeId": string;
+  "policyVersion": number;
+  "lines": Array<TransferRequestLine>;
+};
+
+export type TransferArrival = {
+  "lineId": string;
+  "accepted": string;
+  "damaged": string;
+};
+
+export type TransferMissing = {
+  "lineId": string;
+  "quantity": string;
+};
+
+export type TransferVersion = {
+  "expectedVersion": number;
+};
+
+export type TransferReceive = {
+  "expectedVersion": number;
+  "deliveryRef": string;
+  "reason": "COMPLETE" | "DAMAGED" | "PARTIAL_DELIVERY";
+  "lines": Array<TransferArrival>;
+};
+
+export type TransferCancel = {
+  "expectedVersion": number;
+  "returnedToShelf": boolean;
+  "reason": "DECLINED" | "PICK_ERROR" | "REQUEST_WITHDRAWN";
+};
+
+export type TransferException = {
+  "expectedVersion": number;
+  "reason": "MISSING";
+  "lines": Array<TransferMissing>;
+};
+
+export type TransferResolve = {
+  "expectedVersion": number;
+  "reason": "DAMAGE_SEGREGATED" | "MISSING_RECOVERED";
+};
+
+export type MonitorLocation = {
+  "branchId": string;
+  "locationId": string;
+  "label": string;
+  "canEdit": boolean;
+  "canInvestigate": boolean;
+};
+
+export type MonitorLocations = {
+  "items": Array<MonitorLocation>;
+  "accepting": boolean;
+  "completedAt": string | null;
+  "exhausted": boolean;
+};
+
+export type MonitorPosition = {
+  "variantId": string;
+  "state": "OK" | "LOW" | "OPEN" | "INVESTIGATING";
+  "reason": string | null;
+  "version": number;
+  "checkedAt": string;
+  "threshold": string | null;
+  "sku": string;
+  "unit": string;
+  "scale": number;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "journal": string | null;
+};
+
+export type MonitorPage = {
+  "items": Array<MonitorPosition>;
+  "checkedAt": string;
+  "nextCursor": string | null;
+};
+
+export type MonitorReceipt = {
+  "variantId": string;
+  "state": "OK" | "LOW" | "OPEN" | "INVESTIGATING";
+  "reason": string | null;
+  "version": number;
+  "checkedAt": string;
+  "threshold": string | null;
+};
+
+export type MonitorThreshold = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedVersion": number;
+  "threshold": string | null;
+};
+
+export type MonitorInvestigation = {
+  "branchId": string;
+  "locationId": string;
+  "variantId": string;
+  "expectedVersion": number;
+  "action": "ACKNOWLEDGE" | "RECHECK";
+};
+
+export type SupplierOptions = {
+  "branches": Array<{
+  "id": string;
+  "name": string;
+  "code": string;
+}>;
+  "canManage": boolean;
+};
+
+export type SupplierContact = {
+  "name": string;
+  "email": string;
+  "phone": string;
+};
+
+export type SupplierSummary = {
+  "id": string;
+  "version": number;
+  "code": string;
+  "name": string;
+  "status": "ACTIVE" | "ARCHIVED";
+  "branchIds": Array<string>;
+  "leadTimeDays": number | null;
+  "paymentTerms": string;
+};
+
+export type SupplierDetail = {
+  "id": string;
+  "version": number;
+  "code": string;
+  "name": string;
+  "status": "ACTIVE" | "ARCHIVED";
+  "branchIds": Array<string>;
+  "leadTimeDays": number | null;
+  "paymentTerms": string;
+  "contacts": Array<SupplierContact>;
+  "taxId": string;
+  "notes": string;
+  "bankLast4": string;
+};
+
+export type SupplierWrite = {
+  "code": string;
+  "name": string;
+  "status": "ACTIVE" | "ARCHIVED";
+  "branchIds": Array<string>;
+  "leadTimeDays": number | null;
+  "paymentTerms": string;
+  "contacts": Array<SupplierContact>;
+  "taxId": string;
+  "notes": string;
+  "bankLast4": string;
+  "confirmDuplicate": boolean;
+};
+
+export type SupplierReceipt = {
+  "id": string;
+  "version": number;
+  "status": "ACTIVE" | "ARCHIVED";
+};
+
+export type SupplierPage = {
+  "items": Array<SupplierSummary>;
+  "nextCursor": string | null;
+};
+
+export type PoOptions = {
+  "currency": string;
+  "exponent": number;
+  "pricingVersion": number;
+  "policyVersion": number;
+  "canApprove": boolean;
+  "reviewFromMinor": string | null;
+  "branches": Array<{
+  "id": string;
+  "name": string;
+  "code": string;
+}>;
+  "items": Array<{
+  "id": string;
+  "sku": string;
+  "label": string;
+  "unit": string;
+  "scale": number;
+}>;
+  "more": boolean;
+};
+
+export type PoReceipt = {
+  "id": string;
+  "version": number;
+  "status": "DRAFT" | "APPROVED" | "PARTIALLY_CLOSED" | "CLOSED" | "CANCELLED";
+};
+
+export type PoLineInput = {
+  "variantId": string;
+  "quantity": string;
+  "unitCostMinor": string;
+  "taxMinor": string;
+  "taxNote": string;
+};
+
+export type PlannedPoDraft = {
+  "cartons"?: Array<PoCartonInput>;
+  "branchId": string;
+  "supplierId": string;
+  "supplierVersion": number;
+  "policyVersion": number;
+  "pricingVersion": number;
+  "expectedDate": string;
+  "shipping": string;
+  "shippingMinor": string;
+  "lines": Array<PoLineInput>;
+};
+
+export type PlannedPoRevision = {
+  "cartons"?: Array<PoCartonInput>;
+  "branchId": string;
+  "supplierId": string;
+  "supplierVersion": number;
+  "policyVersion": number;
+  "pricingVersion": number;
+  "expectedDate": string;
+  "shipping": string;
+  "shippingMinor": string;
+  "lines": Array<PoLineInput>;
+  "reason": string;
+};
+
+export type PlannedPoDetail = {
+  "cartons"?: Array<PoCarton>;
+  "id": string;
+  "version": number;
+  "status": "DRAFT" | "APPROVED" | "PARTIALLY_CLOSED" | "CLOSED" | "CANCELLED";
+  "number": string;
+  "branchName": string;
+  "supplierName": string;
+  "expectedDate": string;
+  "totalMinor": string;
+  "currency": string;
+  "exponent": number;
+  "pricingVersion": number;
+  "policyVersion": number;
+  "branchId": string;
+  "supplierId": string;
+  "supplierVersion": number;
+  "supplierCode": string;
+  "paymentTerms": string;
+  "shipping": string;
+  "shippingMinor": string;
+  "canApprove": boolean;
+  "requiresChecker": boolean;
+  "currentVersion": number;
+  "lines": Array<{
+  "variantId": string;
+  "quantity": string;
+  "unitCostMinor": string;
+  "taxMinor": string;
+  "taxNote": string;
+  "sku": string;
+  "label": string;
+  "unit": string;
+  "scale": number;
+  "cancelled": string;
+  "remaining": string;
+  "totalMinor": string;
+}>;
+  "timeline": Array<{
+  "version": number;
+  "action": "CREATE" | "REVISE" | "APPROVE" | "CLOSE" | "CANCEL";
+  "status": "DRAFT" | "APPROVED" | "PARTIALLY_CLOSED" | "CLOSED" | "CANCELLED";
+  "reason": string;
+  "at": string;
+  "actorId": string;
+}>;
+};
+
+export type PoCartonLine = {
+  "variantId": string;
+  "quantity": string;
+};
+
+export type PoCartonInput = {
+  "cartonId"?: string;
+  "supplierRef"?: string;
+  "lines": Array<PoCartonLine>;
+};
+
+export type PoCarton = {
+  "cartonId": string;
+  "supplierRef"?: string;
+  "lines": Array<PoCartonLine>;
+  "code": string;
+  "eligibility": "DRAFT" | "READY" | "HISTORICAL" | "CLOSED" | "RECONCILE" | "UNAVAILABLE";
+  "printCount": number;
+};
+
+export type PoCartonPrintInput = {
+  "reason": string;
+};
+
+export type PoCartonPrint = {
+  "cartonId": string;
+  "version": number;
+  "code": string;
+  "printId": string;
+};
+
+export type PoCartonMatch = {
+  "cartonId": string;
+  "version": number;
+};
+
+export type PoDraft = {
+  "branchId": string;
+  "supplierId": string;
+  "supplierVersion": number;
+  "policyVersion": number;
+  "pricingVersion": number;
+  "expectedDate": string;
+  "shipping": string;
+  "shippingMinor": string;
+  "lines": Array<PoLineInput>;
+};
+
+export type PoRevision = {
+  "branchId": string;
+  "supplierId": string;
+  "supplierVersion": number;
+  "policyVersion": number;
+  "pricingVersion": number;
+  "expectedDate": string;
+  "shipping": string;
+  "shippingMinor": string;
+  "lines": Array<PoLineInput>;
+  "reason": string;
+};
+
+export type PoApproval = Record<string, never>;
+
+export type PoClose = {
+  "reason": string;
+  "all": boolean;
+  "lines": Array<{
+  "variantId": string;
+  "quantity": string;
+}>;
+};
+
+export type PoCancel = {
+  "reason": string;
+};
+
+export type PoSummary = {
+  "id": string;
+  "version": number;
+  "status": "DRAFT" | "APPROVED" | "PARTIALLY_CLOSED" | "CLOSED" | "CANCELLED";
+  "number": string;
+  "branchName": string;
+  "supplierName": string;
+  "expectedDate": string;
+  "totalMinor": string;
+  "currency": string;
+  "exponent": number;
+  "pricingVersion": number;
+  "policyVersion": number;
+};
+
+export type PoPage = {
+  "items": Array<PoSummary>;
+  "nextCursor": string | null;
+};
+
+export type PoDetail = {
+  "id": string;
+  "version": number;
+  "status": "DRAFT" | "APPROVED" | "PARTIALLY_CLOSED" | "CLOSED" | "CANCELLED";
+  "number": string;
+  "branchName": string;
+  "supplierName": string;
+  "expectedDate": string;
+  "totalMinor": string;
+  "currency": string;
+  "exponent": number;
+  "pricingVersion": number;
+  "policyVersion": number;
+  "branchId": string;
+  "supplierId": string;
+  "supplierVersion": number;
+  "supplierCode": string;
+  "paymentTerms": string;
+  "shipping": string;
+  "shippingMinor": string;
+  "canApprove": boolean;
+  "requiresChecker": boolean;
+  "currentVersion": number;
+  "lines": Array<{
+  "variantId": string;
+  "quantity": string;
+  "unitCostMinor": string;
+  "taxMinor": string;
+  "taxNote": string;
+  "sku": string;
+  "label": string;
+  "unit": string;
+  "scale": number;
+  "cancelled": string;
+  "remaining": string;
+  "totalMinor": string;
+}>;
+  "timeline": Array<{
+  "version": number;
+  "action": "CREATE" | "REVISE" | "APPROVE" | "CLOSE" | "CANCEL";
+  "status": "DRAFT" | "APPROVED" | "PARTIALLY_CLOSED" | "CLOSED" | "CANCELLED";
+  "reason": string;
+  "at": string;
+  "actorId": string;
+}>;
+};
+
+export type ReceivingOrderSummary = {
+  "orderId": string;
+  "number": string;
+  "supplierName": string;
+  "branchName": string;
+  "expectedDate": string;
+  "progress": "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED";
+};
+
+export type ReceivingOrderPage = {
+  "items": Array<ReceivingOrderSummary>;
+  "nextCursor": string | null;
+};
+
+export type ReceivingOrderLine = {
+  "variantId": string;
+  "received": string;
+  "accepted": string;
+  "rejected": string;
+  "damaged": string;
+  "sku": string;
+  "label": string;
+  "unit": string;
+  "unitCostMinor": string;
+  "barcode": string | null;
+  "scale": number;
+  "ordered": string;
+  "cancelled": string;
+  "open": string;
+};
+
+export type ReceivingOrder = {
+  "orderId": string;
+  "number": string;
+  "supplierName": string;
+  "branchName": string;
+  "expectedDate": string;
+  "progress": "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED";
+  "poVersion": number;
+  "receiptSequence": number;
+  "currency": string;
+  "exponent": number;
+  "lines": Array<ReceivingOrderLine>;
+  "locations": Array<{
+  "id": string;
+  "name": string;
+}>;
+};
+
+export type GoodsReceiptLineInput = {
+  "variantId": string;
+  "received": string;
+  "accepted": string;
+  "rejected": string;
+  "damaged": string;
+  "lotReference"?: string;
+  "inspectionNote"?: string;
+};
+
+export type DockItem = {
+  "variantId": string;
+  "quantity": string;
+};
+
+export type DockInput = {
+  "locationId": string;
+  "lines": Array<DockItem>;
+};
+
+export type ReceiptExpectedLine = {
+  "variantId": string;
+  "quantity": string;
+  "extensionMinor": string;
+};
+
+export type ReceiptBox = {
+  "cartonId": string;
+  "code": string;
+  "source": "PLANNED" | "SUPPLIER" | "DOCK";
+  "orderId": string;
+  "poVersion": number;
+  "receiptSequence": number;
+  "locationIds": Array<string>;
+  "lines": Array<ReceiptExpectedLine>;
+  "totalMinor": string;
+};
+
+export type ReceiptScan = {
+  "state": "POSTED" | "OPEN";
+  "receiptId"?: string;
+  "preview"?: ReceiptBox;
+};
+
+export type BoxInspection = {
+  "receipt": GoodsReceiptInput;
+  "checkedCode": string;
+  "source": "PLANNED" | "SUPPLIER" | "DOCK";
+  "discrepancy"?: string;
+};
+
+export type BoxResult = {
+  "result": GoodsReceiptResult;
+  "alreadyPosted": boolean;
+};
+
+export type ReceiptLabelLine = {
+  "lineId": string;
+  "variantId": string;
+  "code"?: string;
+  "accepted": string;
+  "confirmed": string;
+  "remaining": string;
+  "pending": number;
+  "batchId"?: string;
+  "replacement": boolean;
+  "version": number;
+  "outcome": string;
+};
+
+export type ReceiptLabels = {
+  "lines": Array<ReceiptLabelLine>;
+  "canWrite": boolean;
+  "discrepancy"?: string;
+  "cartonCode"?: string;
+};
+
+export type ReceiptLabelInput = {
+  "lineId": string;
+  "action": "FLAG" | "EXISTING" | "PRINT" | "REPRINT";
+  "copies": number;
+  "sample"?: string;
+  "reason"?: string;
+};
+
+export type LabelConfirmation = {
+  "lineId": string;
+  "applied": number;
+  "sample"?: string;
+  "reason"?: string;
+};
+
+export type ReceiptLabelResult = {
+  "actionId": string;
+  "line": ReceiptLabelLine;
+  "replayed": boolean;
+};
+
+export type GoodsReceiptInput = {
+  "orderId": string;
+  "locationId": string;
+  "deliveryReference": string;
+  "invoiceReference"?: string;
+  "lines": Array<GoodsReceiptLineInput>;
+};
+
+export type GoodsReceiptSummary = {
+  "id": string;
+  "number": string;
+  "orderId": string;
+  "orderNumber": string;
+  "supplierName": string;
+  "branchName": string;
+  "postedAt": string;
+  "progressAtPost": "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED";
+  "hasDiscrepancy": boolean;
+};
+
+export type GoodsReceiptPage = {
+  "items": Array<GoodsReceiptSummary>;
+  "nextCursor": string | null;
+};
+
+export type GoodsReceiptResult = {
+  "id": string;
+  "number": string;
+  "orderId": string;
+  "orderNumber": string;
+  "supplierName": string;
+  "branchName": string;
+  "postedAt": string;
+  "progressAtPost": "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED";
+  "hasDiscrepancy": boolean;
+  "poVersion": number;
+  "receiptSequence": number;
+  "locationId": string;
+  "lines": Array<{
+  "variantId": string;
+  "received": string;
+  "accepted": string;
+  "rejected": string;
+  "damaged": string;
+  "id": string;
+  "openAfter": string;
+  "movementId": string | null;
+  "inspectionSourceIds": Array<string>;
+}>;
+};
+
+export type GoodsDisposition = {
+  "sourceId": string;
+  "condition": "DAMAGED" | "DEFECTIVE";
+  "quantity": string;
+  "adjustmentId": string;
+  "state": string;
+  "quarantineId": string | null;
+};
+
+export type GoodsReceiptLine = {
+  "variantId": string;
+  "received": string;
+  "accepted": string;
+  "rejected": string;
+  "damaged": string;
+  "id": string;
+  "openAfter": string;
+  "movementId": string | null;
+  "inspectionSourceIds": Array<string>;
+  "sku": string;
+  "label": string;
+  "unit": string;
+  "unitCostMinor": string;
+  "lotReference": string;
+  "inspectionNote": string;
+  "dispositions": Array<GoodsDisposition>;
+};
+
+export type GoodsReceiptDetail = {
+  "id": string;
+  "number": string;
+  "orderId": string;
+  "orderNumber": string;
+  "supplierName": string;
+  "branchName": string;
+  "postedAt": string;
+  "progressAtPost": "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED";
+  "hasDiscrepancy": boolean;
+  "poVersion": number;
+  "receiptSequence": number;
+  "locationId": string;
+  "currency": string;
+  "exponent": number;
+  "branchId": string;
+  "locationName": string;
+  "actorMembershipId": string;
+  "deliveryReference": string;
+  "invoiceReference": string;
+  "lines": Array<GoodsReceiptLine>;
+};
+
+export type BillReceiptSummary = {
+  "id": string;
+  "number": string;
+  "orderNumber": string;
+  "branchName": string;
+  "supplierName": string;
+  "postedAt": string;
+};
+
+export type BillReceiptPage = {
+  "items": Array<BillReceiptSummary>;
+  "nextCursor": string | null;
+};
+
+export type BillQuote = {
+  "variantId": string;
+  "sku": string;
+  "label": string;
+  "unit": string;
+  "scale": number;
+  "ordered": string;
+  "cancelled": string;
+  "open": string;
+  "unitCostMinor": string;
+  "taxMinor": string;
+};
+
+export type BillReceipt = {
+  "id": string;
+  "number": string;
+  "invoiceReference": string;
+  "lines": Array<{
+  "variantId": string;
+  "received": string;
+  "accepted": string;
+  "rejected": string;
+  "damaged": string;
+}>;
+};
+
+export type BillSource = {
+  "orderId": string;
+  "orderNumber": string;
+  "branchName": string;
+  "supplierName": string;
+  "poVersion": number;
+  "currency": string;
+  "exponent": number;
+  "receiptSequence": number;
+  "shippingMinor": string;
+  "lines": Array<BillQuote>;
+  "receipts": Array<BillReceipt>;
+};
+
+export type BillLine = {
+  "variantId": string;
+  "quantity": string;
+  "unitCostMinor": string;
+  "taxMinor": string;
+};
+
+export type BillInput = {
+  "receiptIds": Array<string>;
+  "reference": string;
+  "invoiceDate": string;
+  "dueDate": string;
+  "note": string;
+  "shippingMinor": string;
+  "totalMinor": string;
+  "lines": Array<BillLine>;
+};
+
+export type BillLineReview = {
+  "quote": BillQuote;
+  "billed": BillLine;
+  "received": string;
+  "accepted": string;
+  "rejected": string;
+  "damaged": string;
+  "lineMinor": string;
+  "flags": Array<string>;
+};
+
+export type BillReview = {
+  "orderId": string;
+  "orderNumber": string;
+  "branchName": string;
+  "supplierName": string;
+  "poVersion": number;
+  "currency": string;
+  "exponent": number;
+  "shippingMinor": string;
+  "totalMinor": string;
+  "comparison": "REVIEW" | "MATCHED";
+  "lines": Array<BillLineReview>;
+  "receipts": Array<{
+  "id": string;
+  "number": string;
+}>;
+  "flags": Array<string>;
+  "calculatedMinor": string;
+  "quotedShippingMinor": string;
+};
+
+export type SupplierBillResult = {
+  "id": string;
+  "number": string;
+  "comparison": "REVIEW" | "MATCHED";
+};
+
+export type SupplierBillSummary = {
+  "id": string;
+  "number": string;
+  "comparison": "REVIEW" | "MATCHED";
+  "orderNumber": string;
+  "branchName": string;
+  "supplierName": string;
+  "currency": string;
+  "exponent": number;
+  "totalMinor": string;
+  "dueDate": string;
+  "reference": string;
+};
+
+export type SupplierBillPage = {
+  "items": Array<SupplierBillSummary>;
+  "nextCursor": string | null;
+};
+
+export type SupplierBillDetail = {
+  "orderId": string;
+  "orderNumber": string;
+  "branchName": string;
+  "supplierName": string;
+  "poVersion": number;
+  "currency": string;
+  "exponent": number;
+  "shippingMinor": string;
+  "totalMinor": string;
+  "comparison": "REVIEW" | "MATCHED";
+  "lines": Array<BillLineReview>;
+  "receipts": Array<{
+  "id": string;
+  "number": string;
+}>;
+  "flags": Array<string>;
+  "calculatedMinor": string;
+  "quotedShippingMinor": string;
+  "id": string;
+  "number": string;
+  "reference": string;
+  "invoiceDate": string;
+  "dueDate": string;
+  "note": string;
+  "createdAt": string;
+  "actorMembershipId": string;
+};
+
+export type CustomerOptions = {
+  "branches": Array<{
+  "id": string;
+  "name": string;
+  "code": string;
+}>;
+  "canManage": boolean;
+  "canMerge"?: boolean;
+};
+
+export type CustomerContact = {
+  "kind": "PHONE" | "EMAIL";
+  "value": string;
+  "allowed": boolean;
+  "evidence": string;
+};
+
+export type CustomerAddress = {
+  "label": string;
+  "address": string;
+};
+
+export type CustomerMaskedContact = {
+  "kind": "PHONE" | "EMAIL";
+  "masked": string;
+  "allowed": boolean;
+};
+
+export type CustomerSummary = {
+  "id": string;
+  "version": number;
+  "branchId": string;
+  "name": string;
+  "contacts": Array<CustomerMaskedContact>;
+  "canonicalId"?: string;
+  "aliasCount"?: number;
+};
+
+export type CustomerDetail = {
+  "id": string;
+  "version": number;
+  "branchId": string;
+  "name": string;
+  "contacts": Array<CustomerMaskedContact>;
+  "purchases": number;
+  "canonicalId"?: string;
+  "aliasCount"?: number;
+};
+
+export type CustomerProfile = {
+  "id": string;
+  "version": number;
+  "branchId": string;
+  "name": string;
+  "tags": Array<string>;
+  "notes": string;
+  "source": string;
+  "contacts": Array<CustomerContact>;
+  "addresses": Array<CustomerAddress>;
+};
+
+export type CustomerInput = {
+  "branchId": string;
+  "name": string;
+  "tags": Array<string>;
+  "notes": string;
+  "source": string;
+  "contacts": Array<CustomerContact>;
+  "addresses": Array<CustomerAddress>;
+  "interaction": string;
+  "confirmDuplicate": boolean;
+};
+
+export type CustomerSearch = {
+  "branchId": string;
+  "query": string;
+  "cursor": string | null;
+};
+
+export type CustomerPage = {
+  "items": Array<CustomerSummary>;
+  "nextCursor": string | null;
+};
+
+export type CustomerHistory = {
+  "items": Array<{
+  "version": number;
+  "action": "CREATE" | "UPDATE" | "PURCHASE";
+  "at": string;
+  "purchaseId": string | null;
+  "interaction": string;
+  "permissions": Array<CustomerMaskedContact>;
+}>;
+  "nextBefore": number | null;
+};
+
+export type CustomerSelection = {
+  "branchId": string;
+  "customerId": string | null;
+};
+
+export type CustomerReceipt = {
+  "id": string;
+  "version": number;
+};
+
+export type CustomerAccessRequest = Record<string, never>;
+
+export type MergeSummary = {
+  "id": string;
+  "version": number;
+  "name": string;
+  "profileCount": number;
+  "purchaseCount": number;
+  "addressCount": number;
+  "hasNotes": boolean;
+};
+
+export type DuplicatePage = {
+  "items": Array<{
+  "confidence": "LIMITED" | "SINGLE_CHANNEL" | "MULTI_CHANNEL";
+  "kinds": Array<"EMAIL" | "PHONE">;
+  "maskedMatches": Array<string>;
+  "candidate": MergeSummary;
+}>;
+  "nextCursor": string | null;
+};
+
+export type MergePair = {
+  "sourceId": string;
+  "targetId": string;
+};
+
+export type MergePreview = {
+  "source": MergeSummary;
+  "target": MergeSummary;
+  "confidence": "LIMITED" | "SINGLE_CHANNEL" | "MULTI_CHANNEL";
+  "kinds": Array<"EMAIL" | "PHONE">;
+  "maskedMatches": Array<string>;
+  "permissionConflict": boolean;
+  "combinedPurchaseCount": number;
+  "requiresCorroboration": boolean;
+  "previewToken": string;
+  "expiresAt": string;
+};
+
+export type MergeCommand = {
+  "sourceId": string;
+  "targetId": string;
+  "sourceVersion": number;
+  "targetVersion": number;
+  "previewToken": string;
+  "reasonCode": "DUPLICATE_ENTRY" | "CUSTOMER_CONFIRMED";
+  "confirmed": true;
+  "corroborated": boolean;
+};
+
+export type MergeReceipt = {
+  "sourceId": string;
+  "targetId": string;
+  "sourceVersion": number;
+  "targetVersion": number;
+  "mergeId": string;
+  "mergedAt": string;
+};
+
+export type CustomerTimeline = {
+  "rootId": string;
+  "purchases": number;
+  "items": Array<{
+  "kind": "PROFILE";
+  "originalCustomerId": string;
+  "version": number;
+  "action": "CREATE" | "UPDATE" | "PURCHASE";
+  "at": string;
+  "purchaseId": string | null;
+  "interaction": string;
+  "permissions": Array<CustomerMaskedContact>;
+} | {
+  "kind": "MERGE";
+  "receipt": MergeReceipt;
+  "actorMembershipId": string;
+  "reasonCode": "DUPLICATE_ENTRY" | "CUSTOMER_CONFIRMED";
+  "confidence": "LIMITED" | "SINGLE_CHANNEL" | "MULTI_CHANNEL";
+  "kinds": Array<"EMAIL" | "PHONE">;
+  "corroborated": boolean;
+}>;
+  "nextCursor": string | null;
+  "permissionConflict": boolean;
+};
+
+export type EnquiryOptions = {
+  "self": string;
+  "branches": Array<{
+  "id": string;
+  "name": string;
+  "assignees": Array<{
+  "id": string;
+  "label": string;
+}>;
+}>;
+  "photos": boolean;
+  "currency": "INR";
+};
+
+export type EnquiryInput = {
+  "branchId": string;
+  "customerId": string | null;
+  "channel": "INSTAGRAM" | "WHATSAPP" | "FACEBOOK" | "PHONE" | "IN_STORE" | "OTHER";
+  "priority": "NORMAL" | "HIGH";
+  "interest": string;
+  "assigneeId": string;
+  "dueAt": string;
+  "budgetMinor": string | null;
+  "note": string;
+};
+
+export type EnquirySummary = {
+  "id": string;
+  "taskId": string;
+  "version": number;
+  "branchId": string;
+  "customerId": string | null;
+  "channel": "INSTAGRAM" | "WHATSAPP" | "FACEBOOK" | "PHONE" | "IN_STORE" | "OTHER";
+  "priority": "NORMAL" | "HIGH";
+  "interest": string;
+  "assigneeId": string;
+  "dueAt": string;
+  "stage": "NEW" | "CONTACTED" | "QUOTED" | "WON" | "LOST" | "EXPIRED";
+  "taskState": "OPEN" | "COMPLETED" | "DISMISSED";
+  "canonicalId": string | null;
+  "customerName": string | null;
+  "assigneeActive": boolean;
+  "overdue": boolean;
+  "mine": boolean;
+  "phoneAllowed": boolean;
+};
+
+export type EnquiryPage = {
+  "items": Array<EnquirySummary>;
+  "nextCursor": string | null;
+};
+
+export type EnquiryDetail = {
+  "summary": EnquirySummary;
+  "budgetMinor": string | null;
+  "activities": Array<{
+  "assigneeId": string;
+  "dueAt": string;
+  "stage": "NEW" | "CONTACTED" | "QUOTED" | "WON" | "LOST" | "EXPIRED";
+  "taskState": "OPEN" | "COMPLETED" | "DISMISSED";
+  "action": "CREATE" | "STAGE" | "NOTE" | "SCHEDULE" | "COMPLETE" | "REOPEN";
+  "version": number;
+  "actorId": string;
+  "at": string;
+  "reason": string;
+  "note": string;
+  "photo": string | null;
+}>;
+  "nextBefore": number | null;
+};
+
+export type EnquiryActivityInput = {
+  "action": "NOTE";
+  "note": string;
+  "photo": string | null;
+} | {
+  "action": "STAGE";
+  "stage": "CONTACTED" | "QUOTED" | "WON" | "LOST" | "EXPIRED";
+  "reason": "CONFIRMED" | "PRICE" | "NO_INTEREST" | "OTHER" | "NO_RESPONSE";
+  "note": string;
+} | {
+  "action": "REOPEN";
+  "assigneeId": string;
+  "dueAt": string;
+  "note": string;
+};
+
+export type EnquiryFollowupInput = {
+  "action": "SCHEDULE";
+  "assigneeId": string;
+  "dueAt": string;
+  "note": string;
+} | {
+  "action": "COMPLETE";
+  "note": string;
+};
+
+export type EnquiryReceipt = {
+  "id": string;
+  "taskId": string;
+  "version": number;
+};
+
+export type QuotationInput = {
+  "branchId": string;
+  "customerId": string;
+  "validUntil": string;
+  "depositMinor": string | null;
+  "lines": Array<{
+  "variantId": string;
+  "quantity": string;
+}>;
+};
+
+export type QuotationRevision = {
+  "validUntil": string;
+  "depositMinor": string | null;
+  "lines": Array<{
+  "variantId": string;
+  "quantity": string;
+}>;
+};
+
+export type QuotationDecision = {
+  "confirmed": boolean;
+};
+
+export type QuotationReceipt = {
+  "id": string;
+  "version": number;
+  "revision": number;
+  "commandId": string | null;
+};
+
+export type QuotationOptions = {
+  "branches": Array<{
+  "id": string;
+  "name": string;
+  "locationId": string;
+}>;
+  "products": Array<{
+  "id": string;
+  "sku": string;
+  "label": string;
+}>;
+  "more": boolean;
+};
+
+export type QuotationSummary = {
+  "id": string;
+  "version": number;
+  "revision": number;
+  "commandId": string | null;
+  "branchId": string;
+  "locationId": string;
+  "customerId": string;
+  "canonicalId": string;
+  "customerName": string;
+  "state": "DRAFT" | "EXPIRED" | "ACCEPTED" | "HANDOFF";
+  "validUntil": string;
+  "subtotalMinor": string;
+  "payableMinor": string | null;
+};
+
+export type QuotationPage = {
+  "items": Array<QuotationSummary>;
+  "nextCursor": string | null;
+};
+
+export type QuotationSnapshot = {
+  "currency": string;
+  "exponent": number;
+  "policyVersion": number;
+  "evaluatedAt": string;
+  "lines": Array<{
+  "variantId": string;
+  "priceId": string;
+  "revision": number;
+  "sourceScope": string;
+  "quantity": string;
+  "unitMinor": string;
+  "taxDisplay": "UNCONFIGURED" | "INCLUSIVE" | "EXCLUSIVE";
+  "subtotalMinor": string;
+  "discountMinor": string;
+  "taxMinor": string | null;
+  "payableMinor": string | null;
+  "sku": string;
+  "unit": string;
+}>;
+  "subtotalMinor": string;
+  "discountMinor": string;
+  "taxMinor": string | null;
+  "payableMinor": string | null;
+  "taxStatus": "UNAVAILABLE" | "FIXTURE";
+  "shippingMinor": string;
+  "delivery": "PICKUP";
+  "depositMinor": string | null;
+};
+
+export type QuotationDetail = {
+  "summary": QuotationSummary;
+  "snapshot": QuotationSnapshot;
+  "history": Array<{
+  "version": number;
+  "revision": number;
+  "action": "CREATE" | "REVISE" | "ACCEPT" | "CONVERT";
+  "at": string;
+  "actorId": string;
+  "validUntil": string;
+  "snapshot": QuotationSnapshot;
+}>;
+  "nextBefore": number | null;
+};
+
+export type SocialSessionInput = {
+  "branchId": string;
+  "channel": "INSTAGRAM" | "FACEBOOK" | "WHATSAPP" | "OTHER";
+  "reference": string;
+  "link": string;
+};
+
+export type SocialQueueInput = {
+  "variantId": string;
+  "assigneeId": string;
+};
+
+export type SocialHoldInput = {
+  "queueVersion": number;
+  "customerId": string;
+  "assigneeId": string;
+  "quantity": string;
+  "note": string;
+};
+
+export type SocialCloseInput = {
+  "confirmed": boolean;
+};
+
+export type SocialReceipt = {
+  "id": string;
+  "version": number;
+  "reservationId": string | null;
+  "expiresAt": string | null;
+};
+
+export type SocialOptions = {
+  "self": string;
+  "branches": Array<{
+  "id": string;
+  "name": string;
+}>;
+  "assignees": Array<{
+  "id": string;
+  "label": string;
+}>;
+  "products": Array<{
+  "id": string;
+  "sku": string;
+}>;
+  "more": boolean;
+};
+
+export type SocialSummary = {
+  "id": string;
+  "version": number;
+  "channel": "INSTAGRAM" | "FACEBOOK" | "WHATSAPP" | "OTHER";
+  "branchId": string;
+  "hostId": string;
+  "reference": string;
+  "startedAt": string;
+  "endedAt": string | null;
+};
+
+export type SocialPage = {
+  "items": Array<SocialSummary>;
+  "nextCursor": string | null;
+};
+
+export type SocialSessionDetail = {
+  "summary": SocialSummary;
+  "link": string;
+  "checkedAt": string;
+  "ttlSeconds": number;
+  "queue": Array<{
+  "version": number;
+  "sku": string;
+  "variantId": string;
+  "assigneeId": string;
+  "unit": string;
+  "onHand": string | null;
+  "available": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "enabled": boolean;
+}>;
+  "report": {
+  "total": number;
+  "active": number;
+  "released": number;
+  "expired": number;
+  "consumed": number;
+};
+  "timeline": Array<{
+  "version": number;
+  "at": string;
+  "customerId": string;
+  "customerName": string;
+  "assigneeId": string;
+  "sku": string;
+  "quantity": string;
+  "unit": string;
+  "note": string;
+  "reservationId": string;
+  "expiresAt": string;
+  "state": "ACTIVE" | "EXPIRED" | "RELEASED" | "CONSUMED";
+}>;
+  "nextBefore": number | null;
+};
+
+export type BookingSummary = {
+  "id": string;
+  "branchId": string;
+  "sessionId": string;
+  "customerId": string;
+  "customerName": string;
+  "assigneeId": string;
+  "sku": string;
+  "quantity": string;
+  "unit": string;
+  "state": "ACTIVE" | "CONSUMED" | "EXPIRED" | "RELEASED";
+  "expiresAt": string;
+  "version": number;
+};
+
+export type BookingPage = {
+  "items": Array<BookingSummary>;
+  "nextCursor": string | null;
+  "checkedAt": string;
+};
+
+export type BookingDetail = {
+  "id": string;
+  "branchId": string;
+  "sessionId": string;
+  "customerId": string;
+  "customerName": string;
+  "assigneeId": string;
+  "sku": string;
+  "quantity": string;
+  "unit": string;
+  "state": "ACTIVE" | "CONSUMED" | "EXPIRED" | "RELEASED";
+  "expiresAt": string;
+  "version": number;
+  "locationId": string;
+  "variantId": string;
+  "reservationVersion": number;
+  "checkedAt": string;
+  "expiryPending": boolean;
+  "onHand": string | null;
+  "reserved": string | null;
+  "allocated": string | null;
+  "available": string | null;
+  "price": {
+  "currency": "INR";
+  "exponent": 2;
+  "payableMinor": string;
+  "priceProof": string;
+} | null;
+  "request": {
+  "amountMinor": string;
+  "currency": "INR";
+  "recordedAt": string;
+  "actorId": string;
+} | null;
+  "allocationLineId": string | null;
+  "canConvert": boolean;
+  "canRequest": boolean;
+  "canCancel": boolean;
+  "reason": string | null;
+};
+
+export type BookingReceipt = {
+  "id": string;
+  "version": number;
+  "action": "REQUEST" | "CONVERT" | "CANCEL";
+  "state": "ACTIVE" | "CONSUMED" | "EXPIRED" | "RELEASED";
+  "recordedAt": string;
+  "request": {
+  "amountMinor": string;
+  "currency": "INR";
+  "recordedAt": string;
+  "actorId": string;
+} | null;
+  "allocationLineId": string | null;
+};
+
+export type BookingRequestInput = {
+  "amountMinor": string;
+  "priceProof": string;
+};
+
+export type BookingConvertInput = {
+  "confirmed": true;
+  "priceProof": string;
+};
+
+export type BookingCancelInput = {
+  "confirmed": true;
 };

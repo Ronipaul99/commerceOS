@@ -1,5 +1,8 @@
 "use client";
 
+import { WorkspaceHeader } from "../navigation/workflows";
+import { ProcessSteps, Panel } from "@businessos/ui-web";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -257,9 +260,11 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
   }
 
   return <main className={styles.page} aria-busy={loading}>
-    <header className={styles.header}><div><h1>Import Center</h1>
-      <p>{context ? context.name + " · " : ""}Validate spreadsheet data before importing.</p></div>
-      <Link href="/workspaces">Back to workspaces</Link></header>
+    <WorkspaceHeader title="Import Center" description={job?"Review your spreadsheet and fix any issues before importing.":"Bring your existing spreadsheet data into Amibey."}>
+      {job && <a href="#import-stage">View progress</a>}
+    </WorkspaceHeader>
+    {context && <ProcessSteps label="Spreadsheet import" current={uploadable || job?.status==="QUARANTINED" || job?.status==="REJECTED" ? 0
+      : 1} steps={["Upload file","Check data",...(commitEnabled ? ["Confirm import","Results"] : [])]} />}
     <div className={local.content}>
       {loading && <p className={styles.notice} role="status">Loading Import Center…</p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
@@ -268,7 +273,7 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
         {!context && !error.expired && !error.unavailable && <button type="button" onClick={() => {
           setError(undefined); setLoading(true); setReload(reload + 1);
         }}>Retry</button>}</div>}
-      {context && uploadable && <section className={styles.panel} aria-labelledby="upload-title">
+      {context && uploadable && <div className={local.upload}><Panel className={styles.panel} aria-labelledby="upload-title">
         <h2 id="upload-title">Upload a spreadsheet</h2>
         <form className={local.form} onSubmit={start}>
           <label>Data type<select value={kind} disabled={busy || !!job} onChange={event => {
@@ -282,7 +287,9 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
             {context.branches.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>}
           {kind === "OPENING_STOCK" && !job && !context.branches.length && <p><Link href="/workspaces/branches">Set up an active branch</Link> to preview opening stock.</p>}
-          <label>Spreadsheet<input className={local.file} type="file" required accept=".csv,.xlsx" disabled={busy}
+          <label className={local.drop}>Spreadsheet
+            <span aria-hidden="true">Drag and drop your spreadsheet here</span>
+            <input aria-label="Spreadsheet" className={local.file} type="file" required accept=".csv,.xlsx" disabled={busy}
             aria-describedby="import-file-limits" onChange={event => {
               uploadKey.current = undefined; setFile(event.target.files?.[0]); setError(undefined);
             }} /></label>
@@ -294,8 +301,17 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
             })}>Download {name.toLowerCase()} template</button>
           </div>
         </form>
-      </section>}
-      {context && job && <section className={styles.panel} aria-labelledby="import-stage">
+      </Panel>
+      <aside className={local.guide} aria-label="Spreadsheet checklist">
+        <h2>{name} template</h2>
+        <ol>
+          <li>Start with the {name.toLowerCase()} template.</li>
+          <li>Use a header row so each column can be matched.</li>
+          <li>Review rejected rows and warnings before confirming any changes.</li>
+        </ol>
+        <strong>Uploading a file does not change saved records.</strong>
+      </aside></div>}
+      {context && job && <Panel className={styles.panel} aria-labelledby="import-stage">
         <h2 id="import-stage" ref={phase} tabIndex={-1}>{stage[job.status]}</h2>
         <p role="status">{waiting(job) ? "Your spreadsheet is being checked in the background." : job.errorCode ? messages[job.errorCode] ?? "The spreadsheet could not be processed." : name}</p>
         {mappable && <details open={job.status !== "READY"}><summary>Column mapping</summary>
@@ -313,6 +329,7 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
         {job.counts && <div className={local.results}>
           <dl className={local.counts}><div><dt>Accepted</dt><dd>{job.counts.accepted}</dd></div>
             <div><dt>With warnings</dt><dd>{job.counts.warnings}</dd></div><div><dt>Rejected</dt><dd>{job.counts.rejected}</dd></div></dl>
+          {!!job.counts.rejected && <p className={local.warning}>Some rows need attention. Download rejected rows to fix the file and upload it again.</p>}
           <div className={local.actions}>
             <label>Row status<select value={filter} onChange={event => {
               setCursor(undefined); setFilter(event.target.value as ImportRowStatus | "");
@@ -350,7 +367,7 @@ export function ImportCenter({ initialJob, commitEnabled }: { initialJob?: strin
           {commitEnabled && job.status === "READY" && <Link href={"/workspaces/imports/commit?job=" + encodeURIComponent(job.id)}>Review and commit</Link>}
           {!waiting(job) && <button type="button" disabled={busy} onClick={reset}>Start another upload</button>}
         </div>
-      </section>}
+      </Panel>}
     </div>
   </main>;
 }

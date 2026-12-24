@@ -102,11 +102,8 @@ export function EmailVerification({ email, resendAt, expiresAt, pending, legal, 
           {feedback}
         </div>
         <div className={styles.codeResend}>
-          <span>Didn’t receive the code?</span>
-          <span className={styles.resendAction}>
-            <button type="button" data-variant="ghost" disabled={pending || seconds > 0} onClick={onResend}>Resend OTP</button>
-            {seconds > 0 && <span>in <time dateTime={`PT${seconds}S`}>{countdown}</time></span>}
-          </span>
+          <button type="button" data-variant="ghost" disabled={pending || seconds > 0} onClick={onResend}>Resend OTP</button>
+          {seconds > 0 && <span>in <time dateTime={`PT${seconds}S`}>{countdown}</time></span>}
         </div>
         <p className={expired ? styles.codeExpiry : "sr-only"} role="status">
           {expired ? "Code expired. Request a new one." : seconds === 0 ? "You can request a new code." : ""}

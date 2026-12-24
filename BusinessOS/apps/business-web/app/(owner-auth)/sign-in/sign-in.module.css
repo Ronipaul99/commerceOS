@@ -4,7 +4,7 @@
   justify-items: center;
   min-block-size: 100svh;
   padding: var(--ads-page-inset);
-  background-color: var(--ads-border);
+  background-color: var(--ads-canvas);
 }
 .layout { inline-size: min(100%, 27.5rem); }
 .card {
@@ -240,25 +240,10 @@
 .entry .account { margin-block-start: var(--entry-section-gap); }
 .entry .provider { inline-size: min(100%, 15.75rem); justify-self: center; }
 
-.entry.verification .layout { inline-size: min(100%, 34rem); }
-.entry.verification .card {
-  --verification-inset: clamp(var(--ads-space-3), 5vw, var(--ads-space-8));
-  padding: var(--verification-inset) calc(var(--verification-inset) + var(--ads-space-1));
-}
-.verificationBrand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ads-space-2);
-  margin-block-end: var(--ads-space-8);
-  text-align: start;
-}
-.verificationBrand > div { display: grid; }
-.verificationBrand strong { font-size: var(--ads-type-page); line-height: var(--ads-line-page); font-weight: 700; }
-.verificationBrand span { color: var(--ads-text-secondary); line-height: var(--ads-line-body); }
-.entry.verification .verificationBrand .mark { --auth-mark-size: var(--ads-space-12); }
-.entry.verification h1 { font-size: var(--ads-type-page); line-height: var(--ads-line-page); }
-.entry.verification .form { gap: var(--ads-space-4); margin-block-start: var(--ads-space-6); }
+.entry.verification .layout { inline-size: min(100%, 24rem); }
+.entry.verification .card { padding: var(--ads-space-4) var(--ads-space-5); }
+.entry.verification .signature { margin-block-end: var(--ads-space-3); }
+
 .verification .codeRecipient {
   display: flex;
   align-items: center;
@@ -277,26 +262,39 @@
   padding-block: var(--ads-space-2);
   overflow-wrap: anywhere;
 }
+.codeRecipient > button { padding-inline: var(--ads-space-1); }
 .codeRecipient svg { flex: none; inline-size: var(--ads-space-5); block-size: var(--ads-space-5); color: var(--ads-primary); }
-.verification .codeCells { gap: clamp(var(--ads-space-1), 1.5vw, var(--ads-space-3)); }
-.verification .codeCells > span { min-block-size: var(--ads-row); background: var(--ads-surface); }
+.verification .codeCells > span { background: var(--ads-surface); }
 .verification .codeEntry input[aria-invalid="true"] + .codeCells > span { background: var(--ads-error-soft); }
 .codeResend {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0 var(--ads-space-1);
+  column-gap: var(--ads-space-1);
   color: var(--ads-text-secondary);
 }
-.resendAction { display: inline-flex; align-items: center; }
-.resendAction > span { white-space: nowrap; }
+.codeResend > span { white-space: nowrap; }
 .codeResend time { font-weight: 600; font-variant-numeric: tabular-nums; }
 .codeResend button:disabled { background: transparent; border-color: transparent; }
 .codeBack { justify-self: center; }
-.verification .submit:not(:disabled) {
-  background-image: linear-gradient(105deg, var(--ads-primary), var(--ads-chart-3));
-}
-.verification .submit:not(:disabled):hover {
-  background-image: linear-gradient(105deg, var(--ads-primary-hover), var(--ads-chart-3));
-}
+
+.signature {display:flex;gap:8px;align-items:flex-start;justify-content:center;margin-block-end:24px}
+.signature div {display:grid}
+.signature strong {font-size:22px;line-height:28px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ads-primary)}
+.signature span {font-size:13px;line-height:18px;color:var(--ads-text-secondary);margin-left:-44px;margin-top:6px}
+.surface .signature .mark {height:30px;width:auto}
+.surface .header {text-align:center}
+.surface .header h1 {font-size:24px;line-height:32px;font-weight:650;letter-spacing:-.025em}
+.surface .header p {margin-top:6px;}
+.surface .provider {inline-size:100%; justify-self:stretch;}
+.surface .card :where(button,input) {min-height:var(--ads-control-target);}
+.surface .card input[type=checkbox] {min-height:0;}
+
+.surface .card [id="account-sign-out"] {margin-top:12px;}
+
+.accountLabel {margin:8px 0 0;padding-top:16px;border-top:1px solid var(--ads-border);font-size:14px;color:var(--ads-text-secondary)}
+.accountLabel ~ button.secondary {justify-content:space-between;text-align:left;color:var(--ads-text);border:0;padding-inline:4px}
+.accountLabel ~ button.secondary::after {content:"\203A";font-size:18px}
+.accountLabel ~ button.secondary:hover {background:var(--ads-surface-subtle)}
+.accountLabel ~ button.secondary[data-logout-all] {color:var(--ads-error)}

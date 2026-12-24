@@ -1,6 +1,8 @@
 # M02.01 Separate email verification and password setup
 
-**Status** Proposed for disposable BusinessOS staging. G-01 design approval is pending for the separate credential steps and the eight-character minimum. This proposal covers email signup, password reset, and adding a password to an existing Google account. [Owner identity design](DESIGN.md) · [Password staging](STAGING_PASSWORD.md) · [Add password design](ADD_PASSWORD_DESIGN.md)
+**18 December 2026 scope update** · The requester approved [signup verification and sign-in choices](../../transition/M02_RECONCILIATION_PLAN.md#m0201-signup-verification-and-sign-in-choices). The implemented signup uses the existing identity flow row and retains the 15-character minimum. The broader proposal below remains historical. Its eight-character minimum, separate table, reset split and Add password split are outside this approval.
+
+**Original status** Proposed for disposable BusinessOS staging. G-01 design approval is pending for the separate credential steps and the eight-character minimum. This proposal covers email signup, password reset, and adding a password to an existing Google account. [Owner identity design](DESIGN.md) · [Password staging](STAGING_PASSWORD.md) · [Add password design](ADD_PASSWORD_DESIGN.md)
 
 ## Signup rollout
 

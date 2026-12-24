@@ -1,3 +1,4 @@
+import type { OpeningTarget } from "../inventory/openings.js";
 import { randomUUID } from "node:crypto";
 import type { AuditCapture } from "../audit-history/capture.js";
 import type { Kind } from "../imports/input.js";
@@ -17,7 +18,7 @@ const absent = () => new CommitRejected("IMPORT_POSTING_CONFLICT");
 
 // These owned fixture tables are used only by the isolated workspace composition.
 export class FixtureImportTargets {
-  constructor(private readonly preview: ImportFixturePolicy, private readonly key: Buffer, private readonly auditHistory?: AuditCapture) {}
+  constructor(private readonly preview: ImportFixturePolicy, private readonly key: Buffer, private readonly openings: OpeningTarget, private readonly auditHistory?: AuditCapture) {}
 
   async authority(tx: Sql, scope: { tenantId: string; branchId: string | null }, kind: Kind): Promise<ImportAuthority> {
     const base = await this.preview.readAuthority(tx, scope, kind);
@@ -29,16 +30,18 @@ export class FixtureImportTargets {
     const locations = scope.branchId ? await tx.query<{ id: string }>("SELECT l.id FROM stock_locations l JOIN branches b"
       + " ON b.tenant_id=l.tenant_id AND b.id=l.branch_id WHERE l.tenant_id=$1 AND l.branch_id=$2 AND b.status='ACTIVE'",
     [scope.tenantId, scope.branchId]) : { rows: [] };
-    return {
+    const result = {
       ...base,
       skus: new Set(catalog.map(row => row.normal_key)),
       skuQuantityScales: new Map(catalog.map(row => [row.normal_key, row.quantity_scale!])),
       contactReferences: new Set(rows.filter(row => row.namespace === kind).map(row => row.normal_key)),
       locations: new Set(locations.rows.map(row => row.id).filter(id => base.locations.has(id))),
     };
+    return kind === "OPENING_STOCK" ? this.openings.resolve(tx,scope.tenantId,scope.branchId,result) : result;
   }
 
   async post(tx: Sql, receipt: Receipt, draft: Draft, authority: ImportAuthority): Promise<Effect> {
+    if (receipt.kind === "OPENING_STOCK" && authority.binding) return this.openings.post(tx,receipt,draft,authority);
     if (receipt.kind === "OPENING_STOCK") return this.postOpeningStock(tx, receipt, draft);
     const { kind, tenant_id: tenant } = receipt;
     const input = draft.draft, catalog = kind === "PRODUCTS" || kind === "VARIANTS";
@@ -103,6 +106,8 @@ export class FixtureImportTargets {
         + " AND NOT EXISTS(SELECT 1 FROM fixture_opening_movements m WHERE m.tenant_id=e.tenant_id AND m.sku_id=e.id)", ids);
       return row?.count === receipt.posted_count;
     }
+    const available = await this.openings.reversal(tx,receipt,false);
+    if (available !== undefined) return available;
     const { rows: [row] } = await tx.query<{ count: number }>("SELECT count(*)::int AS count FROM fixture_opening_movements m"
       + " JOIN fixture_stock_balances b USING (tenant_id,branch_id,location_id,sku_id)"
       + " WHERE m.tenant_id=$1 AND m.commit_id=$2 AND m.kind='OPENING' AND NOT b.referenced AND b.reserved=0 AND b.quantity=m.quantity", ids);
@@ -117,6 +122,9 @@ export class FixtureImportTargets {
       await tx.query("UPDATE fixture_import_entities SET archived=true WHERE tenant_id=$1 AND source_commit_id=$2", ids);
       return;
     }
+    const reversed = await this.openings.reversal(tx,receipt,true,requestId);
+    if (reversed === false) throw new CommitRejected("IMPORT_COMPENSATION_REQUIRED");
+    if (reversed) return;
     const { rows } = await tx.query<Opening>("SELECT m.* FROM fixture_opening_movements m"
       + " JOIN fixture_stock_balances b USING (tenant_id,branch_id,location_id,sku_id)"
       + " WHERE m.tenant_id=$1 AND m.commit_id=$2 AND m.kind='OPENING' ORDER BY m.location_id,m.sku_id FOR UPDATE OF b", ids);

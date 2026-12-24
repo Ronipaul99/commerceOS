@@ -1,5 +1,8 @@
 "use client";
 
+import { WorkspaceHeader } from "../navigation/workflows";
+import { Panel, SectionLinks } from "@businessos/ui-web";
+
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -239,11 +242,9 @@ export function MerchantData() {
   }
 
   return <main className={styles.page}>
-    <header className={styles.header}>
-      <div><h1>Data and privacy</h1><p>{access?.name ?? "Workspace settings"}</p></div>
-      <div className={local.actions}>{access && <button type="button" disabled={busy} onClick={reload}>Refresh status</button>}
-        <Link href="/workspaces">Back to workspaces</Link></div>
-    </header>
+    <WorkspaceHeader title="Data and privacy">
+      {access && <button type="button" disabled={busy} onClick={reload}>Refresh status</button>}
+    </WorkspaceHeader>
     <div className={local.layout}>
       {loading && <p role="status" className={styles.notice}>Loading workspace data…</p>}
       {error && <div role="alert" tabIndex={-1} ref={errorFocus} className={styles.notice}>
@@ -254,8 +255,10 @@ export function MerchantData() {
       {notice && <p role="status" tabIndex={-1} ref={statusFocus} className={styles.notice}>{notice}</p>}
       {access && <>
         <div className={local.forms}>
-          <section className={styles.panel} aria-labelledby="create-export">
+          <div className={styles.details}>
+          <Panel className={styles.panel} aria-labelledby="create-export">
             <h2 id="create-export">Request an export</h2>
+            {reports && <SectionLinks sections={[["export-activity","Track exports"]]} />}
             {reports ? <form className={styles.form} onSubmit={queue}>
               <div className={local.fields}>
                 <label>Dataset<select value={dataset} disabled={busy} onChange={event => {
@@ -275,28 +278,11 @@ export function MerchantData() {
                 : "Includes opening and reversing quantities, location and import references."}</p>
               <label className={local.confirmation}><input type="checkbox" checked={exportConfirmed} disabled={busy}
                 onChange={event => setExportConfirmed(event.target.checked)} />Export the selected workspace data.</label>
-              <button type="submit" disabled={busy || !exportConfirmed || dataset === "OPENING_STOCK" && !branch || !!pendingId}>Request export</button>
+              <button type="submit" data-variant="primary" disabled={busy || !exportConfirmed || dataset === "OPENING_STOCK" && !branch || !!pendingId}>Request export</button>
               {pendingId && <p className={local.secondary}>Wait for the current export to finish before requesting another.</p>}
             </form> : <p>Export is unavailable for this workspace.</p>}
-          </section>
-          <section className={styles.panel} aria-labelledby="create-case">
-            <h2 id="create-case">Open a privacy request</h2>
-            {cases ? <form className={styles.form} onSubmit={submitCase}>
-              <label>Request type<select value={kind} disabled={busy} onChange={event => {
-                setKind(event.target.value as typeof kind); setCustomerError(""); setCustomerId(""); setCaseConfirmed(false);
-              }}>{Object.entries(types).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
-              {kind !== "WORKSPACE_CLOSURE" && <label htmlFor="privacy-customer">Customer record ID<input id="privacy-customer" required
-                aria-invalid={!!customerError} aria-describedby={customerError ? "privacy-customer-error" : undefined} value={customerId}
-                disabled={busy} onChange={event => { setCustomerId(event.target.value); setCustomerError(""); setCaseConfirmed(false); }} /></label>}
-              {customerError && <p role="alert" id="privacy-customer-error" className={styles.notice}>{customerError}</p>}
-              <p className={local.secondary}>A reviewer checks identity and any retention hold before deciding how to proceed.</p>
-              <label className={local.confirmation}><input type="checkbox" checked={caseConfirmed} disabled={busy}
-                onChange={event => setCaseConfirmed(event.target.checked)} />Open this request for review.</label>
-              <button type="submit" disabled={busy || !caseConfirmed}>Submit request</button>
-            </form> : <p>Privacy requests are unavailable for this workspace.</p>}
-          </section>
-        </div>
-        {reports && <section className={styles.panel} aria-labelledby="export-activity">
+          </Panel>
+        {reports && <Panel className={styles.panel} aria-labelledby="export-activity">
           <h2 id="export-activity">Export activity</h2>
           {reports.items.length ? <>
             <div className={local.columns} aria-hidden="true"><span>Dataset</span><span>Status</span><span>Requested</span><span>Actions</span></div>
@@ -323,8 +309,27 @@ export function MerchantData() {
             })}</ul>
           </> : <p role="status">No exports requested yet.</p>}
           {reports.nextCursor && <button type="button" disabled={busy} onClick={() => loadMore("exports", reports.nextCursor!)}>More exports</button>}
-        </section>}
-        {cases && <section className={styles.panel} aria-labelledby="case-activity">
+        </Panel>}
+          </div>
+          <div className={styles.details}>
+          <Panel className={styles.panel} aria-labelledby="create-case">
+            <h2 id="create-case">Open a privacy request</h2>
+            {cases && <SectionLinks sections={[["case-activity","Track requests"]]} />}
+            {cases ? <form className={styles.form} onSubmit={submitCase}>
+              <label>Request type<select value={kind} disabled={busy} onChange={event => {
+                setKind(event.target.value as typeof kind); setCustomerError(""); setCustomerId(""); setCaseConfirmed(false);
+              }}>{Object.entries(types).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+              {kind !== "WORKSPACE_CLOSURE" && <label htmlFor="privacy-customer">Customer record ID<input id="privacy-customer" required
+                aria-invalid={!!customerError} aria-describedby={customerError ? "privacy-customer-error" : undefined} value={customerId}
+                disabled={busy} onChange={event => { setCustomerId(event.target.value); setCustomerError(""); setCaseConfirmed(false); }} /></label>}
+              {customerError && <p role="alert" id="privacy-customer-error" className={styles.notice}>{customerError}</p>}
+              <p className={local.secondary}>A reviewer checks identity and any retention hold before deciding how to proceed.</p>
+              <label className={local.confirmation}><input type="checkbox" checked={caseConfirmed} disabled={busy}
+                onChange={event => setCaseConfirmed(event.target.checked)} />Open this request for review.</label>
+              <button type="submit" disabled={busy || !caseConfirmed}>Submit request</button>
+            </form> : <p>Privacy requests are unavailable for this workspace.</p>}
+          </Panel>
+        {cases && <Panel className={styles.panel} aria-labelledby="case-activity">
           <h2 id="case-activity">Privacy requests</h2>
           {cases.items.length ? <>
             <div className={local.columns} aria-hidden="true"><span>Request</span><span>Status</span><span>Opened</span><span>Actions</span></div>
@@ -341,7 +346,9 @@ export function MerchantData() {
             </li>)}</ul>
           </> : <p role="status">No privacy requests opened yet.</p>}
           {cases.nextCursor && <button type="button" disabled={busy} onClick={() => loadMore("requests", cases.nextCursor!)}>More requests</button>}
-        </section>}
+        </Panel>}
+          </div>
+        </div>
       </>}
     </div>
   </main>;

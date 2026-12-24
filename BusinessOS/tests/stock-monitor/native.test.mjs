@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { withWorkspaceFixture } from "../workspaces/fixture.mjs";
+import { setup,seed,origin } from "./fixture.mjs";
+import { randomUUID } from "node:crypto";
+import {hold,release} from "../reservations/fixture.mjs";
+
+test("SM10-02 authority, commitments, scoped cursors, replay and low episodes",{timeout:180000},async()=>{
+ const config=setup();
+ await withWorkspaceFixture({origin,...config},async f=>{
+  const a=await seed(f,config), b=await seed(f,config,"Tenant B");
+  await a.post({quantity:"5"}).expect(201);
+  await a.set("-1").expect(422);
+  await a.set("2",0,undefined,a.reviewer).expect(403);
+  await a.set("2",0,undefined,a.send,{tenantId:b.tenantId}).expect(400);
+  await a.set("2",0,undefined,a.send,{locationId:b.position.locationId}).expect(404);
+  await a.set("2",0,undefined,a.send,{variantId:b.id}).expect(404);
+  await a.set("2").unset("X-CSRF-Token").expect(403);
+  const cursor=(await a.list("SETTINGS",a.send,"&limit=1").expect(200)).body.nextCursor;
+  assert.ok(cursor);
+  await b.list("SETTINGS",b.send,"&cursor="+cursor).expect(400);
+  await a.list("LOW",a.send,"&cursor="+cursor).expect(400);
+  const key=randomUUID();
+  const writes=await Promise.all(Array.from({length:12},()=>a.set("3",0,key)));
+  assert.equal(writes[0].status,200,JSON.stringify(writes[0].body));
+  for(const w of writes)assert.deepEqual(w.body,writes[0].body);
+  await a.set("2",0,key).expect(409);
+  await a.set("2",0).expect(409);
+  assert.equal((await a.list("LOW")).body.items.length,0);
+  const holdId=(await hold(a,a.add(),"2").expect(201)).body.reservation.id;
+  await a.run();await a.run();
+  const row=(await a.list("LOW",a.reviewer).expect(200)).body.items[0];
+  assert.deepEqual([row.onHand,row.reserved,row.allocated,row.available,row.threshold],["5","2","0","3","3"]);
+  assert.equal((await b.list("LOW")).body.items.length,0);
+  await release(a,holdId).expect(200);
+  await a.run();
+  assert.equal((await a.list("LOW")).body.items.length,0);
+  await hold(a,a.add(),"2").expect(201);
+  await a.run();
+  assert.equal((await f.db.query("SELECT count(*) FROM stock_monitor_facts WHERE action='LOW'")).rows[0].count,"2");
+  await a.set(null,4).expect(200);
+  assert.equal((await a.list("LOW")).body.items.length,0);
+  config.paused.add(a.tenantId);
+  await a.set("1",5).expect(503);
+ });
+});

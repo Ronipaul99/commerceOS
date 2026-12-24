@@ -41,7 +41,7 @@ test("M028-01–05: exact posting, explicit exclusions, durable replay, isolatio
       await db.query("INSERT INTO fixture_branch(id,tenant_id,code) VALUES($1,$2,'A')", [branch.id, a.tenant]);
       fixture.authorities.get(a.tenant).branchLocations.set(branch.id, new Set([branch.primaryLocationId]));
       const openedSku = await a.sku("Z-OPEN", 2), newSku = await a.sku("A-NEW", 2);
-      const line = (sku, quantity, location = branch.primaryLocationId) => [sku, location, quantity, day, "0.05", "USD"].join(",");
+      const line = (sku, quantity, location = branch.primaryLocationId) => [sku, location, quantity, day, "0.05", "INR"].join(",");
       const source = await createPreview(send, [line("Z-OPEN", "1.25"), line("A-NEW", "2", otherBranch.primaryLocationId),
         line("A-NEW", "0")], header, "OPENING_STOCK", branch.id);
       await foreign("get", source.path + "/commit-review").expect(404);
@@ -85,7 +85,7 @@ test("M028-01–05: exact posting, explicit exclusions, durable replay, isolatio
         assert.deepEqual(published.rows, [{ event_type: "import.commit.completed", branch_id: branch.id }]);
         await service.process({ tenant: a.tenant, job: id, generation: 1 });
         const movement = (await db.query("SELECT id,quantity::text,cost_minor::text,currency FROM fixture_opening_movements WHERE commit_id=$1", [id])).rows;
-        assert.deepEqual(movement, [{ id: provenance.items[0].movementId, quantity: "1.25000000", cost_minor: "5", currency: "USD" }]);
+        assert.deepEqual(movement, [{ id: provenance.items[0].movementId, quantity: "1.25000000", cost_minor: "5", currency: "INR" }]);
         await assert.rejects(db.query("DELETE FROM fixture_opening_movements WHERE id=$1", [movement[0].id]), { code: "55000" });
         t.diagnostic("PostgreSQL " + version + ", one selected row and two exclusions posted and reconciled in " + (performance.now() - started).toFixed(1) + " ms.");
 

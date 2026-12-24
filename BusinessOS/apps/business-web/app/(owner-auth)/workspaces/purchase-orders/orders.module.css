@@ -1,0 +1,35 @@
+.stack,.document,.grid,.row,.grid label,.actions label,.stack label {display:grid;gap:var(--ads-space-4);min-width:0}
+.stack,.document {grid-template-columns:minmax(0,1fr)}
+.stack label,.grid label,.actions label {gap:var(--ads-space-1)}
+.stack fieldset,.line {min-inline-size:0;padding:0;margin:0;border:0}
+.stack h2,.document h2,.stack p {margin:0}
+.stack input,.stack select {width:100%;min-width:0}
+.actions,.between {display:flex;gap:var(--ads-space-3);align-items:end;flex-wrap:wrap}
+.actions label {flex:1 1 13rem;min-width:0}
+.actions button[data-variant=primary] {margin-inline-start:auto}
+.between {justify-content:space-between;align-items:center}
+.grid {grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.span {grid-column:span 2}
+.row {grid-template-columns:1.5fr repeat(3,1fr) auto;align-items:center;border-top:1px solid var(--ads-border);padding-top:var(--ads-space-4)}
+.line legend {font-weight:600;padding-block:var(--ads-space-3)}
+.stack small,.document small {display:block;color:var(--ads-text-secondary);font-size:.875rem}
+.stack,.document {overflow-wrap:anywhere}
+@media(max-width:1100px){.row {grid-template-columns:repeat(2,minmax(0,1fr))}.row button{grid-column:1/-1}}
+@media(max-width:700px){.grid {grid-template-columns:minmax(0,1fr)}.span {grid-column:auto}.actions button {min-height:44px;flex:1 1 auto}}
+@media print {
+  :global(body):has(.document) {visibility:hidden}
+  .document,.document * {visibility:visible}
+  .document {position:absolute;inset:0 auto auto 0;width:100%;box-shadow:none;border:none}
+  .row {break-inside:avoid}
+}
+
+.cartons,.contents {display:grid;gap:var(--ads-space-3);min-inline-size:0;padding-block:var(--ads-space-3);border-block-start:1px solid var(--ads-border)}
+.totals {display:grid;gap:var(--ads-space-2);background:var(--ads-primary-soft);padding:var(--ads-space-3);border-radius:var(--ads-radius-control)}
+.contents {border-block-end:1px solid var(--ads-border)}
+.scanner form {display:grid;gap:var(--ads-space-2)}
+.labelSheet {display:none}
+@media print {
+  :global(body):has(.labelSheet) > :not(.labelSheet) {display:none!important}
+  .labelSheet {display:block;visibility:visible;break-inside:avoid;text-align:center;width:100mm;max-width:100%;color:black;background:white;font:12pt sans-serif}
+  .labelSheet svg {display:block;width:100%;margin-block:3mm}
+}

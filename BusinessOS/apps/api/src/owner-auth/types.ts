@@ -37,12 +37,13 @@ export interface OwnerIdentityOptions {
   origin: string;
   keys: Readonly<{ jwt: Buffer; csrf: Buffer; otp: Buffer; lookup: Buffer; sealing: Buffer }>;
   stagePasswordEnabled?: boolean;
+  localPasswordEnabled?: boolean;
   stagePasswordLinkEnabled?: boolean;
   stageRolePilot?: StageRolePilot;
   clock?: () => Date;
 }
 
-export type SyntheticIdentityOptions = OwnerIdentityOptions;
+export type SyntheticIdentityOptions = OwnerIdentityOptions & { localPasskeysOptional?: boolean };
 
 export type PasswordPurpose = "PASSWORD_REGISTER" | "PASSWORD_RESET";
 export type EmailPurpose = "REGISTER" | "LOGIN" | "RECOVER_EMAIL" | "CONFIRM_GOOGLE_EMAIL" | "VERIFY_ENROLLMENT_CONTACT" | PasswordPurpose;

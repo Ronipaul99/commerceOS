@@ -54,6 +54,31 @@ test("CAT05 Chromium Owner editing, copying presets, export and access", { timeo
     assert.equal(await page.getByText("Catalog changes saved.").isVisible(), true);
     t.diagnostic("Nested categories, translations, attributes and preset published.");
 
+    const categoryName = page.getByLabel("Category name", { exact: true });
+    await categoryName.fill("Unsaved bowls");
+    for (const next of [
+      add(page),
+      page.getByRole("button", { name: "Edit Ceramics", exact: true }),
+      page.getByRole("button", { name: "Cancel edit", exact: true }),
+      page.getByRole("link", { name: "Back to workspaces" }),
+    ]) {
+      await Promise.all([
+        page.waitForEvent("dialog").then(async dialog => {
+          await dialog.dismiss();
+          assert.match(dialog.message(), /unsaved/i);
+        }),
+        next.click(),
+      ]);
+      assert.equal(await categoryName.inputValue(), "Unsaved bowls");
+    }
+    await Promise.all([
+      page.waitForEvent("dialog").then(dialog => dialog.accept()),
+      page.getByRole("button", { name: "Edit Ceramics", exact: true }).click(),
+    ]);
+    assert.equal(await categoryName.inputValue(), "Ceramics");
+    await page.getByRole("button", { name: "Edit Bowls", exact: true }).click();
+    assert.equal(await categoryName.inputValue(), "Bowls");
+
     await add(page).click();
     await page.getByLabel("Category name", { exact: true }).fill("Vases");
     await page.getByLabel("Category code", { exact: true }).fill("bowls");

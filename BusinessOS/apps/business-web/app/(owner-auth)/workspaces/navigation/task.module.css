@@ -1,0 +1,33 @@
+.heading {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 16px;
+  max-width: var(--ads-content-width); margin: 0 auto 24px;
+}
+.identity { min-width: 0; flex: 1 1 340px; display: flex; align-items: center; gap: 14px; }
+
+.identity h1 { font-size: var(--ads-type-page); font-weight: 700; line-height: var(--ads-line-page); margin: 0; letter-spacing: -.025em; }
+.identity p { margin: 2px 0 0; color: var(--ads-text-secondary); font-size: 14px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+.controls > button { display:inline-flex;align-items:center;gap:6px; }
+.controls > a { display: inline-flex; gap: 8px; align-items: center; font-weight: 500; font-size: 14px; padding: 0 12px; min-height: var(--ads-control-target); text-decoration: none; border-radius: var(--ads-radius-control); }
+.controls > a:hover { background: var(--ads-primary-soft); }
+.more { position: relative; }
+.more summary { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; padding: 0 12px;
+  font-size: 14px; font-weight: 500; min-height: var(--ads-control-target); color: var(--ads-text-secondary);
+  border-radius: var(--ads-radius-control); background: var(--ads-surface); border: 1px solid var(--ads-border); }
+.more summary::-webkit-details-marker { display: none; }
+.more[open] summary, .more summary:hover { color: var(--ads-primary); background: var(--ads-primary-soft); }
+.more summary:focus-visible { outline: 2px solid var(--ads-primary); outline-offset: 2px; }
+.more nav { display: grid; position: absolute; z-index: 12; top: calc(100% + 6px); inset-inline-end: 0;
+  width: min(15rem, calc(100vw - 48px)); border: 1px solid var(--ads-border); border-radius: var(--ads-radius-card);
+  box-shadow: var(--ads-shadow-card); padding: 6px; background: var(--ads-surface); }
+.more a { display: flex; align-items: center; justify-content: space-between; min-height: var(--ads-control-target); border-radius: var(--ads-radius-control); padding: 8px 10px; font-size: 14px; color: var(--ads-text); text-decoration: none; }
+.more a:hover { color: var(--ads-primary); background: var(--ads-primary-soft); }
+@media(max-width: 54rem) {
+  .heading { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; margin-block-end: 16px; }
+  .more { margin-inline-start: auto; }
+  .identity { align-items: flex-start; gap: 10px; }
+
+  .identity h1 { font-size: 22px; line-height: 28px; }
+  .identity p { font-size: 13px; line-height: 19px; }
+  .more summary, .controls > a { min-height: 44px; }
+}

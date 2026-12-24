@@ -1,5 +1,8 @@
 "use client";
 
+import { WorkspaceHeader } from "../navigation/workflows";
+import { DataTable, Panel, StatusBadge, SectionLinks } from "@businessos/ui-web";
+
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -232,34 +235,43 @@ export function BranchSettings() {
   const waiting = loading || busy;
   const canManage = Boolean(view?.directory.canManage);
   return <main className={styles.page}>
-    <header className={styles.header}>
-      <div><p>{view?.tenant ?? "Workspace settings"}</p><h1>Branches and locations</h1></div>
-      <Link href="/workspaces">Workspaces</Link>
-    </header>
+    <WorkspaceHeader title="Branches and locations">
+      {canManage && <button type="button" data-variant="primary" onClick={() => {
+        const section = document.getElementById("create-branch") as HTMLDetailsElement | null;
+        if (section) { section.open = true; section.querySelector("input")?.focus(); }
+      }}>New branch</button>}
+    </WorkspaceHeader>
     <div className={styles.notice} role="status">{loading ? "Loading branch settings…" : message || (canManage ? "" : "Read-only branch access.")}
       {!view && !loading && <> <Link href="/sign-in">Sign in</Link></>}
     </div>
-    <div className={styles.grid}>
-      <section className={styles.panel} aria-labelledby="branches">
+    <div className={styles.grid+" "+styles.inspector}>
+      <Panel className={styles.panel} aria-labelledby="branches">
         <h2 id="branches">Branches</h2>
-        {view?.directory.items.length ? <ul className={styles.list}>{view.directory.items.map(row => <li key={row.id}>
-          <span><strong>{row.name}</strong> · {row.code}{row.isDefault ? " · Default" : ""}{row.status === "ARCHIVED" ? " · Archived" : ""}</span>
-          <button type="button" disabled={waiting} aria-pressed={branch?.id === row.id} onClick={() => void select(row.id)}>Open {row.name}</button>
-        </li>)}</ul> : <p>{view ? "No branches are available in this workspace." : "Select a workspace to view branches."}</p>}
+        {view?.directory.items.length ? <DataTable label="Branch directory" rows={view.directory.items} rowKey={row => row.id}
+          columns={[
+            { name: "Branch", render: row => <strong>{row.name}</strong> },
+            { name: "Code", render: row => row.code },
+            { name: "Status", render: row => <StatusBadge tone={row.status === "ACTIVE" ? "success" : "neutral"}>
+              {row.status === "ARCHIVED" ? "Archived" : row.isDefault ? "Default" : "Active"}</StatusBadge> },
+            { name: "Details", numeric: true, render: row =>
+              <button type="button" data-variant="ghost" disabled={waiting} aria-pressed={branch?.id === row.id}
+                onClick={() => void select(row.id)}>Open {row.name}</button> },
+          ]} /> : <p>{view ? "No branches are available in this workspace." : "Select a workspace to view branches."}</p>}
         {view?.directory.nextCursor && <button type="button" disabled={waiting} onClick={() => void more()}>More branches</button>}
         <button type="button" disabled={waiting} onClick={() => { setMessage(""); void refresh(branch?.id, view?.workspaceContextVersion); }}>Reload settings</button>
-        {canManage && <details open={view?.directory.items.length === 0}>
+        {canManage && <details id="create-branch" open={view?.directory.items.length === 0}>
           <summary>Add branch</summary>
           <form className={styles.form} onSubmit={create}><fieldset className={local.fields} disabled={waiting}>
             <Fields prefix="Branch" /><Fields prefix="Initial location" /><LocationKind />
             <button type="submit">Create branch</button>
           </fieldset></form>
         </details>}
-      </section>
+      </Panel>
       {branch && <div className={styles.details}>
-        <section className={styles.panel} aria-label="Selected branch">
+        <Panel className={styles.panel} aria-label="Selected branch">
           <h2 tabIndex={-1} ref={branchHeading}>{branch.name}</h2>
           <p>{branch.code} · {branch.status === "ACTIVE" ? "Active" : "Archived"}{branch.isDefault ? " · Default branch" : ""}</p>
+          <SectionLinks sections={[["locations","Stock locations"],["registers","Registers"]]} />
           <p>Primary location {listing.locations.items.find(row => row.id === branch.primaryLocationId)?.name ?? "configured"}</p>
           <p>Fulfillment origin {listing.locations.items.find(row => row.id === branch.fulfillmentOriginId)?.name ?? "configured"}</p>
           {!branch.operatingHours?.length ? <p>Operating hours unset.</p> : <ul className={local.hours} aria-label="Operating hours">
@@ -290,8 +302,8 @@ export function BranchSettings() {
               </> : <button type="button" onClick={() => setConfirm(branch.id)}>Remove branch</button>)}
             </fieldset>
           </form>}
-        </section>
-        {resourceKinds.map(resource => <section key={resource} className={styles.panel} aria-labelledby={resource}>
+        </Panel>
+        {resourceKinds.map(resource => <Panel key={resource} className={styles.panel} aria-labelledby={resource}>
           <h2 id={resource}>{resource === "locations" ? "Stock locations" : "Registers"}</h2>
           {listing[resource].items.length ? <ul className={styles.list}>{listing[resource].items.map(row => <li key={row.id}>
             <span><strong>{row.name}</strong> · {row.code}{row.kind ? " · " + (row.kind === "WAREHOUSE" ? "Warehouse" : "In-store") : ""}</span>
@@ -319,7 +331,7 @@ export function BranchSettings() {
               </fieldset>
             </form>;
           })()}
-        </section>)}
+        </Panel>)}
       </div>}
     </div>
   </main>;

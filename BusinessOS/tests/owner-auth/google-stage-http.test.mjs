@@ -146,7 +146,49 @@ test("Staging owner auth verifies password accounts and links a password to the 
       const secondSignup = await challenge("REGISTER", "Second.Fixture@EXAMPLE.TEST");
       const secondCreate = { challengeId: secondSignup.challengeId, code: secondSignup.code, password: secondPassword };
       assert.equal((await post("password/finish", secondCreate, signup.binding)).status, 401);
-      const secondAccount = await post("password/finish", secondCreate, secondSignup.binding);
+      const verify = ({ challengeId, code, binding }) => post("password/verify", { challengeId, code }, binding);
+      const wrong = secondSignup.code === "000000" ? "111111" : "000000";
+      assert.equal((await verify({ ...secondSignup, binding: signup.binding })).status, 401);
+      assert.equal((await verify({ ...secondSignup, code: wrong })).status, 401);
+      assert.equal((await post("password/verify", secondCreate, secondSignup.binding)).status, 400);
+      const verification = await Promise.all([verify(secondSignup), verify(secondSignup)]);
+      assert.deepEqual(verification.map(result => result.status).sort(), [200, 401]);
+      const verified = verification.find(result => result.status === 200);
+      assert.deepEqual(verified.body, { next: "SET_PASSWORD", setupId: secondSignup.challengeId });
+      assert.equal((await post("password/finish", secondCreate, secondSignup.binding)).status, 401);
+      assert.equal((await get("session", browserCookies(verified))).status, 401);
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM owner_password_credentials")).rows[0].n, 1);
+      const setupHeader = verified.headers["set-cookie"].find(line => line.startsWith("__Host-businessos-setup="));
+      assert.match(setupHeader, /Secure; HttpOnly; SameSite=Strict; Max-Age=300/);
+      const proof = setupHeader.split(";", 1)[0];
+      const completeBody = { setupId: verified.body.setupId, password: secondPassword };
+      const complete = () => post("password/complete", completeBody, browserCookies(verified));
+      assert.equal((await post("password/complete", completeBody, secondSignup.binding)).status, 401);
+      assert.equal((await post("password/complete", completeBody, signup.binding + "; " + proof)).status, 401);
+      assert.equal((await post("password/complete", { ...completeBody, password: "too short" }, browserCookies(verified))).status, 400);
+      const registrations = await Promise.all([complete(), complete()]);
+      assert.deepEqual(registrations.map(result => result.status).sort(), [200, 401]);
+      const secondAccount = registrations.find(result => result.status === 200);
+      assert.equal((await complete()).status, 401);
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM identity_audit WHERE event='REGISTER'")).rows[0].n, 3);
+
+      const exhausted = await challenge("REGISTER", "exhausted@example.test");
+      for (let i = 0; i < 5; i++) {
+        assert.equal((await verify({ ...exhausted, code: exhausted.code === "000000" ? "111111" : "000000" })).status, 401);
+      }
+      assert.equal((await verify(exhausted)).status, 401);
+      async function expire(id) {
+        await db.query("UPDATE identity_flows SET created_at=clock_timestamp()-interval '7 minutes', "
+          + "expires_at=clock_timestamp()-interval '2 minutes' WHERE id=$1", [id]);
+      }
+      const expiredCode = await challenge("REGISTER", "expired@example.test");
+      await expire(expiredCode.challengeId);
+      assert.equal((await verify(expiredCode)).status, 401);
+      const expiredSetup = await challenge("REGISTER", "expired-setup@example.test");
+      const staged = await verify(expiredSetup);
+      assert.equal(staged.status, 200);
+      await expire(expiredSetup.challengeId);
+      assert.equal((await post("password/complete", { ...completeBody, setupId: staged.body.setupId }, browserCookies(staged))).status, 401);
       assert.equal(secondAccount.body.next, "ACCOUNT");
       const secondCookies = secondAccount.headers["set-cookie"].map(line => line.split(";", 1)[0]).join("; ");
       const signedIn = await post("password/login", { email, password: originalPassword });
@@ -154,6 +196,7 @@ test("Staging owner auth verifies password accounts and links a password to the 
       const oldCookies = signedIn.headers["set-cookie"].map(line => line.split(";", 1)[0]).join("; ");
       assert.equal((await get("session", oldCookies)).body.assurance, "STANDARD");
       const reset = await challenge("RESET", email, signup.binding);
+      assert.equal((await verify(reset)).status, 401);
       assert.equal((await post("password/finish", { challengeId: reset.challengeId, code: reset.code, password: resetPassword }, reset.binding)).body.next, "SIGN_IN");
       assert.equal((await get("session", oldCookies)).status, 401);
       assert.equal((await post("password/login", { email, password: originalPassword })).status, 401);

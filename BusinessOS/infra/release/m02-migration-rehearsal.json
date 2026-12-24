@@ -54,5 +54,93 @@
   {
     "migration": "20261209000100_catalog_taxonomy",
     "sha256": "3e94669d5b5b24748ec7c3b6b76c6f3832323fe5f5f109eeccf7b78be57748d2"
+  },
+  {
+    "migration": "20261214000100_catalog_products",
+    "sha256": "643a8e100aa03f9f0844afb37425fb4dab688253f83dc21140714e6adb58cfee"
+  },
+  {
+    "migration": "20261214000200_catalog_media",
+    "sha256": "83d0a3706339b667891748f64b95dde70ffb3eb67fd29470be598bf99cc1fe2d"
+  },
+  {
+    "migration": "20261214000300_pricing",
+    "sha256": "7e7bdadf4241ea0e2c01002bb4705ceead8c1f5c909d1232061a277696c214a0"
+  },
+  {
+    "migration": "20261214000400_inventory",
+    "sha256": "63f7674a919993f4b25076e92d621dead8bb8989d0d399f60648bf32a17c3d2b"
+  },
+  {
+    "migration": "20261214000500_reservations",
+    "sha256": "43407139196ec672472e6dd6a605197c819aaa8c6b96aa8f7fca592a5b1e596f"
+  },
+  {
+    "migration": "20261214000600_adjustments",
+    "sha256": "4c4dd77b2fe6c3833ec1a37bf61aaa318c0f7c1b8957181ed3034e265976cd5d"
+  },
+  {
+    "migration": "20261214000700_stock_counts",
+    "sha256": "86676619c6fd5062eeeac9381ea26db7226e847eb285aaf690560f63f4edeb39"
+  },
+  {
+    "migration": "20261216000100_stock_transfers",
+    "sha256": "7c751b17a21e48238dc9eab1a26eadf071722bf431654debb2a36e9a082d41cf"
+  },
+  {
+    "migration": "20261216000200_stock_monitor",
+    "sha256": "9a61fd71fbdd5317b61709653bdf37b84854544030e4781fd3b441dfb137d389"
+  },
+  {
+    "migration": "20261222000100_suppliers",
+    "sha256": "619eccf9358e38a907b22f5946f66f0568c2518248a276fa984b2e177e437280"
+  },
+  {
+    "migration": "20261222000200_purchase_orders",
+    "sha256": "fe0ad3380c94dcee4fd3dd0c6065354b3cd5f7b8c69d284ab7fe83c11918f23d"
+  },
+  {
+    "migration": "20261222000300_goods_receipts",
+    "sha256": "924fe78cbfd1322ae0d0871b8d802ffd6369b0a7aab7d91f265a36539bd0bfb2"
+  },
+  {
+    "migration": "20261222000400_supplier_bills",
+    "sha256": "92c25e8ad9006efcb3c212daba11835a8b84d001308c7fb5d8d4432d8d76f476"
+  },
+  {
+    "migration": "20261223000100_customers",
+    "sha256": "14df675201cad8a07e32ba5d82291c2e21472860fd2c9259e3638edf4be2dced"
+  },
+  {
+    "migration": "20261223000200_customer_merge",
+    "sha256": "075158748899c0cd4278028e154cdf34ecee8b6fd4fc3842e72efdadc8ca2141"
+  },
+  {
+    "migration": "20261223000300_enquiries",
+    "sha256": "84d8b0dcc406d8b3deef4f445eb2c3b5409ef4aca0b541493cc45a2423326cc7"
+  },
+  {
+    "migration": "20261223000400_quotations",
+    "sha256": "cdbb6c729845cd02df6d1a8debf58386949b6f9b5bde22a7a0113272018c911b"
+  },
+  {
+    "migration": "20261223000500_social_sessions",
+    "sha256": "bb93e5dd4f27881b23552c623317fb5fd397aaf6f6471039ce9c75276288b5f6"
+  },
+  {
+    "migration": "20261223000600_social_bookings",
+    "sha256": "471ae7637edd53c4b2996fe2290e93893ad0acb653f8ee68f9c74045578f816f"
+  },
+  {
+    "migration": "20261223000700_catalog_variant_codes",
+    "sha256": "ccaa66adb588dbac5a49e5dcea3bfefb3824795c4f15154417137c314f1d4db2"
+  },
+  {
+    "migration": "20261223000800_po_cartons",
+    "sha256": "469e6b9cd2b23ab3b1089b1f6191b962b4e3852db7bbf65925414a8168adf5b7"
+  },
+  {
+    "migration": "20261223000900_receipt_cartons",
+    "sha256": "0c7ae5e75cc82e42320f6d8b67ecbe3d75a88b6ee4187f57892548fa41d9739b"
   }
 ]

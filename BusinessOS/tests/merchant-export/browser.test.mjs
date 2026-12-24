@@ -45,7 +45,7 @@ test("M0211-06: export download, retention hold, cancel, access and responsive k
     await page.getByText("No privacy requests opened yet.").waitFor();
     await page.getByLabel("Export the selected workspace data.").press("Space");
     const requestExport = page.getByRole("button", { name: "Request export" });
-    await page.waitForFunction(() => !globalThis.document.querySelector("#create-export + form button[type=submit]").disabled);
+    await page.waitForFunction(() => !globalThis.document.querySelector('section[aria-labelledby="create-export"] form button[type=submit]').disabled);
     const buttonRatio = ratio(await requestExport.evaluate(readColors));
     assert.ok(buttonRatio >= 4.5, "primary action contrast " + buttonRatio);
     await requestExport.press("Enter");

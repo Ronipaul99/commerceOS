@@ -50,6 +50,10 @@ If a feature varies by advertised SaaS tier, **no merchant may be charged for it
 
 **PROD-034-E — Evidence:** Specify observable business outcome, human interventions and task completion/time/errors/steps for applicable work; baseline and targets approved before measured claims. Test positive and adverse cross-module coordination, permissions, retries and recovery. Synthetic engineering tests are not real merchant adoption; G-16 remains open. See `docs/product/PRODUCT_VISION.md` and `docs/product/RELEASE_AND_VALUE_ROADMAP.md` for derived details.
 
+**PROD-034-F — Barcode workflow planning.** Connect CAT-001/003, INV-001–004, PUR-001–003, OMS-001–005, RET-001/003, POS-001–003, PRC-001 and FIN-007 through the [barcode adjustment plan](../../docs/product/BARCODE_FLOW_PLAN.md). Keep one stable variant identity across listing, receiving, stock, picking and counter sales. Pair scanning with manual entry. Resolve a carton against a known manifest or PO and confirm physical quantities and authorized costs before receipt. Distinguish item, carton, work and parcel labels from a customer’s read-only delivery QR. Only authorized domain commands can post stock, money or status changes.
+
+The plan distinguishes existing scan requirements from proposed extensions. New identity storage, label generation, carton allocation, public tracking and vendor activation require the applicable scoped decisions. Retain serial/lot gates, online-first POS, order and financial independence, immutable documents and approved release boundaries. The BC references add no queue items.
+
 ### 0.3 Existing-repository adoption at M02 checkpoint (procedural guidance)
 
 For a repository reported complete through M02, apply the compatibility review in `docs/transition/M02_TRANSITION_SPECIFICATION.md` before continuing. The actual tracker, approved amendments, code and evidence determine readiness. Preserve all existing requirements, gates, accepted work and data; use linked approved deltas for confirmed gaps. No changes to release scope or engineering milestone dependencies are implied.

@@ -1,3 +1,4 @@
+import { isMarketCurrency } from "../market-currency.js";
 import { fields, uuidPattern } from "./input.js";
 import type { Kind, Mapping, RowStatus } from "./input.js";
 import { formulaText } from "./sheet.js";
@@ -5,6 +6,8 @@ import type { Sheet } from "./sheet.js";
 
 export type ImportAuthority = {
   skus: ReadonlySet<string>;
+  inventoryIds?: ReadonlyMap<string,string>;
+  binding?: (sku: string, location: string) => string;
   contactReferences: ReadonlySet<string>;
   locations: ReadonlySet<string>;
   units: ReadonlyMap<string, number>;
@@ -71,12 +74,14 @@ export function validatedSourceRows(kind: Kind, sheet: Sheet, mapping: Mapping, 
     if (kind === "OPENING_STOCK") {
       if (base && authority && !authority.skus.has(base)) add("sku", "REFERENCE_INVALID");
       if (draft.locationRef && (!uuidPattern.test(draft.locationRef) || (authority && !authority.locations.has(draft.locationRef)))) add("locationRef", "REFERENCE_INVALID");
+      if (authority?.binding && draft.locationRef) values.inventoryBinding = authority.binding(base,draft.locationRef);
       const scale = authority?.skuQuantityScales.get(base);
       if (draft.quantity && (scale === undefined ? authority?.skus.has(base) : !decimal(draft.quantity, scale, true))) add("quantity", "INVALID_QUANTITY");
       if (draft.effectiveAt && !timestamp(draft.effectiveAt)) add("effectiveAt", "INVALID_TIMESTAMP");
     }
     const priceField = kind === "OPENING_STOCK" ? "unitCost" : "unitPrice";
-    const currency = authority?.currency;
+    const configured = authority?.currency;
+    const currency = configured && isMarketCurrency(configured.code, configured.exponent) ? configured : null;
     if (draft[priceField]) {
       if (!currency || draft.currency !== currency.code) add("currency", "CURRENCY_MISMATCH");
       else {

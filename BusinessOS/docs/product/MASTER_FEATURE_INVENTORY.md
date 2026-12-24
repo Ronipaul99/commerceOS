@@ -27,6 +27,18 @@ Derived from master; independent product modules, not a sidebar replacement or s
 | X05 | Mobile and Platform Foundation | §16 / §19 / §21; M01, M08, M12.05–M12.08 | Role-aware mobile, shared APIs, secure infrastructure, quality, scale and release | Fast mobile tasks, reliable state and recoverability |
 | F01 | Future Storefront | STR-F; MF.01–MF.03 | Native storefront, builder, checkout, customer account | Deferred; no runtime implementation |
 
+## Barcode workflow across modules
+
+[Proposed adjustments and acceptance checks](BARCODE_FLOW_PLAN.md) refine the journeys below. This crosswalk retains the existing feature inventory and release scope.
+
+| Modules | Operator outcome | Review references |
+|---|---|---|
+| B02 Product Catalog, B03 Inventory | Find the exact variant, reuse or issue a label and verify stock at the permitted location | BC-01–03 |
+| B04 Purchasing, B02 Product Catalog | Receive by supplier carton, preassigned box or manual entry. Reconcile costs and label accepted units | BC-04–06 |
+| B01 Orders, B07 Fulfilment, B08 Returns | Verify the right items, dispatch individual parcels and recover delivery or return exceptions | BC-07–09 |
+| B06 POS, B11 Invoices & Billing | Scan or key in a sale, recover a receipt and track an eligible delivery separately from payment | BC-10–11 |
+| Cross-module assurance | Compare manual and scan outcomes, isolation, recovery and later mobile behavior | BC-12 |
+
 ## Existing checkpoint coverage
 
 The [M00–M02 assessment](../transition/M02_RECONCILIATION_PLAN.md) records what the current implementation and tests substantiate. The [live tracker](../../prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/WORK_ITEM_STATUS.csv) remains the status source. Module entries describe target capabilities and their approved delivery boundaries.

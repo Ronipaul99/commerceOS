@@ -12,9 +12,9 @@ const concurrency = 2;
 
 export async function startImportWorker(
   service: Pick<ImportService, "expire" | "claim" | "process">, connection: RedisOptions, prefix: string, key: Buffer,
-  purpose: "preview" | "commit" | "merchant-export" = "preview",
+  purpose: "preview" | "commit" | "merchant-export" | "inventory-verification" | "reservation-expiry" | "reservation-verification" | "adjustment-verification" | "stock-sweep" | "monitor-verification" | "transfer-verification" | "count-verification" | "purchase-verification" | "receipt-verification" | "booking-verification" | "social-verification" | "quotation-verification" | "enquiry-verification" | "customer-verification" | "bill-verification" = "preview",
 ) {
-  const selectedQueue = purpose === "preview" ? queueName : purpose === "commit" ? "import-commit" : "merchant-export";
+  const selectedQueue = (purpose === "booking-verification" || purpose === "social-verification" || purpose === "quotation-verification" || purpose === "enquiry-verification" || purpose === "customer-verification" || purpose === "bill-verification" || purpose === "receipt-verification" || purpose === "purchase-verification" || purpose === "stock-sweep" || purpose === "monitor-verification" || purpose === "transfer-verification" || purpose === "count-verification" || purpose === "inventory-verification" || purpose === "adjustment-verification" || purpose.startsWith("reservation-")) ? purpose : purpose === "preview" ? queueName : purpose === "commit" ? "import-commit" : "merchant-export";
   const queue = new Queue<Message>(selectedQueue, { connection: { ...connection, enableOfflineQueue: false, maxRetriesPerRequest: 1 }, prefix });
   const proof = (claim: PreviewClaim) => mac(key, "businessos", selectedQueue, prefix, claim.tenant, claim.job, String(claim.generation));
   const worker = new Worker<Message>(selectedQueue, async job => {
@@ -44,7 +44,7 @@ export async function startImportWorker(
           await queue.add(purpose, { claim, proof: proof(claim).toString("hex") }, { jobId: randomUUID(), removeOnComplete: true,
             removeOnFail: { count: 25 } });
         }
-      } catch { apiTelemetry.signal(purpose === "merchant-export" ? "merchant-export.dispatch" : "imports.dispatch", "error"); }
+      } catch { apiTelemetry.signal((purpose === "booking-verification" || purpose === "social-verification" || purpose === "quotation-verification" || purpose === "enquiry-verification" || purpose === "customer-verification" || purpose === "bill-verification" || purpose === "receipt-verification" || purpose === "purchase-verification" || purpose === "stock-sweep" || purpose === "monitor-verification" || purpose === "transfer-verification" || purpose === "count-verification" || purpose === "inventory-verification" || purpose === "adjustment-verification" || purpose.startsWith("reservation-")) ? "outbox.dispatch" : purpose === "merchant-export" ? "merchant-export.dispatch" : "imports.dispatch", "error"); }
       if (!closed) await setTimeout(250);
     }
   })();

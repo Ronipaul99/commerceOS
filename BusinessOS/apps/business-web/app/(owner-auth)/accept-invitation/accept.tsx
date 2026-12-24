@@ -1,5 +1,9 @@
 "use client";
 
+import { Panel } from "@businessos/ui-web";
+import Image from "next/image";
+import mark from "../sign-in/businessos-mark.svg";
+import { Icon } from "../workspaces/navigation/icons";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, BusinessOSApiClient } from "@businessos/api-client";
@@ -67,9 +71,12 @@ export function AcceptInvitation() {
     } finally { if (!signal.aborted) setBusy(false); }
   }
 
-  return <main className={styles.page}><section className={styles.panel + " " + local.accept} aria-labelledby="invite-heading">
+  return <main className={styles.page}><Panel className={styles.panel + " " + local.accept} aria-labelledby="invite-heading">
+    <div className={local.identity}><Image src={mark} width={36} alt="" unoptimized/> AMIBEY</div>
+    <small>BusinessOS</small>
+    {state==="accepted" && <span className={local.success}><Icon name="checklist"/></span>}
     <h1 id="invite-heading" ref={heading} tabIndex={-1}>{state === "accepted" ? "Invitation accepted"
-      : state === "invalid" ? "Invitation unavailable" : "Accept workspace invitation"}</h1>
+      : state === "invalid" ? "Invitation unavailable" : "Join your workspace"}</h1>
     {state === "loading" && <p role="status">Reading the invitation…</p>}
     {state === "ready" && <>
       <p>Accept using the BusinessOS account with the verified email address that received this invitation.</p>
@@ -79,5 +86,5 @@ export function AcceptInvitation() {
     </>}
     {state === "invalid" && <p role="alert">Ask the workspace Owner to confirm your address or send a fresh invitation.</p>}
     {state === "accepted" && <><p role="status">Your assigned branch is available after you select the workspace.</p><Link href="/workspaces">Choose workspace</Link></>}
-  </section></main>;
+  </Panel></main>;
 }

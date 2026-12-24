@@ -1,3 +1,4 @@
+import { marketCurrency } from "../../apps/api/dist/market-currency.js";
 import { Buffer } from "node:buffer";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
@@ -40,7 +41,7 @@ export function importFixture() {
 
 export function authority(data = {}) {
   return { skus: new Set(["EXISTING"]), skuQuantityScales: new Map([["EXISTING", 2]]), contactReferences: new Set(["CONTACT"]),
-    units: new Map([["EA", 0]]), branchLocations: new Map(), currency: { code: "USD", exponent: 2 }, ...data };
+    units: new Map([["EA", 0]]), branchLocations: new Map(), currency: marketCurrency, ...data };
 }
 
 export async function withImportWorker(app, run) {
