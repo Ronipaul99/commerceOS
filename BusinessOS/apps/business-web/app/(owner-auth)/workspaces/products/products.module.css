@@ -115,3 +115,33 @@
   .pricing > form > fieldset > :not(:first-child,:nth-child(2)) {grid-column:1/-1}
 }
 .gallery .preview {width:clamp(88px,14vw,200px);height:auto;aspect-ratio:1;object-fit:contain}
+
+.code {
+  display: grid;
+  gap: var(--ads-space-2);
+  justify-items: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.code button, .field button { justify-self: start; }
+
+@container (max-width: 39rem) {
+  .editor td:has(.code) > span { flex-shrink: 0; }
+  .editor .code { justify-items: end; }
+  .editor .code button { justify-self: end; }
+}
+
+.matched {
+  display: grid;
+  gap: var(--ads-space-1);
+  justify-items: start;
+  scroll-margin-block: 96px;
+  outline-offset: 2px;
+}
+.matched:focus { outline: 2px solid var(--ads-primary); }
+.editor tr:has(.matched) { background: var(--ads-primary-soft); }
+.editor tr:has(.matched) .code small { color: var(--ads-primary-pressed); }
+@container (max-width: 39rem) {
+  .matched { justify-items: end; }
+}

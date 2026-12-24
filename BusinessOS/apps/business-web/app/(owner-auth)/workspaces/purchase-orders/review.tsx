@@ -1,9 +1,10 @@
-import type { PoDetail, PoClose, PoSummary } from "@businessos/api-contracts";
+import type { PlannedPoDetail, PoClose, PoSummary } from "@businessos/api-contracts";
 import { Panel, StatusBadge } from "@businessos/ui-web";
 import Link from "next/link";
 import { NavigationContext } from "../navigation/context";
 import { units,quantity } from "../goods-receipts/quantity";
 import { useContext,useState } from "react";
+import { CartonReview, type CartonProps } from "./carton-review";
 import { display } from "./editor";
 import css from "./orders.module.css";
 
@@ -11,8 +12,8 @@ export const statuses={DRAFT:"Draft",APPROVED:"Approved",CLOSED:"Closed",PARTIAL
 export function Badge({status}:{status:PoSummary["status"]}) {
   return <StatusBadge tone={status==="APPROVED"?"success":"neutral"}>{statuses[status]}</StatusBadge>;
 }
-export function Review({business,order,busy,revise,approve,cancel,close,open}:{
-  business:string;order:PoDetail;busy:boolean;revise:()=>void;approve:()=>void;cancel:(reason:string)=>void;
+export function Review({business,order,busy,revise,approve,cancel,close,open,print,verify}:CartonProps & {
+  business:string;order:PlannedPoDetail;busy:boolean;revise:()=>void;approve:()=>void;cancel:(reason:string)=>void;
   close:(body:PoClose)=>void;open:(version:number)=>void;
 }) {
   const [action,choose]=useState<"close"|"cancel">();
@@ -49,6 +50,7 @@ export function Review({business,order,busy,revise,approve,cancel,close,open}:{
         <strong>{draft?"Quoted total":"Original order total"} · {money(order.totalMinor)}</strong>
       </div>
     </Panel>
+    <CartonReview order={order} busy={busy} print={print} verify={verify}/>
     <Panel className={css.stack}>
       {current && authorized && (approved || order.status==="PARTIALLY_CLOSED" || order.status==="CLOSED") &&
         <div className={css.between}>

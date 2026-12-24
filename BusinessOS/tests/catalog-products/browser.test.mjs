@@ -25,15 +25,41 @@ test("M03.02 Chromium product draft, variants, activation and archive", { timeou
     await field("Product name").fill("Clay bowl");
     await field("Variant name").fill("Small");
     await field("SKU").fill("bowl-small");
+    await field("Barcode (optional)").fill("000240");
     await button("Add variant").click();
     await field("Variant name").nth(1).fill("Large");
     await field("SKU").nth(1).fill("bowl-large");
+    await button("Generate barcode").press("Enter");
+    const generated = await field("Barcode (optional)").nth(1).inputValue();
+    assert.match(generated, /^AMV-[0-9A-F]{20}$/);
+    assert.equal(await field("Barcode (optional)").nth(1).evaluate(input => input === globalThis.document.activeElement),true);
+    assert.equal(await field("Barcode (optional)").first().inputValue(),"000240");
     if (process.env.M0302_EVIDENCE_DIR) {
       await ownPage.setViewportSize({ width: 1440, height: 960 });
       await ownPage.screenshot({ path: resolve(process.env.M0302_EVIDENCE_DIR, "product-ready-1440.png") });
     }
     await button("Create product draft").click();
     await ownPage.getByText("Product draft saved.", { exact: true }).waitFor();
+    const review = button("Review barcodes for BOWL-SMALL");
+    await review.click();
+    const alternate = ownPage.getByRole("dialog").getByRole("textbox", { name: "Alternate manufacturer codes" });
+    await alternate.waitFor();
+    assert.equal(await alternate.evaluate(input => input === globalThis.document.activeElement),true);
+    await alternate.fill("000240");
+    await button("Save alternate codes").click();
+    const warning = ownPage.getByRole("dialog").getByRole("alert");
+    await warning.waitFor();
+    assert.match(await warning.innerText(),/reserved/);
+    assert.equal(await alternate.inputValue(),"000240");
+    await alternate.fill("000241");
+    await button("Save alternate codes").click();
+    await ownPage.getByText("Alternate barcodes saved.",{exact:true}).waitFor();
+    await review.click();
+    assert.equal(await alternate.inputValue(),"000241");
+    if (process.env.M0302_EVIDENCE_DIR) {
+      await ownPage.screenshot({ path: resolve(process.env.M0302_EVIDENCE_DIR, "barcode-review.png") });
+    }
+    await ownPage.keyboard.press("Escape");
     await button("Activate product").click();
     await ownPage.getByRole("alert").filter({ hasText: "Enter required attributes before activating a variant." }).waitFor();
     for (const [i,width] of ["24","18"].entries()) {
@@ -47,6 +73,14 @@ test("M03.02 Chromium product draft, variants, activation and archive", { timeou
     await ownPage.getByText("Active product saved.", { exact: true }).waitFor();
     for (const width of [1920, 768, 390, 320]) {
       await ownPage.setViewportSize({ width, height: 900 });
+      if (width === 320) {
+        const label = ownPage.locator('table[aria-label="Variants"] tbody span.ads-cell-label').filter({hasText:/^Barcode$/}).first();
+        assert.equal(await label.evaluate(element => {
+          const range = element.ownerDocument.createRange();
+          range.selectNodeContents(element);
+          return range.getClientRects().length;
+        }),1,"Barcode label stays on one line");
+      }
       assert.equal(await ownPage.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.window.innerWidth), true, "No overflow at " + width);
     }
     if (process.env.M0302_EVIDENCE_DIR) {
@@ -67,6 +101,7 @@ test("M03.02 Chromium product draft, variants, activation and archive", { timeou
     await button("Search products").click();
     await button("Open Clay bowl").waitFor();
 
+    assert.ok(await variants.getByText(generated,{exact:true}).count());
     const member = await fixture.session();
     await seedBrowserMember(fixture, owner.tenantId, member, "MEMBER");
     const denied = await open(member);

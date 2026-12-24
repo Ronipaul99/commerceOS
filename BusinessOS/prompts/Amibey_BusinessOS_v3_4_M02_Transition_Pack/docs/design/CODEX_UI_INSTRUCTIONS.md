@@ -37,3 +37,9 @@ Execute only the current approved unified feature prompt. In addition to its exi
 
 ## v3.4 product experience amendment
 Read `PRODUCT_UX_AMENDMENT.md` and master §0.2 alongside ADS 1.0. Preserve approved tokens, UI dependencies, scope and existing design locks. Do not substitute simple UI for incomplete modules.
+
+## Scan input for authorized workflows
+
+Follow the [screen map](../../../../docs/design/SCREEN_PLAN.md#barcode-interactions-for-design-review) and [barcode plan](../../../../docs/product/BARCODE_FLOW_PLAN.md). Use one shared labelled input with task-specific purpose, visible branch or register, keyboard submission and an adjacent manual action. Limit scanner input to its active field. Never intercept unrelated typing or let a scanner's Enter submit a receipt, dispatch or payment. Return focus after successful entry only while the task remains active. Keep focus on errors or dialogs until resolved.
+
+Announce item, quantity and progress with accessible text. Show resolving, no match, conflict, denied, stale, disconnected and retry states in context. Preserve manual input on device failure. Check rapid scans, intentional repeats, keyboard-only operation, reflow, visible focus and reduced motion. Report printer, camera and scanner evidence only for devices actually tested.

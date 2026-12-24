@@ -22,6 +22,57 @@ function context(req:ContractRequest,res:ServerResponse,list=false) {
 export class ReceiptController {
   constructor(@Inject(GoodsReceipts) private readonly receipts:GoodsReceipts){}
 
+  @Get("cartons/lookup")
+  lookup(@Req() req:ContractRequest,
+    @Res({passthrough:true}) res:ServerResponse,
+    @Query() query:Record<string,unknown>){
+    return this.receipts.lookup(context(req,res,true),query);
+  }
+
+  @Post("orders/:orderId/cartons")
+  @RequireIdempotency()
+  assign(@Req() req:ContractRequest,
+    @Res({passthrough:true}) res:ServerResponse,
+    @Param("orderId") orderId:string,
+    @Body() body:unknown){
+    return this.receipts.assign(context(req,res),orderId,body,req.headers["if-match"],req.idempotencyKey!);
+  }
+
+  @Post("cartons/:cartonId/receive")
+  @RequireIdempotency()
+  receive(@Req() req:ContractRequest,
+    @Res({passthrough:true}) res:ServerResponse,
+    @Param("cartonId") cartonId:string,
+    @Body() body:unknown){
+    return this.receipts.post(context(req,res),body,req.headers["if-match"],req.idempotencyKey!,req.requestId??randomUUID(),cartonId);
+  }
+
+  @Get(":receiptId/labels")
+  labels(@Req() req:ContractRequest,
+    @Res({passthrough:true}) res:ServerResponse,
+    @Param("receiptId") receiptId:string){
+    return this.receipts.labels(context(req,res),receiptId);
+  }
+
+  @Post(":receiptId/labels")
+  @RequireIdempotency()
+  issue(@Req() req:ContractRequest,
+    @Res({passthrough:true}) res:ServerResponse,
+    @Param("receiptId") receiptId:string,
+    @Body() body:unknown){
+    return this.receipts.labelAction(context(req,res),receiptId,body,req.headers["if-match"],req.idempotencyKey!);
+  }
+
+  @Post(":receiptId/labels/:batchId/confirm")
+  @RequireIdempotency()
+  confirm(@Req() req:ContractRequest,
+    @Res({passthrough:true}) res:ServerResponse,
+    @Param("receiptId") receiptId:string,
+    @Param("batchId") batchId:string,
+    @Body() body:unknown){
+    return this.receipts.labelAction(context(req,res),receiptId,body,req.headers["if-match"],req.idempotencyKey!,batchId);
+  }
+
   @Get("orders")
   orders(@Req() req:ContractRequest,@Res({passthrough:true}) res:ServerResponse,@Query() query:Record<string,unknown>){
     return this.receipts.page(context(req,res,true),query,true);

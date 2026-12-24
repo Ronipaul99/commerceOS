@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { withWorkspaceFixture } from "../workspaces/fixture.mjs";
+import { caller, merchant, policies, product, variant } from "./fixture.mjs";
+
+const origin = "https://catalog-products.example.test";
+
+test("BC2 and BC3 tenant barcode claims, alias history, recovery and retirement", {timeout:240_000}, t =>
+  withWorkspaceFixture({origin, ...policies}, async fixture => {
+    const a = await merchant(fixture,origin,"Tenant A");
+    const b = await merchant(fixture,origin,"Tenant B");
+    const create = (owner,...variants) => owner.send("post","products",{body:product(owner.category.id,variants)});
+    const row = (sku,barcode) => variant(sku,{barcode,attributes:{width:"2"}});
+    await create(a,row("X","dup"),row("Y","DUP")).expect(409);
+    await create(a,row("X","Y"),row("Y",null)).expect(409);
+    await create(a,row("X","AMV-123")).expect(422);
+    await create(a,row("X","bad code")).expect(422);
+    const primary = row("X","00123");
+    const generated = row("Y","AMV-0123456789ABCDEF0123");
+    const {body:created} = await create(a,primary,generated).expect(201);
+    const path = "products/"+created.id;
+    const aliases = path+"/barcodes";
+    const {body:saved} = await a.send("get",path).expect(200);
+    assert.deepEqual(saved.variants.map(v=>v.barcode),[primary.barcode,generated.barcode]);
+    await create(b,row("X","00123")).expect(201);
+    await create(a,row("Z","x")).expect(409);
+    await create(a,row("00123",null)).expect(409);
+    await create(a,row("Z","123")).expect(201);
+    const attempts = await Promise.all(["One","Two"].map(sku=>create(a,row(sku,"Shared"))));
+    assert.deepEqual(attempts.map(r=>r.status).sort(),[201,409]);
+    assert.equal(attempts.find(r=>r.status===409).body.code,"BARCODE_CONFLICT");
+    const body = {variantId:primary.id,aliases:["00124","StoreA"]};
+    const request = {body,match:1,key:randomUUID()};
+    const standard = await fixture.session(a.session.userId, false);
+    await fixture.db.query("INSERT INTO session_workspace_contexts(session_id,user_id,tenant_id,membership_id,context_version) VALUES($1,$2,$3,$4,2)",
+      [standard.sessionId,standard.userId,a.tenantId,a.membershipId]);
+    await caller(fixture.app,origin,standard)("put",aliases,request).expect(403);
+    await b.send("get",aliases).expect(404);
+    await b.send("put",aliases,request).expect(404);
+    await caller(fixture.app,origin)("get",aliases).expect(401);
+    await a.send("put",aliases,{body:{...body,aliases:["a","A"]},match:1}).expect(422);
+    await a.send("put",aliases,{body:{...body,variantId:randomUUID()},match:1}).expect(404);
+    await a.send("put",aliases,{body:{...body,aliases:["00123"]},match:1}).expect(409);
+    await a.send("put",aliases,request).expect(200).expect("ETag",'"2"');
+    await a.send("put",aliases,request).expect(200).expect("ETag",'"2"');
+    await a.send("put",aliases,{body,match:1}).expect(409);
+    await a.send("put",aliases,{...request,body:{...body,aliases:[]}}).expect(409);
+    assert.deepEqual((await a.send("get",aliases).expect(200)).body.variants[0],{...body,review:false});
+    await create(a,row("OTHER","storea")).expect(409);
+    await a.send("put",aliases,{body:{...body,aliases:["00124"]},match:2}).expect(200);
+    await create(a,row("OTHER","storea")).expect(409);
+    const active = product(a.category.id,[{...primary,barcode:"NEW"},generated].map(v=>({...v,status:"ACTIVE"})));
+    active.status="ACTIVE";
+    await a.send("put",path,{body:active,match:3}).expect(200);
+    await create(a,row("OTHER","00123")).expect(409);
+    await a.send("put",path,{body:{...active,status:"ARCHIVED"},match:4}).expect(200);
+    await create(a,row("OTHER","NEW")).expect(409);
+    await a.send("put",aliases,{body,match:5}).expect(409);
+    const {rows} = await fixture.db.query("SELECT value, retired_version FROM catalog_variant_codes WHERE tenant_id=$1 AND variant_id=$2 AND kind<>'SKU' ORDER BY value",[a.tenantId,primary.id]);
+    assert.deepEqual(rows.map(r=>[r.value,r.retired_version]),[["00123",4],["00124",5],["NEW",5],["StoreA",3]]);
+    t.diagnostic("PostgreSQL "+fixture.version+" retained primary and alias history and rejected retries with changed payloads.");
+  }));

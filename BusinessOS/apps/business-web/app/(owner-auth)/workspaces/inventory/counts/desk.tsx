@@ -1,5 +1,6 @@
 "use client";
 
+import { CountScanner } from "./count-scanner";
 import { WorkspaceHeader } from "../../navigation/workflows";
 import { DataTable, EmptyState, Facts, Panel, StatusBadge } from "@businessos/ui-web";
 
@@ -16,7 +17,7 @@ import local from "./counts.module.css";
 type Access = { workspaceContextVersion:number; csrfToken:string };
 type Context = { access:Access; owner:boolean; elevated:boolean; name:string };
 type Intent = ({type:"start"; body:CreateCountInput} |
-  {type:"save"; id:string; version:number; lineId:string; quantity:string} |
+  {type:"save"; id:string; version:number; lineId:string; quantity:string; scanned?:boolean} |
   {type:"submit"; id:string; version:number} |
   {type:"approve"; id:string; version:number; tag:string} |
   {type:"recount"; id:string; version:number; reason:CountRecountInput["reason"]} |
@@ -58,11 +59,17 @@ export function CountDesk({initialCount}:{initialCount?:string}){
   const [pending,setPending]=useState<Intent>();
   const [start,setStart]=useState(false);
   const [drafts,setDrafts]=useState<Record<string,string>>({});
+  const [scanning,setScanning]=useState(false);
+  const scanActive=useRef(false);
+  const scanBusy=useCallback((active:boolean)=>{
+    scanActive.current=active;
+    setScanning(active);
+  },[]);
   const [focusLine,setFocusLine]=useState("");
   const currentId=useRef(initialCount),generation=useRef(0),running=useRef(false);
   const alert=useRef<HTMLParagraphElement>(null), heading=useRef<HTMLHeadingElement>(null);
   const read=useCallback(async (ctx?:Context,choice?:string,intent?:Intent,cursor?:string)=>{
-    if(running.current)return;
+    if(running.current || (scanActive.current && !(intent?.type==="save" && intent.scanned)))return;
     running.current=true;
     const revision=generation.current;
     const active=()=>generation.current===revision;
@@ -107,6 +114,10 @@ export function CountDesk({initialCount}:{initialCount?:string}){
         setDetail(result);setTag(etag);
         if(choice||intent && intent.type!=="save")requestAnimationFrame(()=>heading.current?.focus());
         if(intent?.type==="save" && "lines" in result) {
+          if(intent.scanned){
+            setStale(false);
+            return result;
+          }
           const next=result.lines.find(line=>line.quantity===null);
           setFocusLine(next?.id??"submit-count");
         }
@@ -165,7 +176,7 @@ export function CountDesk({initialCount}:{initialCount?:string}){
   },[drafts]);
 
   useNavigationGuard(() => !Object.keys(drafts).length || window.confirm("Discard unsaved count entries?"));
-  const blocked=busy||offline||stale||!!pending;
+  const blocked=busy||offline||stale||!!pending||scanning;
   const change=(intent:Intent)=>void read(context,undefined,intent);
   const choose=(id:string)=>{
     if(!Object.keys(drafts).length || window.confirm("Leave this count and discard unsaved entries?")){
@@ -174,14 +185,14 @@ export function CountDesk({initialCount}:{initialCount?:string}){
   };
   return <main className={styles.page} aria-labelledby="count-title">
     <WorkspaceHeader title="Stock counts" titleId="count-title">
-      <button disabled={busy||offline} onClick={()=>void read(context)}>Refresh counts</button>
+      <button disabled={busy||offline||scanning} onClick={()=>void read(context)}>Refresh counts</button>
       {context?.owner&&context.elevated&&locations.length>0&&<button disabled={blocked} type="button" data-variant="primary"
             onClick={()=>setStart(v=>!v)}>{start?"Close start form":"Start a count"}</button>}
     </WorkspaceHeader>
     <p role="alert" tabIndex={-1} ref={alert} className={styles.notice}>{error}</p>
     <p role="status" className={styles.notice}>{offline?"Offline. Reconnect before saving.":busy?"Updating counts...":
       pending?"Delivery uncertain. Retry the same request.":stale?"Refresh to confirm the latest count.":notice}</p>
-    {pending&&<button disabled={busy||offline} onClick={()=>change(pending)}>Retry same request</button>}
+    {pending&&<button disabled={busy||offline||scanning} onClick={()=>change(pending)}>Retry same request</button>}
     <div className={styles.grid}>
       <Panel className={styles.panel} aria-labelledby="count-list">
         <h2 id="count-list">Counts</h2>
@@ -194,7 +205,7 @@ export function CountDesk({initialCount}:{initialCount?:string}){
           {name:"Status",render:item=><StatusBadge tone={item.state==="POSTED"?"success":item.state==="NEEDS_RECOUNT"?"warning":"neutral"}>
             {labels[item.state]}</StatusBadge>},
           {name:"Details",numeric:true,render:item=><button aria-pressed={item.id===detail?.id} data-variant="ghost"
-            disabled={busy||offline||!!pending} onClick={()=>choose(item.id)}>Open count</button>},
+            disabled={busy||offline||!!pending||scanning} onClick={()=>choose(item.id)}>Open count</button>},
         ]}/>}
         {page?.nextCursor&&<button disabled={blocked} onClick={()=>void read(context,undefined,undefined,page.nextCursor!)}>More counts</button>}
       </Panel>
@@ -212,6 +223,14 @@ export function CountDesk({initialCount}:{initialCount?:string}){
           <h2 tabIndex={-1} ref={heading} id="count-detail">{labels[detail.state]}</h2>
           <p>{detail.branchLabel} / {detail.locationLabel} / Round {detail.round} / {detail.completed} of {detail.total} saved</p>
           {!detail.accepting&&!["POSTED","CANCELLED"].includes(detail.state)&&<p>Stock counts are paused. Contact the workspace owner.</p>}
+          {"lines" in detail && context && (detail.view==="COUNTER"?detail.state==="OPEN":detail.state==="SECOND_COUNT") &&
+            <CountScanner key={[detail.id,detail.round,detail.view,context.access.workspaceContextVersion].join(":")}
+              detail={detail} workspaceContextVersion={context.access.workspaceContextVersion}
+              disabled={offline||stale||!detail.accepting||(!scanning&&(busy||!!pending))}
+              unsaved={detail.lines.some(l=>drafts[l.id]!==undefined)} onBusy={scanBusy}
+              onSave={(lineId,quantity,version,key)=>read(context,undefined,{
+                type:"save",scanned:true,id:detail.id,lineId,quantity,version,key,
+              })} onRefresh={()=>void read(context)}/>}
           {"lines" in detail?<BlindCount detail={detail} drafts={drafts} disabled={blocked||!detail.accepting}
             onEdit={(id,value)=>setDrafts(d=>({...d,[id]:value}))} onCommand={change}/>:
             <ReviewCount detail={detail} disabled={blocked} tag={tag} onCommand={change}/>}

@@ -15,6 +15,12 @@ Normative through master §0.2. Apply to every applicable work item. Preserve al
 | Owner oversight | Open summary, resolve exceptions or drill into details | Refresh read models, surface actionable status and approved notification summaries | Stale data, missing entitlement, escalation or failed automation |
 | Integration | Configure authorized channel and test sandbox | Scope credentials, validate events, retry safely, track provider failures | Revocation, replay, malformed event, wrong tenant; no arbitrary stock/payment mutation |
 
+## Scanning during daily work
+
+Apply the [barcode plan](BARCODE_FLOW_PLAN.md) to the purchase, counter sale, fulfilment and return journeys during design. A receiver sees expected versus observed goods, a picker sees remaining work, and a cashier sees selling price and stock. Keep the current branch and task visible. Provide manual recovery beside scan entry. Never require retyping known details or silently apply untrusted data.
+
+Route an unresolved label to authorized catalog review, cost variance to purchasing and delivery exception to shipment review. Show the owner the source, discrepancy and permitted next action through the owning workflow. Routine matches need no extra approval. Retain existing controls for posting, corrections and overrides. Public bill tracking reveals only verified delivery progress.
+
 ## Acceptance standard for every applicable item
 Design: name persona, business outcome, frequency, default path, advanced path, human/system split, source of truth, next action, exception/recovery and access checks. For each routine handoff identify approved command/event, actor, idempotency, policy version and visible status. UI: familiar business language, one primary action, keyboard/scanner support where relevant, progressive disclosure, empty/loading/stale/offline/conflict/error/permission states, accessible native-scale layouts and clear recovery. Do not hide necessary control or required data. Automated actions use approved policy, authorization, consent, quotas, dedupe and audit. No unauthorized financial/stock/payroll action, no unapproved provider or fake data.
 

@@ -73,3 +73,52 @@ git -c core.safecrlf=false diff --check
 ```
 
 **Stop.** Independent review pending. M04.04 has not started.
+
+## BC-05 and BC-06 verification
+
+24 December 2026 IST · M04.03 · PUR-002, INV-AC3, SC-05, PROD-034-F · [Approved scope](APPROVAL.md) · [Implementation and recovery](IMPLEMENTATION_EVIDENCE.md)
+
+Local Windows workspace based on 5f3c4ad, with pre-existing uncommitted v3.4 barcode work. Node 22.22.2, pnpm 9.4.0, temporary Docker PostgreSQL 17.9, Redis worker fixture, synthetic tenants and production Next.js build under the repository HTTPS Chromium harness. No external vendor, merchant, live database, PR or deployment.
+
+| Check | Recorded outcome |
+| --- | --- |
+| [GR03-BC05](../../../tests/goods-receipts/cartons.test.mjs) | Exact supplier 000BOX and AMB references resolved to the same plan. 10 × ₹100 and 4 × ₹125 produced ₹1,500 expected. One damaged, 13 sellable, two movements, one GRN, one link, one event and no bill. A second competing request with another key and reference recovered the same GRN. The next planned box remained ready for 2 and 4 worth ₹700. A dock assignment replayed its original identity. Tested short receipt, reason, stale sequence, wrong box, forged cost, excess, CSRF, revoked position, tenant denial and a forced insert failure with rollback. |
+| [GR03-BC06](../../../tests/goods-receipts/cartons.test.mjs) | Existing labels confirmed for 10 small items. Only three large items eligible. Concurrent requests yielded one issue and one conflict. Replay returned the batch. Wrong sample, changed fingerprint, excess count and missing replacement reason rejected. Applying two left one outstanding. Replacement did not increase confirmed quantity. Missing primary flagged, mapping reloaded, changed code blocked confirmation, zero applied with reason recovered the batch. Stock and bills unchanged by label commands. |
+| [SC-05 regression](../../../tests/goods-receipts/native.test.mjs) | Exact quantities, 6 + 4, one damaged, manager approval, quarantine, tenant separation, fault rollback, concurrent posting, 50 lines and worker verification passed. 50 competing receipts took 3,168 ms for one winner and 49 conflicts. One 50-line receipt took 3,166 ms. |
+| [PO](../../../tests/purchase-orders/carton-receipt.test.mjs) and [bill](../../../tests/supplier-bills/native.test.mjs) regression | BC-04 manual overlap paused labels. Code 128 fixed vector, plan revision, access, reprint and no stock on assignment passed. 50 cartons saved and read in 242 ms. SC-05 supplier bill variance, permissions, rollback, duplicates and inbox passed. |
+| [Migration](../../../tests/goods-receipts/migration.test.mjs) | Upgraded from 32 through 43, preserved earlier data, checked Prisma drift and reapplied migrations successfully. Release preflight reported 21 baseline and 22 additive migrations. |
+| API and security | Four HTTP contract tests and six HTTP authentication and security tests passed. Generated contract compatibility against HEAD, Prisma validation and static analysis of 319 files passed. Raw pnpm audit returned 1 with one low, eight moderate, zero high and zero critical. Repository audit guard passed. No dependency edits. |
+| [Original browser](../../../tests/goods-receipts/browser.test.mjs) and [carton browser](../../../tests/goods-receipts/labels-browser.test.mjs) | Manual receipt, offline protection, lost response, GRN print, independent quarantine review, second delivery and PO handoff passed. Carton scan, wrong label, explicit confirmation, changed sample, ten existing labels, three printed without price, refresh and internal rescan, two applied and one outstanding, then dock assignment and receipt passed. Keyboard focus, Enter isolation, reduced motion and viewport reflow checked. |
+| Local observations | Final supplier API lookup 84 ms. A bounded EXPLAIN ANALYZE probe on the carton code and supplier reference returned one row in 0.096 ms. Keyboard scan to preview 373 ms. Single synthetic observations only. |
+
+**Build and repository checks.** API and production web builds passed. The boundary check initially flagged a type-only import cycle. Moving the shared request type to request.ts removed the cycle. TypeScript transpilation produced identical JavaScript for both browser-tested components after that extraction. Final lint and boundary checks passed for 383 modules and 1,836 dependencies. All 14 typecheck tasks passed, nine from cache. Receipt test lint, whitespace checks, the positive scanner control and Gitleaks 8.30.1 across 2,104 source files passed. Original evidence prefixes and new local references were checked.
+
+**Browser captures.** [Desktop inspection](bc05/inspection.png) · [768 px tablet](bc05/tablet.png) · [320 px reflow](bc05/narrow.png) · [390 px review](bc05/review.png) · [Pending batch](bc05/labels.png) · [Partial recovery](bc05/recovery.png).
+
+**Reruns.** Initial PostgreSQL fixture attempts included Prisma subprocess timeouts. The mixed EA fixture needed an EA checker and a fresh EA PO for dock receiving because the first PO had a KG snapshot. The controls rejected the mismatch. The browser test originally matched helper text as well as the Accept all button. The selector now targets the button. The first combined run passed 20 of 21 with no skips. GR03-07 timed out returning from the second GRN to its PO while the new label read held the navigation guard. The link now exposes its disabled state while busy. After rebuilding, the three targeted tests passed with zero skips, including recovery after the PO was fully received. Together the runs cover 22 distinct passing tests. The original 21-test command was not repeated in full.
+
+### Reproduction
+
+Run from BusinessOS in PowerShell, with the existing local Playwright and OpenSSL locations. The generated client was refreshed once with `node scripts/contracts/generate.mjs`. The recorded checks used the following commands.
+
+```powershell
+pnpm.cmd --filter @businessos/api build; if($LASTEXITCODE){exit $LASTEXITCODE}; node scripts/contracts/generate.mjs --check --base-ref (git rev-parse HEAD)
+pnpm.cmd --filter @businessos/business-web typecheck
+$env:NEXT_TELEMETRY_DISABLED='1'; pnpm.cmd --filter @businessos/business-web build
+$env:CHECKPOINT_DISABLE='1'; $env:M0202_PLAYWRIGHT_MODULE="$env:LOCALAPPDATA/npm-cache/_npx/31e32ef8478fbf80/node_modules/playwright/index.mjs"; $env:M0202_OPENSSL="C:/Program Files/Git/usr/bin/openssl.exe"; node --test --test-concurrency=1 tests/goods-receipts/cartons.test.mjs tests/goods-receipts/native.test.mjs tests/goods-receipts/migration.test.mjs tests/goods-receipts/browser.test.mjs tests/purchase-orders/carton-receipt.test.mjs tests/purchase-orders/cartons.test.mjs tests/purchase-orders/carton-bars.test.mjs tests/supplier-bills/native.test.mjs tests/contracts/http.test.mjs tests/security/http.test.mjs
+$env:CHECKPOINT_DISABLE='1'; $env:M0202_PLAYWRIGHT_MODULE="$env:LOCALAPPDATA/npm-cache/_npx/31e32ef8478fbf80/node_modules/playwright/index.mjs"; $env:M0202_OPENSSL="C:/Program Files/Git/usr/bin/openssl.exe"; node --test --test-concurrency=1 tests/goods-receipts/labels-browser.test.mjs tests/goods-receipts/browser.test.mjs tests/goods-receipts/cartons.test.mjs
+$env:M0109_BASE_SHA=(git rev-parse origin/main); node scripts/release/preflight.mjs; Write-Output "preflight $LASTEXITCODE"; node scripts/release/sast.mjs; Write-Output "sast $LASTEXITCODE"; pnpm.cmd --filter @businessos/database db:validate; Write-Output "db $LASTEXITCODE"; node scripts/contracts/generate.mjs --check --base-ref (git rev-parse HEAD); Write-Output "contracts $LASTEXITCODE"; pnpm.cmd exec eslint tests/goods-receipts --max-warnings 0
+pnpm.cmd lint; if($LASTEXITCODE){exit $LASTEXITCODE}; pnpm.cmd typecheck; if($LASTEXITCODE){exit $LASTEXITCODE}; pnpm.cmd exec eslint tests/goods-receipts --max-warnings 0; if($LASTEXITCODE){exit $LASTEXITCODE}; $env:GITLEAKS_BIN=(Resolve-Path .turbo/m02-01/scanner/gitleaks.exe).Path; node scripts/security/scan-secrets.mjs
+$report=Join-Path (Resolve-Path .turbo) ("dependency-audit-m0403-bc05-"+[Guid]::NewGuid().ToString()+".json")
+$raw=pnpm.cmd audit --audit-level high --json
+$status=$LASTEXITCODE
+[IO.File]::WriteAllLines($report,[string[]]$raw,[Text.UTF8Encoding]::new($false))
+Write-Output "pnpm audit exit $status"
+(Get-Content -Raw $report | ConvertFrom-Json).metadata.vulnerabilities | ConvertTo-Json
+node scripts/release/gate.mjs audit $report $status
+git -c core.safecrlf=false diff --check -- .
+```
+
+**Scope and risk.** Simulated keyboard input and intercepted local print documents only. Physical scanner and printer qualification, screen-reader certification, external supplier payloads, live deployment, production throughput and independent engineering review were not run. Catalog edits use the existing BC-01 editor. The test altered fixture barcode mappings to exercise missing and retired codes without granting edit rights through receiving. Rollback must preserve migrations, identity links, GRNs, inspection custody, action records and pending print evidence. Pause the affected writes, reconcile receipts and physical labels first, then resume only after review. No automatic reversal, deployment or further work item.
+
+**PASS_REVIEW_REQUIRED.** Security and Inventory Engineering independent review and human merge authorization remain pending. No PR or reviewer assigned here. The earlier M04.03 tracker state and release gates remain unchanged.

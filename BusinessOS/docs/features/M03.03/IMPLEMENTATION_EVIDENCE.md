@@ -19,3 +19,16 @@ With the synthetic workspace and media policy enabled, use Products → search b
 To withdraw the feature, disable BUSINESSOS_CATALOG_MEDIA_FIXTURE_UI and remove the optional media policy. Roll back API and web images together to restore the previous search query. Retain existing gallery rows, command receipts, indexes, encryption keys and private objects. Restore the database and storage together from a consistent backup if required, verify object digests before re-enabling reads, and reconcile expired pending intents against unpublished objects before approved cleanup. A timed-out write may have committed. Reload or retry the same command before starting another upload.
 
 Before hosting, Security and Operations must qualify a real malware scanner, private encrypted storage, secret rotation, log redaction, retention and object recovery. Monitor failed scans, digest mismatches, upload duration, storage egress, index build time and write contention. No production scanner or bucket was configured. Release rollback with prior hosted images remains pending.
+
+## BC-02 · Exact variant lookup in Products · 23 December 2026
+
+The requester approved the M03.03 search update only. The repository already contained the BC-01 working tree, including its code registry and generated alias operations. Base `5f3c4ad`. Earlier evidence remains intact. [Design](DESIGN.md) · [Test record](VERIFICATION.md).
+
+| CAT-001/003 surface | Implemented behavior |
+|---|---|
+| Products and shared UI | `packages/ui-web/src/barcode-lookup.tsx` and its shared export provide the dedicated keyboard and manual entry form. `apps/business-web/app/(owner-auth)/workspaces/products/products.tsx` and its CSS open Variants, focus and highlight one row, show the SKU, distinguishing attributes and code source, and distinguish an alternate match from the primary value. The original text search and gallery remain available. |
+| API and client | `apps/api/src/catalog-products/{controller,model,service}.ts`, `packages/api-contracts/openapi.json` and generated types and client. The GET operation accepts only a complete code and returns product detail, variant ID, kind and source. It applies the same current Owner authorization as product detail. No ordering or pagination changes. |
+| Database and consistency | BC-01 tenant and normalized code index plus active variant and product joins in the workspace transaction. Ignore reserved, retired and wrong-kind claims. No additional migration, write, event, external dependency or permission. |
+| Recovery | An edited code cancels a pending lookup. Invalid input, lost access, unavailable connection and no-match feedback stay with the field. Changing work is subject to existing unsaved-edit checks. No match selects no row. Revert the lookup UI before withdrawing its API route. Leave original product search, media and BC-01 data intact. |
+
+For a local check, open Products with an authorized account. Scan or type an active manufacturer, internal or alternate code and press Enter or choose **Find variant**. Confirm the highlighted variant and SKU. Try an incomplete code, then use the ordinary text search. A keyboard-style scanner can submit only through the focused field. No hardware interaction was claimed.

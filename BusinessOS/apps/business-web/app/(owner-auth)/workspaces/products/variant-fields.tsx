@@ -50,12 +50,24 @@ export function VariantFields({ item, editing, productStatus, savedStatus, attri
         {savedStatus === "DRAFT" ? <option value="ACTIVE">Active</option> : <option value="ARCHIVED">Archive</option>}
       </select></div>
       : <p className={local.status}>{item.status}</p>}
+    <div className={local.field}>
+      <label htmlFor={id + "-barcode"}>Barcode (optional)</label>
+      <input id={id + "-barcode"} value={item.barcode ?? ""} maxLength={48} autoComplete="off"
+        aria-describedby={id + "-hint"} spellCheck={false}
+        onChange={event => update({ ...item, barcode: event.target.value || null })} />
+      <small id={id + "-hint"} role="status">{item.barcode
+        ? /^AMV-[0-9A-F]{20}$/.test(item.barcode) ? "Internal variant code" : "Check this code against the manufacturer’s label."
+        : "Enter the manufacturer’s code or generate one if this variant has none."}</small>
+      {!item.barcode && !locked && <button type="button" data-variant="ghost" onClick={() => {
+        const barcode = "AMV-" + crypto.randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase();
+        update({ ...item, barcode });
+        document.getElementById(id + "-barcode")?.focus();
+      }}>Generate barcode</button>}
+    </div>
     <details>
       <summary>Attributes and stock settings</summary>
       <div className={styles.form}>
         <label><input type="checkbox" checked={item.onePiece} onChange={event => update({ ...item, onePiece: event.target.checked })} /> One-piece stock</label>
-        <label>Barcode (optional) <input value={item.barcode ?? ""} maxLength={48}
-          onChange={event => update({ ...item, barcode: event.target.value || null })} /></label>
         {attributes.map(attribute => <AttributeField key={attribute.key} attribute={attribute} value={item.attributes[attribute.key]}
           update={value => {
             const attributes = { ...item.attributes };

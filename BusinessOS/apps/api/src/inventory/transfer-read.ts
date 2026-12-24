@@ -3,13 +3,13 @@ import { ForbiddenException, NotFoundException, ServiceUnavailableException } fr
 import type { WorkspaceService } from "../workspaces/service.js";
 import type { RoleAdministrationService } from "../role-administration/service.js";
 import { invalid, PaginationPipe } from "../http/contract.js";
-import { conflict } from "../catalog-products/model.js";
+import { barcodeQuery, conflict } from "../catalog-products/model.js";
 import type { InventoryService } from "./service.js";
 import type { Ledger } from "./ledger.js";
 import { balances } from "./queries.js";
 import { decimal, scaled } from "./model.js";
 import { clock } from "./reservation-model.js";
-import { id, outstanding, states, transitions } from "./transfer-model.js";
+import { id, outstanding, stale, states, transitions } from "./transfer-model.js";
 import type { Access,Action,Auth,Context,Header,Line,Route,TransferPolicy } from "./transfer-model.js";
 
 const headers=`SELECT h.*,
@@ -109,6 +109,15 @@ export class TransferRead {
     }
     return {rows,at};
   }
+  protected checkLines(action:Action,lines:Line[],rows:Awaited<ReturnType<TransferRead["snapshots"]>>["rows"]){
+    for(const l of lines){
+      const s=rows.find(row=>row.variantId===l.variant_id)!;
+      if(s.unit!==l.unit||s.scale!==l.scale||s.onePiece!==l.one_piece||s.sku!==l.sku_snapshot||
+        s.source.available===null||s.destination.available===null) conflict("STOCK_MISMATCH","Stock needs review.");
+      if((action==="APPROVE"||action==="PICK")&&scaled(s.source.available)<scaled(l.requested))
+        conflict("INSUFFICIENT_STOCK","Review the available stock before picking.");
+    }
+  }
   protected tag(ctx:Context,h:Header,rows:unknown){
     return '"'+this.sign(ctx.tenant,ctx.member,ctx.auth.revision,h.id,h.version,h.policy_version,rows)+'"';
   }
@@ -124,6 +133,29 @@ export class TransferRead {
       version:h.version,state:h.state,partial:h.partial,updatedAt:h.updated_at,dispatchedAt:h.dispatched_at,lineCount:count,
       allowedActions:this.policy.accepting(ctx.tenant)&&h.policy_version===a.route.policyVersion?
         transitions[h.state].filter(k=>this.allowed(ctx,a,h,k)):[]};
+  }
+  lookupBarcode(auth:Auth,key:string,query:Record<string,unknown>){
+    const {leg,...label}=query;
+    if(leg!=="PICK"&&leg!=="RECEIVE") return invalid("leg");
+    const code=barcodeQuery(label);
+    return this.scoped(auth,async ctx=>{
+      const {h,a,lines}=await this.load(ctx,id(key));
+      if(!this.allowed(ctx,a,h,leg)) throw new ForbiddenException();
+      if(!this.policy.accepting(ctx.tenant)) throw new ServiceUnavailableException();
+      if(h.policy_version!==a.route.policyVersion||!transitions[h.state].includes(leg)) return stale();
+      if(leg==="PICK"){
+        if(!h.approver||!a.route.grants[h.approver]?.includes("APPROVE")) throw new ForbiddenException();
+        await this.checker(ctx,h,lines,h.approver);
+      }
+      const item=await this.ledger.products.resolveActiveBarcode(ctx.tx,ctx.tenant,code);
+      const matches=lines.filter(l=>l.variant_id===item.variantId);
+      const line=matches[0];
+      if(!line||matches.length!==1||(leg==="RECEIVE"&&outstanding(line)<=0n)) throw new NotFoundException();
+      // Check only this position. The command still revalidates the entire transfer and its ETag.
+      const {rows}=await this.snapshots(ctx,a.route,[line.variant_id]);
+      this.checkLines(leg,[line],rows);
+      return {lineId:line.id,leg,version:h.version};
+    });
   }
   detail(auth:Auth,key:string){
     return this.scoped(auth,async ctx=>{

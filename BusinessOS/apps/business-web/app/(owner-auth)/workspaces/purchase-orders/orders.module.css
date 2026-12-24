@@ -22,3 +22,14 @@
   .document {position:absolute;inset:0 auto auto 0;width:100%;box-shadow:none;border:none}
   .row {break-inside:avoid}
 }
+
+.cartons,.contents {display:grid;gap:var(--ads-space-3);min-inline-size:0;padding-block:var(--ads-space-3);border-block-start:1px solid var(--ads-border)}
+.totals {display:grid;gap:var(--ads-space-2);background:var(--ads-primary-soft);padding:var(--ads-space-3);border-radius:var(--ads-radius-control)}
+.contents {border-block-end:1px solid var(--ads-border)}
+.scanner form {display:grid;gap:var(--ads-space-2)}
+.labelSheet {display:none}
+@media print {
+  :global(body):has(.labelSheet) > :not(.labelSheet) {display:none!important}
+  .labelSheet {display:block;visibility:visible;break-inside:avoid;text-align:center;width:100mm;max-width:100%;color:black;background:white;font:12pt sans-serif}
+  .labelSheet svg {display:block;width:100%;margin-block:3mm}
+}

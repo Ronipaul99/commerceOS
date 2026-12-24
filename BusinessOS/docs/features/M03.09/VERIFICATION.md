@@ -38,3 +38,54 @@ Confirmed keyboard focus and Enter on confirmation actions, reduced motion emula
 Independent Security and Inventory Engineering review, Product/QA/Internal Operations acceptance, human merge authorization and RG2 remain open. No PR or reviewer assigned. G-02/G-15 capability expansion, G-03 valuation, G-04 live exception policy, G-11 capacity, G-12 retention, G-16 external validation and G-17 jurisdiction decisions remain outside this approval. Keep live transfers disabled.
 
 Local measurements include process and DB contention. No production SLA. Review lock duration, the stock replay cost on hot SKUs and absence of an eligible two-branch reviewer before expanding. Existing approval grants support one unit per active manager role per branch and six-place quantities. Unsupported combinations fail closed. Loss and disposal require a separate decision. Full DR cutover, hosted release, reverse-route deadlock stress, exhaustive lease exhaustion, migration prefix-collision rehearsal and a simultaneous transfer-versus-count approval race remain unverified. Follow the [rollback procedure](IMPLEMENTATION_EVIDENCE.md#operations-and-rollback). M03.10 was not started.
+
+## BC-03 transfer verification
+
+23 December 2026 IST · [Updated M03.09 §1A](../../../prompts/Amibey_BusinessOS_v3_4_M02_Transition_Pack/prompts/M03/M03.09.md) · [Approval](APPROVAL.md#bc-03-transfer-verification-approval) · [Implementation and rollback](IMPLEMENTATION_EVIDENCE.md#bc-03-transfer-line-verification) · B03 / INV-004 / INV-AC4 / PROD-034-F
+
+**PASS_REVIEW_REQUIRED** for synthetic fixtures only. Local Windows PowerShell, Node 22.22.2, pnpm 9.4.0, Docker PostgreSQL 17.9 and Redis, temporary loopback TLS and Chromium. Working tree based on 5f3c4ad including earlier barcode work. 21 distinct tests passed across runs, including the unchanged concurrency rerun. No live tracker, production data, dependencies, release or merge changes. No reviewer or PR assigned here. Independent Security and Inventory Engineering review and human merge authorization are pending for this delta.
+
+| Case | Actual result |
+| --- | --- |
+| [TR09-BC03-A](../../../tests/transfers/barcode-browser.test.mjs) | Passed twice. Source input to visible match took 269 ms, then 241 ms. A newer mismatch superseded an in-flight success. Verified focus on the scan field, pick line and accepted input. Repeated primary and alternate scans preserved a delivery reference, 2.75 KG accepted and 0.25 KG damaged drafts. Only explicit pick, dispatch and receive wrote data. After accepting 3 of 5 KG, a scan showed 2 KG open. A competing delivery invalidated the view. Refresh showed 1 KG open. Offline disabled scan entry. Revoked route access removed restricted details. |
+| [TR09-BC03-B/C](../../../tests/transfers/barcode.test.mjs) | Passed with the [label fixture](../../../tests/transfers/barcode-fixture.mjs). Three source checks took 488.9 ms total. Verified exact three-field response, no-store, zero scan postings, paired branch access, wrong role, missing grants, dispatcher separation, Tenant A/B isolation, policy pause, malformed and retired labels, exhausted line on a still open transfer and unknown versus unrelated label. The first test used two object query setters, which yielded a single valid parameter and HTTP 200. A literal duplicate code in the request URL produced the required 400. |
+| Posting parity | Replayed dispatch and each split receipt with the original keys. After dispatch, source available 5 KG, destination 0 KG, transit 5 KG. Over-receipt rejected. Accepted 3 then 1 KG and segregated 1 KG damaged. Final destination 4 KG, outstanding 0. Six commands, six transfer events, four custody entries and three stock movements before resolution. Matches the manual TR09-02 conservation example. |
+| [Original transfer tests](../../../tests/transfers/) | First non-browser run passed 6 of 7. TR09-01 arithmetic, 02 lifecycle, 04 permissions, 05 rollback and Redis redelivery, 06 migration and 08 load passed. Upgraded 28 to 41 migrations with workspace preserved, Prisma drift clean and repeat deploy successful. Deliberate pause and fault injection exercised 503 and 500 paths. TR09-07 passed separately with Owner request visible in 960 ms, review, pick, dispatch, offline guard, lost receipt response retry, manager closure and three linked movements. |
+| TR09-03 concurrency | First run overlapped the web build. Pick had one winner but only 45 of 49 expected conflicts, with HTTP 503 observed. Cause unconfirmed. Unchanged isolated run passed. Two API instances, 50 pick attempts and 50 final receipt attempts each yielded one success and 49 conflicts. Receipt p50 2.148 s, p95 3.689 s, total 3.821 s. All 50 retries of the winning receipt returned its result. One receipt movement. Review availability under load before rollout. |
+| TR09-08 performance | 25-line request to transit with second tenant read and detail took 5.443 s. Grid plan 0.088 ms, 10,000 movement prefix replay 12.369 ms. On 10,000 transfers the list used an index-only scan in 0.383 ms. Twenty list calls had p50 81.45 ms and p95 121.71 ms. Local fixture measurements only. |
+| Engineering and security | API and Business Web builds, Prisma validation, preflight against local origin/main (21 baseline and 20 additive migrations), contract generation and compatibility against HEAD, 11/11 barcode parser, HTTP contract and authentication checks, SAST over 311 source files and transfer ESLint passed. Workspace lint and dependency boundaries (374 modules), all 14 typecheck tasks and Gitleaks 8.30.1 over 2,071 files with a redacted positive control passed. Dependency audit returned 1 with eight moderate and one low advisory. Zero high or critical findings. Repository audit gate passed. |
+
+### Visual and accessibility checks
+
+Chromium keyboard input, visible field focus, keyboard navigation to the matching item, reduced motion and no horizontal overflow at 320, 390, 768, 1440 and 1920 CSS px. Minimum measured contrast for the enabled labels, buttons, hints and strong text against the verification panel was 5.81 to 1 at both legs. Repeated the browser test with the page scrolled to the top for full screenshots. The existing mobile transfer list can wrap its Route label across lines. The new verification controls fit. Existing shared navigation and list layout are unchanged.
+
+| Operator | Desktop | Tablet | Mobile |
+| --- | --- | --- | --- |
+| Source pick | [1440](bc03-pick-1440.png) | [768](bc03-pick-768.png) | [390](bc03-pick-390.png) |
+| Destination after partial receipt | [1440](bc03-receipt-1440.png) | [768](bc03-receipt-768.png) | [390](bc03-receipt-390.png) |
+
+**NOT_RUN** for physical scanner hardware, full assistive technology certification, live merchant validation, hosted CI and production traffic. Keyboard scanner input was simulated. Scope is the transfer change. Prior milestone evidence is retained separately.
+
+### Commands for this delta
+
+```powershell
+node scripts/contracts/generate.mjs
+pnpm.cmd --filter @businessos/api build
+pnpm.cmd --filter @businessos/business-web build
+$env:CHECKPOINT_DISABLE='1'; node --test --test-concurrency=1 tests/transfers/arithmetic.test.mjs tests/transfers/concurrency.test.mjs tests/transfers/load.test.mjs tests/transfers/migration.test.mjs tests/transfers/native.test.mjs tests/transfers/recovery.test.mjs tests/transfers/security.test.mjs
+$env:CHECKPOINT_DISABLE='1'; node --test tests/transfers/barcode.test.mjs
+$env:CHECKPOINT_DISABLE='1'; node --test tests/transfers/concurrency.test.mjs
+$env:CHECKPOINT_DISABLE='1'; $env:M0202_PLAYWRIGHT_MODULE="$env:LOCALAPPDATA/npm-cache/_npx/31e32ef8478fbf80/node_modules/playwright/index.mjs"; $env:M0202_OPENSSL="C:/Program Files/Git/usr/bin/openssl.exe"; $env:M0309_EVIDENCE_DIR="$PWD/.turbo/m0309-bc03"; node --test tests/transfers/barcode-browser.test.mjs
+node --test tests/transfers/browser.test.mjs
+node --test --test-concurrency=1 tests/catalog-media/barcode-query.test.mjs tests/contracts/http.test.mjs tests/security/http.test.mjs
+$env:M0109_BASE_SHA=(git rev-parse origin/main); node scripts/release/preflight.mjs; Write-Output "preflight $LASTEXITCODE"; node scripts/release/sast.mjs; Write-Output "sast $LASTEXITCODE"; pnpm.cmd --filter @businessos/database db:validate; Write-Output "db $LASTEXITCODE"; node scripts/contracts/generate.mjs --check --base-ref (git rev-parse HEAD); Write-Output "contracts $LASTEXITCODE"; pnpm.cmd exec eslint tests/transfers --max-warnings 0
+pnpm.cmd lint; if($LASTEXITCODE){exit $LASTEXITCODE}; pnpm.cmd typecheck; if($LASTEXITCODE){exit $LASTEXITCODE}; pnpm.cmd exec eslint tests/transfers --max-warnings 0; if($LASTEXITCODE){exit $LASTEXITCODE}; $env:GITLEAKS_BIN=(Resolve-Path .turbo/m02-01/scanner/gitleaks.exe).Path; node scripts/security/scan-secrets.mjs
+$report=Join-Path (Resolve-Path .turbo) ("dependency-audit-m0309-bc03-"+[Guid]::NewGuid().ToString()+".json")
+$raw=pnpm.cmd audit --audit-level high --json
+$status=$LASTEXITCODE
+[IO.File]::WriteAllLines($report,[string[]]$raw,[Text.UTF8Encoding]::new($false))
+Write-Output "pnpm audit exit $status"
+(Get-Content -Raw $report | ConvertFrom-Json).metadata.vulnerabilities | ConvertTo-Json
+node scripts/release/gate.mjs audit $report $status
+git -c core.safecrlf=false diff --check -- .
+```

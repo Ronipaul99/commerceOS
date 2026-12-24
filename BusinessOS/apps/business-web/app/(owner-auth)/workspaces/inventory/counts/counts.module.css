@@ -11,3 +11,13 @@
 .comparison dt { font-size: var(--ads-type-small); color: var(--ads-text-secondary); }
 .comparison dd { margin: 0; font-variant-numeric: tabular-nums; }
 @media(max-width: 30rem) { .entry { grid-template-columns: minmax(0,1fr) auto; } .entry label { grid-column: 1 / -1; } }
+
+.scanner { display:grid; gap:var(--ads-space-3); min-inline-size:0; overflow-wrap:anywhere; }
+.modes, .scan { display:flex; flex-wrap:wrap; gap:var(--ads-space-2); align-items:end; }
+.modes button { flex:1; white-space:normal; }
+.modes button[aria-pressed=true] { color:var(--ads-primary-pressed); background:var(--ads-primary-soft); border-color:var(--ads-primary); }
+.scan { margin-block-end:var(--ads-space-2); }
+.scan label { display:grid; gap:var(--ads-space-1); flex:1 1 12rem; min-inline-size:0; }
+.scanner > [role=status]:empty { display:none; }
+.scanner > [role=status]:not(:empty) { background:var(--ads-primary-soft); padding:var(--ads-space-3); border-radius:var(--ads-radius-control); font-weight:600; }
+.scanner > button { justify-self:start; }

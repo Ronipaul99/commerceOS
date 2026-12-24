@@ -44,7 +44,7 @@ const visibleReceipt=`NOT EXISTS (SELECT 1 FROM receipt_lines r WHERE r.tenant_i
 export class ReceiptReader {
   constructor(protected readonly identity:OwnerIdentity,private readonly workspace:WorkspaceService,
     private readonly stock:InventoryService,protected readonly adjustments:Adjustments,
-    private readonly positions:AdjustmentFixture,private readonly policy:ReceiptPolicy) {}
+    private readonly positions:AdjustmentFixture,protected readonly policy:ReceiptPolicy) {}
 
   protected scoped<T>(auth:Auth,write:boolean,work:(ctx:Session)=>Promise<T>) {
     return this.stock.transaction(auth,async tx=>{

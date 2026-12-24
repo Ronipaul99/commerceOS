@@ -18,3 +18,20 @@ Base `709a934` on `feature/M03`. The implementation uses the M03.01 taxonomy mer
 - Prices, stock quantities and orders continue to belong to their respective features. There is no product-side worker or transactional outbox consumer in this slice.
 
 See [verification](VERIFICATION.md) for the actual checks and release conditions.
+
+## BC-01 · M03.02 only · 23 December 2026
+
+Approved by the requester for variant identity only. Based on `5f3c4ad` with the existing v3.4 prompt edits. [Design decision](DESIGN.md#bc-01--approved-m0302-adjustment-23-december-2026) · [Verification](VERIFICATION.md). The preceding implementation record remains historical.
+
+| Area | Change and verification surface |
+|---|---|
+| CAT-001 | Product editor and variant fields in `apps/business-web/app/(owner-auth)/workspaces/products`. Enter the manufacturer's label or use Generate barcode on a blank field. Review the proposed code, then save the product. Open Review codes on a saved variant to check its primary label and maintain additional manufacturer codes. |
+| CAT-003 | `apps/api/src/catalog-products` and the safe error list in `apps/api/src/http/transport.ts`. The existing workspace lock, authorization and command receipt protect alias changes. The database arbitrates normalized SKU and barcode claims together. |
+| Persistence | `packages/database/fixtures/migrations/20261223000700_catalog_variant_codes/migration.sql`, Prisma fixture schema and matching release rehearsal digest. SKU, primary and alias claims share a tenant key. Retired labels cannot move to another variant. Version zero denotes legacy records. Later assignments and retirements carry the product version and timestamp for correlation with command receipts. |
+| Contracts | Added GET and PUT under `/api/v1/catalog/products/{productId}/barcodes` and regenerated the typed contracts and client. The existing product payloads and SKU history stay intact. No stock commands, pricing changes, events, external services or background tasks. |
+
+### Deployment and recovery
+
+1. On an authorized isolated copy, run `tests/catalog-products/barcode-preflight.sql` read-only and review results by tenant and variant. Restrict the report to authorized operators. Null labels remain optional. Ambiguous codes get no automatic owner. Existing SKU claims take precedence. Keep original variant details available for review.
+2. Schedule the migration before deploying the API and web update. It takes a write lock on catalog variants for backfill. Rehearse on representative volume before release. Compare legacy fields and review counts. Check save and replay, then deploy compatible clients. No live database was upgraded here.
+3. For recovery suspend affected edits, verify uncertain responses against product version and command receipt, roll back the web and API builds together and retain the additive registry, migration and trigger. Old writers continue to reserve codes. Do not drop historical claims or reset the database. Investigate blocked values before any separately reviewed data repair.

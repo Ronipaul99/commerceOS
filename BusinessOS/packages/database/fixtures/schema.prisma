@@ -472,7 +472,26 @@ model CatalogMediaCommand {
   @@map("catalog_media_commands")
 }
 
+model CatalogVariantCode {
+  tenantId String @map("tenant_id") @db.Uuid
+  normalizedValue String @map("normalized_value") @db.VarChar(48)
+  value String @db.VarChar(48)
+  variantId String? @map("variant_id") @db.Uuid
+  kind String @db.VarChar(8)
+  source String @db.VarChar(16)
+  unit String @default("VARIANT") @db.VarChar(8)
+  assignedVersion Int @map("assigned_version")
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  retiredVersion Int? @map("retired_version")
+  retiredAt DateTime? @map("retired_at") @db.Timestamptz(6)
+  variant CatalogVariant? @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  @@id([tenantId, normalizedValue])
+  @@index([tenantId, variantId, kind], map: "catalog_variant_codes_variant")
+  @@map("catalog_variant_codes")
+}
+
 model CatalogVariant {
+  codes CatalogVariantCode[]
   social_session_actions SocialAction[]
   quote_lines QuoteLine[]
   poLines PurchaseLine[]
@@ -542,6 +561,9 @@ model WorkspaceTenant {
 }
 
 model WorkspaceMembership {
+  childrenReceiptLabelAction ReceiptLabelAction[]
+  childrenReceiptDock ReceiptDock[]
+  cartonPrints PoCartonPrint[]
   bookingActions BookingAction[]
   social_sessions SocialSession[]
   social_session_actionsActor SocialAction[] @relation("LiveActor")
@@ -703,6 +725,7 @@ model ConfiguredBranch {
 }
 
 model ConfiguredStockLocation {
+  childrenReceiptDock ReceiptDock[]
   social_sessions SocialSession[]
   quotations Quotation[]
   childrenGoodsReceipt GoodsReceipt[]
@@ -2199,6 +2222,7 @@ model SupplierEvent {
 }
 
 model PurchaseOrder {
+  cartons PoCarton[]
   supplierBills SupplierBill[]
   childrenGoodsReceipt GoodsReceipt[]
   tenant_id String @db.Uuid
@@ -2217,6 +2241,7 @@ model PurchaseOrder {
 }
 
 model PurchaseVersion {
+  cartonPrints PoCartonPrint[]
   supplierBills SupplierBill[]
   childrenGoodsReceipt GoodsReceipt[]
   tenant_id String @db.Uuid
@@ -2243,6 +2268,8 @@ model PurchaseVersion {
 }
 
 model PurchaseLine {
+  childrenReceiptDockLine ReceiptDockLine[]
+  cartonLines PoCartonLine[]
   childrenReceiptLine ReceiptLine[]
   tenant_id String @db.Uuid
   order_id String @db.Uuid
@@ -2266,7 +2293,64 @@ model PurchaseLine {
   @@map("po_lines")
 }
 
+model PoCarton {
+  childrenReceiptCarton ReceiptCarton[]
+  childrenReceiptDock ReceiptDock[]
+  @@index([tenant_id,supplier_ref,order_id],map:"po_supplier_lookup")
+  tenant_id String @db.Uuid
+  order_id String @db.Uuid
+  id String @db.Uuid
+  branch_id String @db.Uuid
+  supplier_id String @db.Uuid
+  code String
+  supplier_ref String?
+  order PurchaseOrder @relation(fields:[tenant_id,order_id,branch_id,supplier_id],references:[tenant_id,id,branch_id,supplier_id],onUpdate:Restrict,onDelete:Restrict,map:"po_carton_destination")
+  lines PoCartonLine[]
+  prints PoCartonPrint[]
+  @@id([tenant_id,order_id,id])
+  @@unique([tenant_id,code])
+  @@unique([tenant_id,supplier_id,supplier_ref])
+  @@map("po_cartons")
+}
+
+model PoCartonLine {
+  tenant_id String @db.Uuid
+  order_id String @db.Uuid
+  version Int
+  carton_id String @db.Uuid
+  position Int
+  variant_id String @db.Uuid
+  quantity Decimal @db.Decimal(24,8)
+  carton PoCarton @relation(fields:[tenant_id,order_id,carton_id],references:[tenant_id,order_id,id],onUpdate:Restrict,onDelete:Restrict,map:"po_carton_identity")
+  item PurchaseLine @relation(fields:[tenant_id,order_id,version,variant_id],references:[tenant_id,order_id,version,variant_id],onUpdate:Restrict,onDelete:Restrict,map:"po_carton_item")
+  @@id([tenant_id,order_id,version,carton_id,variant_id])
+  @@map("po_carton_lines")
+}
+
+model PoCartonPrint {
+  tenant_id String @db.Uuid
+  order_id String @db.Uuid
+  version Int
+  carton_id String @db.Uuid
+  id String @db.Uuid
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  command_key String
+  fingerprint String
+  method String
+  reason String
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  carton PoCarton @relation(fields:[tenant_id,order_id,carton_id],references:[tenant_id,order_id,id],onUpdate:Restrict,onDelete:Restrict,map:"po_print_carton")
+  document PurchaseVersion @relation(fields:[tenant_id,order_id,version],references:[tenant_id,order_id,version],onUpdate:Restrict,onDelete:Restrict,map:"po_print_version")
+  member WorkspaceMembership @relation(fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onUpdate:Restrict,onDelete:Restrict,map:"po_print_member")
+  @@id([tenant_id,id])
+  @@unique([tenant_id,member_id,command_key])
+  @@index([tenant_id,order_id,carton_id,version],map:"po_print_history")
+  @@map("po_carton_prints")
+}
+
 model GoodsReceipt {
+  childrenReceiptCarton ReceiptCarton[]
   billLinks SupplierBillReceipt[]
   @@unique([tenant_id,id,order_id],map:"grn_bill_scope")
   childrenReceiptLine ReceiptLine[]
@@ -2308,6 +2392,7 @@ model GoodsReceipt {
 }
 
 model ReceiptLine {
+  childrenReceiptLabelAction ReceiptLabelAction[]
   childrenReceiptDisposition ReceiptDisposition[]
   tenant_id String @db.Uuid
   id String @db.Uuid
@@ -2786,4 +2871,82 @@ model BookingAction {
   @@unique([tenant_id,allocation_line_id])
   @@unique([tenant_id,booking_id,action])
   @@map("social_booking_actions")
+}
+
+model ReceiptDock {
+  childrenReceiptDockLine ReceiptDockLine[]
+  tenant_id String @db.Uuid
+  order_id String @db.Uuid
+  carton_id String @db.Uuid
+  version Int
+  branch_id String @db.Uuid
+  location_id String @db.Uuid
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  command_key String
+  fingerprint String
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  @@id([tenant_id,order_id,carton_id])
+  @@unique([tenant_id,member_id,command_key])
+  @@unique([tenant_id,order_id,carton_id,version])
+  carton PoCarton @relation(fields:[tenant_id,order_id,carton_id],references:[tenant_id,order_id,id],onUpdate:Restrict,onDelete:Restrict,map:"receipt_docks_carton")
+  member WorkspaceMembership @relation(fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onUpdate:Restrict,onDelete:Restrict,map:"receipt_docks_member")
+  destination ConfiguredStockLocation @relation(fields:[tenant_id,branch_id,location_id],references:[tenantId,branchId,id],onUpdate:Restrict,onDelete:Restrict,map:"receipt_docks_destination")
+  @@map("receipt_docks")
+}
+
+model ReceiptDockLine {
+  tenant_id String @db.Uuid
+  order_id String @db.Uuid
+  carton_id String @db.Uuid
+  version Int
+  variant_id String @db.Uuid
+  quantity Decimal @db.Decimal(24,8)
+  @@id([tenant_id,order_id,carton_id,variant_id])
+  dock ReceiptDock @relation(fields:[tenant_id,order_id,carton_id,version],references:[tenant_id,order_id,carton_id,version],onUpdate:Restrict,onDelete:Restrict,map:"receipt_dock_lines_dock")
+  item PurchaseLine @relation(fields:[tenant_id,order_id,version,variant_id],references:[tenant_id,order_id,version,variant_id],onUpdate:Restrict,onDelete:Restrict,map:"receipt_dock_lines_item")
+  @@map("receipt_dock_lines")
+}
+
+model ReceiptCarton {
+  tenant_id String @db.Uuid
+  order_id String @db.Uuid
+  carton_id String @db.Uuid
+  receipt_id String @db.Uuid
+  po_version Int
+  branch_id String @db.Uuid
+  location_id String @db.Uuid
+  source String
+  evidence Bytes
+  @@id([tenant_id,carton_id])
+  @@unique([tenant_id,receipt_id])
+  carton PoCarton @relation(fields:[tenant_id,order_id,carton_id],references:[tenant_id,order_id,id],onUpdate:Restrict,onDelete:Restrict,map:"receipt_cartons_carton")
+  grn GoodsReceipt @relation(fields:[tenant_id,receipt_id,order_id,po_version,branch_id,location_id],references:[tenant_id,id,order_id,po_version,branch_id,location_id],onUpdate:Restrict,onDelete:Restrict,map:"receipt_cartons_grn")
+  @@map("receipt_cartons")
+}
+
+model ReceiptLabelAction {
+  tenant_id String @db.Uuid
+  line_id String @db.Uuid
+  id String @db.Uuid
+  version Int
+  batch_id String? @db.Uuid
+  action String
+  copies Int
+  code String
+  evidence Bytes
+  member_id String @db.Uuid
+  user_id String @db.Uuid
+  command_key String
+  fingerprint String
+  created_at DateTime @db.Timestamptz(6) @default(now())
+  @@id([tenant_id,line_id,id])
+  @@unique([tenant_id,member_id,command_key])
+  @@unique([tenant_id,line_id,version])
+  @@unique([tenant_id,line_id,batch_id])
+  member WorkspaceMembership @relation(fields:[tenant_id,member_id,user_id],references:[tenantId,id,userId],onUpdate:Restrict,onDelete:Restrict,map:"receipt_label_actions_member")
+  line ReceiptLine @relation(fields:[tenant_id,line_id],references:[tenant_id,id],onUpdate:Restrict,onDelete:Restrict,map:"receipt_label_actions_line")
+  batch ReceiptLabelAction? @relation("LabelOutcome",fields:[tenant_id,line_id,batch_id],references:[tenant_id,line_id,id],onUpdate:Restrict,onDelete:Restrict,map:"receipt_label_actions_batch")
+  outcomes ReceiptLabelAction[] @relation("LabelOutcome")
+  @@map("receipt_label_actions")
 }

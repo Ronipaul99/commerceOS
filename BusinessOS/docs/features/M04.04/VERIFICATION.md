@@ -85,3 +85,49 @@ git -c core.safecrlf=false diff --check
 ```
 
 **Review required.** Independent financial and security review and human merge authorization are pending. M04 RG2 domain evidence remains open. No M04.05 work started.
+
+## BC-05 supplier bill verification
+
+24 December 2026 IST · M04.04 only · PUR-003 · PROD-034 B04/B10 · [Approved regression scope](DESIGN.md#bc-05-supplier-bill-regression) · [Implementation and rollback](IMPLEMENTATION_EVIDENCE.md)
+
+Local Windows workspace at 5f3c4ad with earlier uncommitted barcode work present. Node 22.22.2 and pnpm 9.4.0, temporary Docker PostgreSQL 17.9 and Redis, existing API build and production Next.js browser fixture with synthetic Tenant A/B. No changes to production billing, receipt processing, storage, contracts, UI, events, permissions, dependencies or the live tracker.
+
+| Evidence | Observed result |
+| --- | --- |
+| [SB05 carton and bill API](../../../tests/supplier-bills/carton-billing.test.mjs) | Mapped supplier code 000BOX identified the ₹1,500 PO expectation. Extra query amount, altered scan, forged receipt cost or total, wrong box and carton ID in place of a GRN failed. Scanning, receiving, retry, internal rescan and preview produced zero bills, zero bill links and zero bill events. One GRN added 13 sellable units. |
+| Disputed draft | From 10 small and 4 large received, 3 large accepted and 1 damaged. The synthetic invoice stated ₹1,500, with 5 large billed at ₹126 against ₹125 quoted, and ₹1 tax against zero. Entered figures totalled ₹1,631. Quantity, quality, price, tax and total flags persisted as REVIEW. Two simultaneous same-key saves produced one draft, one receipt link and one event. The outstanding draft retained the supplier-stated ₹1,500. |
+| Second carton | The planned 2 small and 4 large raised stock to 19. A duplicate supplier reference was refused. A distinct ₹700 draft matched. Two GRNs, two bills, two links and two events total. No cost changes to approved PO or posted GRN. Reopening the first bill preserved the discrepancy. |
+| Access and control | Rejected foreign tenant reads and writes, a revoked position, absent bill write access, missing CSRF, stale sequence, changed key payload, comparison override, paid flag and carton field injection. Rejected duplicate billing of a GRN. |
+| [SB01–03](../../../tests/supplier-bills/native.test.mjs) and [migration](../../../tests/supplier-bills/migration.test.mjs) | Closed inputs, exact extension, allocation warnings, SC-05, rollback fault, lease recovery and inbox deduplication passed. Eight concurrent same-key requests took 608 ms. Journal query used an index scan in 0.086 ms. Upgrade from migration 33 to 43 preserved PO, GRN and stock evidence. Prisma drift and repeat deployment passed. |
+| [SB04](../../../tests/supplier-bills/browser.test.mjs) | Manual GRN selection, combined receipts, comparison, offline protection, lost response retry, journal and PO navigation passed. Four HTTP contract tests and six security tests passed. 14/14 baseline tests passed, zero skipped. |
+| [SB06 browser](../../../tests/supplier-bills/carton-browser.test.mjs) | Supplier reference carried from posted GRN, received quantities and PO prices prefilled, invoice total blank. The five discrepancies appeared before save. Reopening the bill via the GRN returned the same outstanding draft due 24 January 2027. The PO link showed 4 large received. No Mark paid action. Keyboard input, Tab focus indicator, reduced-motion mode and width assertions exercised. |
+| Quality checks | Supplier bill ESLint, generated contract compatibility, preflight (21 baseline + 22 additive), SAST (320 source files) and 14 cached typecheck tasks passed. Gitleaks 8.30.1 detected the synthetic control and passed 2,106 source files. Raw pnpm audit returned 1 with one low and eight moderate advisories. No high or critical findings. Repository release audit guard passed. |
+
+**Screens.** [GRN handoff at 768 px](screens/bc05/handoff.png) · [Review at 1366 px](screens/bc05/comparison.png) · [Narrow reflow at 320 px](screens/bc05/narrow.png) · [Outstanding draft at 390 px](screens/bc05/draft.png).
+
+**Test history.** The new API test passed both runs. SB06 timed out twice looking for the calculated amount as standalone text and then as a bold element. The captured browser output already showed the expected values. The final assertion reads the visible amount alongside its label, independently of the element used to emphasize it. SB06 then passed. All 16 distinct tests passed across the runs with zero skips. The API sequence from scan through adverse probes and comparison took 1,983 ms on the second run. The final GRN-to-editor navigation took 970 ms. No billing behavior changed.
+
+### Commands and limitations
+
+The baseline ran once. The new pair ran twice. SB06 was then rerun independently. The final targeted ESLint command also ran after the assertion change.
+
+```powershell
+$env:CHECKPOINT_DISABLE='1'; $env:M0202_PLAYWRIGHT_MODULE="$env:LOCALAPPDATA/npm-cache/_npx/31e32ef8478fbf80/node_modules/playwright/index.mjs"; $env:M0202_OPENSSL="C:/Program Files/Git/usr/bin/openssl.exe"; node --test --test-concurrency=1 tests/contracts/http.test.mjs tests/security/http.test.mjs tests/supplier-bills/browser.test.mjs tests/supplier-bills/migration.test.mjs tests/supplier-bills/native.test.mjs
+$env:CHECKPOINT_DISABLE='1'; $env:M0202_PLAYWRIGHT_MODULE="$env:LOCALAPPDATA/npm-cache/_npx/31e32ef8478fbf80/node_modules/playwright/index.mjs"; $env:M0202_OPENSSL="C:/Program Files/Git/usr/bin/openssl.exe"; node --test --test-concurrency=1 tests/supplier-bills/carton-billing.test.mjs tests/supplier-bills/carton-browser.test.mjs
+$env:CHECKPOINT_DISABLE='1'; $env:M0202_PLAYWRIGHT_MODULE="$env:LOCALAPPDATA/npm-cache/_npx/31e32ef8478fbf80/node_modules/playwright/index.mjs"; $env:M0202_OPENSSL="C:/Program Files/Git/usr/bin/openssl.exe"; node --test --test-concurrency=1 tests/supplier-bills/carton-browser.test.mjs
+pnpm.cmd exec eslint tests/supplier-bills --max-warnings 0; if($LASTEXITCODE){exit $LASTEXITCODE}; node scripts/contracts/generate.mjs --check --base-ref (git rev-parse HEAD); if($LASTEXITCODE){exit $LASTEXITCODE}; $env:M0109_BASE_SHA=(git rev-parse origin/main); node scripts/release/preflight.mjs; if($LASTEXITCODE){exit $LASTEXITCODE}; node scripts/release/sast.mjs; if($LASTEXITCODE){exit $LASTEXITCODE}; pnpm.cmd typecheck
+$report=Join-Path (Resolve-Path .turbo) ("dependency-audit-m0404-bc05-"+[Guid]::NewGuid().ToString()+".json")
+$raw=pnpm.cmd audit --audit-level high --json
+$status=$LASTEXITCODE
+[IO.File]::WriteAllLines($report,[string[]]$raw,[Text.UTF8Encoding]::new($false))
+Write-Output "pnpm audit exit $status"
+(Get-Content -Raw $report | ConvertFrom-Json).metadata.vulnerabilities | ConvertTo-Json
+node scripts/release/gate.mjs audit $report $status
+$env:GITLEAKS_BIN=(Resolve-Path .turbo/m02-01/scanner/gitleaks.exe).Path; node scripts/security/scan-secrets.mjs
+pnpm.cmd exec eslint tests/supplier-bills --max-warnings 0
+git -c core.safecrlf=false diff --check -- docs/features/M04.04 tests/supplier-bills
+```
+
+The tests used the existing M04.03 build. No production rebuild was required for the test-only change. Timings are individual local observations. Real scanner hardware, live supplier integrations, production load, formal assistive-technology certification and hosted CI were not exercised. Provider settlement, landed-cost allocation, legal invoicing, profit and tax policy remain outside approval under P1 and G-03/G-06.
+
+**PASS_REVIEW_REQUIRED.** Independent financial and security review, M04 RG2 domain evidence and human merge approval remain outstanding. No PR, merge, release or subsequent work item was performed.

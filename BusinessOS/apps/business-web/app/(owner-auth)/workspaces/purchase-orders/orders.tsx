@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, BusinessOSApiClient } from "@businessos/api-client";
-import type { PoDetail, PoDraft, PoPage, PoOptions, PoReceipt, SupplierSummary } from "@businessos/api-contracts";
+import type { PlannedPoDetail, PlannedPoDraft, PoPage, PoOptions, PoReceipt, SupplierSummary } from "@businessos/api-contracts";
 import { Panel } from "@businessos/ui-web";
 import { useNavigationGuard } from "../navigation/context";
 import { WorkspaceHeader } from "../navigation/workflows";
 import { Editor, display } from "./editor";
+import type { CartonProps } from "./carton-review";
 import { Review, Badge } from "./review";
 import styles from "../workspace.module.css";
 import css from "./orders.module.css";
@@ -21,7 +22,7 @@ export function PurchaseOrders() {
   const [options,configure]=useState<PoOptions>();
   const [page,list]=useState<PoPage>();
   const [search,query]=useState("");
-  const [order,select]=useState<PoDetail>();
+  const [order,select]=useState<PlannedPoDetail>();
   const [editing,edit]=useState(false);
   const [vendors,setVendors]=useState<SupplierSummary[]>([]);
   const [more,hasMore]=useState(false);
@@ -83,7 +84,7 @@ export function PurchaseOrders() {
     const [settings,rows]=await Promise.all([api.getPurchaseOptions({},access),api.listPurchaseOrders({q,cursor},access)]);
     if (access.signal.aborted) return;
     configure(settings);query(q);list(old=>cursor && old?{...rows,items:[...old.items,...rows.items]}:rows);
-    const target=initial?await api.getPurchaseOrder(initial,{},access):undefined;
+    const target=initial?await api.getPlannedPurchaseOrder(initial,{},access):undefined;
     if(!access.signal.aborted){select(target);edit(false);markStale(false);}
   }),[run]);
   useEffect(()=>{
@@ -104,7 +105,7 @@ export function PurchaseOrders() {
 
   function open(id:string,version?:number) {
     void run(async(api,access)=>{
-      const result=await api.getPurchaseOrder(id,{version},access);
+      const result=await api.getPlannedPurchaseOrder(id,{version},access);
       if (!access.signal.aborted) {select(result);markStale(false);edit(false);}
     });
   }
@@ -154,18 +155,61 @@ export function PurchaseOrders() {
       if (access.signal.aborted) return;
       retry(undefined);edit(false);select(undefined);list(undefined);markStale(false);
       notify("Saved. Version "+result.version+".");
-      const latest=await api.getPurchaseOrder(result.id,{},access);
+      const latest=await api.getPlannedPurchaseOrder(result.id,{},access);
       if (!access.signal.aborted) select(latest);
     };
     void run(work);
   }
-  function saveDraft({reason,...body}:PoDraft & {reason:string}) {
+  function saveDraft({reason,...body}:PlannedPoDraft & {reason:string}) {
     submit((api,access)=>{
-      if (order) return api.revisePurchaseOrder(order.id,{...body,reason},access);
+      if (order) return body.cartons?api.revisePlannedPurchaseOrder(order.id,{...body,reason},access):api.revisePurchaseOrder(order.id,{...body,reason},access);
       const {signal,csrfToken,workspaceContextVersion,idempotencyKey}=access;
-      return api.createPurchaseOrder(body,{signal,csrfToken,workspaceContextVersion,idempotencyKey});
+      const opts={signal,csrfToken,workspaceContextVersion,idempotencyKey};
+      return body.cartons?api.createPlannedPurchaseOrder(body,opts):api.createPurchaseOrder(body,opts);
     });
   }
+  const verify:CartonProps["verify"]=(box,code,done)=>{
+    if (!order) return;
+    void run(async(api,access)=>{
+      try {
+        const match=await api.verifyPurchaseCarton(order.id,box.cartonId,{code},access);
+        if (access.signal.aborted) return;
+        if (match.version!==order.version) {
+          markStale(true);report("Order changed. Reload before checking labels.");return;
+        }
+        done(match.cartonId===box.cartonId);
+      } catch(e) {
+        if (access.signal.aborted) return;
+        if (e instanceof ApiError && e.status===404) {done(false);return;}
+        throw e;
+      }
+    });
+  };
+  const print:CartonProps["print"]=(box,reason,show)=>{
+    if (!order) return;
+    const idempotencyKey=crypto.randomUUID();
+    const work:Work=async(api,access)=>{
+      try {
+        const result=await api.printPurchaseCarton(order.id,box.cartonId,{reason},
+          {...access,idempotencyKey,ifMatch:'"'+order.version+'"'});
+        if (access.signal.aborted) return;
+        if (result.version!==order.version || result.cartonId!==box.cartonId || result.code!==box.code) {
+          markStale(true);retry(undefined);report("Carton changed. Reload this order.");return;
+        }
+        retry(undefined);
+        select({...order,cartons:order.cartons!.map(b=>b.cartonId===box.cartonId?{...b,printCount:b.printCount+1}:b)});
+        notify("Label requested. Check the box after printing.");
+        show(result.code);
+      } catch(e) {
+        if (access.signal.aborted) return;
+        if (!(e instanceof ApiError) || e.status>=500) {
+          retry(()=>work);report("Print request could not be confirmed. Retry the same request.");return;
+        }
+        retry(undefined);throw e;
+      }
+    };
+    void run(work);
+  };
   return <main className={styles.page}>
     <WorkspaceHeader title={editing?order?"Revise "+order.number:"New purchase order":order?order.number:"Purchase orders"}>
       {!editing && !pending && <>
@@ -181,7 +225,7 @@ export function PurchaseOrders() {
     {options && (editing ? <Editor previous={order} options={options} busy={busy||!!pending} branchId={branch}
       vendors={vendors} changeBranch={suppliers} more={more} vendorSearch={q=>suppliers(branch,q)} find={find}
       save={saveDraft} cancel={()=>{if(canLeave()){edit(false);report("");markStale(false);}}}/> :
-      order ? <Review business={business} key={order.id+":"+order.version} order={order} busy={busy||!!pending} revise={begin}
+      order ? <Review business={business} print={print} verify={verify} key={order.id+":"+order.version} order={order} busy={busy||!!pending||stale} revise={begin}
         open={version=>open(order.id,version)} approve={()=>submit((api,a)=>api.approvePurchaseOrder(order.id,{},a))}
         cancel={reason=>submit((api,a)=>api.cancelPurchaseOrder(order.id,{reason},a))}
         close={body=>submit((api,a)=>api.closePurchaseOrder(order.id,body,a))}/> :

@@ -54,13 +54,7 @@ export class StockTransfers extends TransferRead {
       }
       const {rows,at}=await this.snapshots(ctx,r,lines.map(l=>l.variant_id));
       if(["APPROVE","PICK","DISPATCH","RECEIVE","RESOLVE"].includes(action)&&tag!==this.tag(ctx,h,rows)) stale();
-      for(const l of lines){
-        const s=rows.find(row=>row.variantId===l.variant_id)!;
-        if(s.unit!==l.unit||s.scale!==l.scale||s.onePiece!==l.one_piece||s.sku!==l.sku_snapshot||
-          s.source.available===null||s.destination.available===null) conflict("STOCK_MISMATCH","Stock needs review.");
-        if((action==="APPROVE"||action==="PICK")&&scaled(s.source.available)<scaled(l.requested))
-          conflict("INSUFFICIENT_STOCK","Review the available stock before picking.");
-      }
+      this.checkLines(action,lines,rows);
       if(change.delivery&&(await tx.query("SELECT id FROM transfer_commands WHERE tenant_id=$1 AND transfer_id=$2 AND delivery_ref=$3",
         [tenant,h.id,change.delivery])).rows.length) conflict("DUPLICATE_DELIVERY","This delivery is already recorded.");
       await tx.query(`UPDATE stock_transfers SET state=$3,version=version+1,updated_at=$4,

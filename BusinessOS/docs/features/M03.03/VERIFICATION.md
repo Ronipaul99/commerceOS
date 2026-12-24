@@ -30,3 +30,33 @@
 Run from the BusinessOS root with the repository's disposable database tooling and local Chromium. For web build and browser tests set BUSINESSOS_OWNER_AUTH_FIXTURE_UI, BUSINESSOS_WORKSPACES_FIXTURE_UI, BUSINESSOS_CATALOG_TAXONOMY_FIXTURE_UI, BUSINESSOS_CATALOG_PRODUCTS_FIXTURE_UI and BUSINESSOS_CATALOG_MEDIA_FIXTURE_UI to 1, and BUSINESSOS_STAGE_GOOGLE_AUTH to 0. M0202_PLAYWRIGHT_MODULE points at the installed Playwright index.mjs, M0202_OPENSSL at Git's OpenSSL executable and M0303_EVIDENCE_DIR at docs/features/M03.03. The browser harness supplies temporary TLS and starts and closes its own servers. GITLEAKS_BIN points at .turbo/m02-01/scanner/gitleaks.exe.
 
 No human or independent approval recorded. Merge and release remain separate decisions. M03.04 was not started.
+
+## BC-02 · Exact active variant search · 23 December 2026
+
+**PASS_REVIEW_REQUIRED** for the approved M03.03 lookup adjustment. Base `5f3c4ad` plus existing in-progress BC-01 and v3.4 documentation. Windows, Node.js 22.22.2, headless Chromium, disposable PostgreSQL 17.9, synthetic workspaces. [Design](DESIGN.md) · [Implementation and rollback](IMPLEMENTATION_EVIDENCE.md) · [Desktop](bc02-1440.png) · [Mobile](bc02-390.png).
+
+| Scope | Observed result |
+|---|---|
+| `pnpm.cmd --filter @businessos/api build`, `pnpm.cmd --filter @businessos/business-web build`, `pnpm.cmd lint`, `pnpm.cmd typecheck` | Passed. No boundary violations across 371 modules. 14 of 14 typecheck tasks passed. Final focused ESLint also passed for the lookup, product screen and media tests. |
+| `node scripts/contracts/generate.mjs --check --base-ref (git rev-parse HEAD)` and `node --test tests/contracts/http.test.mjs` | Generated client compatibility passed. Four tests passed. |
+| `node --test tests/catalog-media/barcode-query.test.mjs` | One passed. Checked full length, case, leading zeros, encoded punctuation, extra fields and invalid shapes. |
+| `node --test --test-concurrency=1 tests/catalog-media/storage.test.mjs tests/catalog-media/migration.test.mjs` | Two passed. The existing 22 to 41 migration rehearsal preserved prior product records, passed schema drift checks and repeated deploy. Private object limits passed. No new migration for this adjustment. |
+| `node --test tests/catalog-media/native.test.mjs` | Passed before and after the update. Verified primary, internal and alternate labels, sibling selection, inactive product and variant, removal, reserved ambiguity, SKU-only, malformed input, stale scope, staff denial and tenant isolation. No additional product command receipts. Original gallery checks included unsafe input, scan rejection, private grants, replay and archive. |
+| Query plans and timing | Tenant/value primary index confirmed by EXPLAIN ANALYZE. On a local fixture seeded with 10,000 products, 15 repeated barcode reads took 851 ms total. Fifteen selective text queries took 1,518 ms total. Both existing text indexes and two distinct cursor pages passed. These are fixture measurements only. |
+| Browser command below | Two passed. Keyboard-style input and manual entry picked the correct sibling, focused the marked row, distinguished alternate and primary values and rejected incomplete or excessive input. A delayed first response could not replace a newer match. Cancelling the change kept unsaved text. Verified lookup reflow at 1440, 768, 390 and 320 px. Gallery upload, reorder, alt text, rejection recovery and existing BC-01 product editor also passed. |
+| Security and release | `node scripts/release/sast.mjs` passed 308 files. `node scripts/security/scan-secrets.mjs` passed 2,043 files with the redacted positive control using Gitleaks 8.30.1. `pnpm.cmd audit --audit-level high --json` exited 1 with eight moderate and one low advisory, zero high or critical. `node scripts/release/gate.mjs audit <report> 1` passed. No dependency changes. Release preflight and whitespace checks passed. |
+
+```powershell
+$env:CHECKPOINT_DISABLE='1'
+$env:M0202_PLAYWRIGHT_MODULE="$env:LOCALAPPDATA/npm-cache/_npx/31e32ef8478fbf80/node_modules/playwright/index.mjs"
+$env:M0202_OPENSSL="C:/Program Files/Git/usr/bin/openssl.exe"
+$env:M0303_EVIDENCE_DIR="$PWD/.turbo/m0303-bc02"
+node --test --test-concurrency=1 tests/catalog-media/browser.test.mjs tests/catalog-products/browser.test.mjs
+pnpm.cmd exec eslint tests/catalog-media packages/ui-web/src/barcode-lookup.tsx 'apps/business-web/app/(owner-auth)/workspaces/products/products.tsx' --max-warnings 0
+$env:GITLEAKS_BIN=(Resolve-Path .turbo/m02-01/scanner/gitleaks.exe).Path
+$env:M0109_BASE_SHA=(git rev-parse HEAD)
+node scripts/release/preflight.mjs
+git -c core.safecrlf=false diff --check -- .
+```
+
+**NOT_RUN** — physical scanner qualification, hosted malware scanning and object storage, production load and rollback, exhaustive assistive-technology review and real merchant validation. Browser input was simulated, media tests used the repository's synthetic provider policies. Manual review, PR and merge remain pending. The live M03.03 tracker already references this file. No tracker or next-item change.

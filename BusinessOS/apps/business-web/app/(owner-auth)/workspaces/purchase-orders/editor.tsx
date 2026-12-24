@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { PoDetail, PoOptions, PoRevision, SupplierSummary } from "@businessos/api-contracts";
+import type { PlannedPoDetail, PoOptions, PlannedPoRevision, SupplierSummary } from "@businessos/api-contracts";
 import { Panel } from "@businessos/ui-web";
+import { CartonPlan, assignments, type DraftBox } from "./carton-plan";
 import css from "./orders.module.css";
 
 export function display(amount:string,scale:number) {
@@ -16,8 +17,8 @@ type Item=PoOptions["items"][number];
 type Row={item:Item; quantity:string; cost:string; tax:string; note:string};
 
 export function Editor({options,previous,branchId,changeBranch,vendors,more,vendorSearch,find,save,cancel,busy}:{
-  options:PoOptions;previous?:PoDetail;branchId:string;changeBranch:(id:string)=>void;vendors:SupplierSummary[];
-  more:boolean; vendorSearch:(q:string)=>void; find:(q:string)=>void; save:(data:PoRevision)=>void;cancel:()=>void;busy:boolean;
+  options:PoOptions;previous?:PlannedPoDetail;branchId:string;changeBranch:(id:string)=>void;vendors:SupplierSummary[];
+  more:boolean; vendorSearch:(q:string)=>void; find:(q:string)=>void; save:(data:PlannedPoRevision)=>void;cancel:()=>void;busy:boolean;
 }) {
   const scale=options.exponent;
   const [supplier,setSupplier]=useState(previous?.supplierId??"");
@@ -26,6 +27,10 @@ export function Editor({options,previous,branchId,changeBranch,vendors,more,vend
   const [rows,setRows]=useState<Row[]>(()=>previous?.lines.map(l=>({
     item:{id:l.variantId,sku:l.sku,label:l.label,unit:l.unit,scale:l.scale},quantity:l.quantity,
     cost:display(l.unitCostMinor,scale),tax:display(l.taxMinor,scale),note:l.taxNote,
+  }))??[]);
+  const [boxes,setBoxes]=useState<DraftBox[]>(()=>previous?.cartons?.map(box=>({
+    cartonId:box.cartonId,supplierRef:box.supplierRef??"",
+    quantities:Object.fromEntries(box.lines.map(line=>[line.variantId,line.quantity]))
   }))??[]);
   const [error,report]=useState("");
   const vendor=vendors.find(v=>v.id===supplier);
@@ -43,7 +48,9 @@ export function Editor({options,previous,branchId,changeBranch,vendors,more,vend
     if (!shippingMinor || lines.some(l=>!l.unitCostMinor || !l.taxMinor))
       return report("Use amounts with up to "+scale+" decimal places in "+options.currency+".");
     if (lines.some(l=>l.taxMinor!=="0" && !l.taxNote.trim())) return report("Add a reference for each quoted tax amount.");
-    save({branchId,supplierId:vendor.id,supplierVersion:vendor.version,policyVersion:options.policyVersion,
+    const cartons=assignments(rows,boxes);
+    if (typeof cartons==="string") return report(cartons);
+    save({...(cartons.length||previous?.cartons?.length?{cartons}:{}),branchId,supplierId:vendor.id,supplierVersion:vendor.version,policyVersion:options.policyVersion,
       pricingVersion:options.pricingVersion,expectedDate:String(form.get("date")),shipping:String(form.get("shipping")),
       shippingMinor,lines,reason:String(form.get("reason")??"")});
   }}>
@@ -99,10 +106,15 @@ export function Editor({options,previous,branchId,changeBranch,vendors,more,vend
             <label>Unit cost<input required inputMode="decimal" value={cost} onChange={e=>update(i,{cost:e.target.value})}/></label>
             <label>Quoted line tax<input required inputMode="decimal" value={tax} onChange={e=>update(i,{tax:e.target.value})}/></label>
             <label className={css.span}>Tax reference<input maxLength={120} value={note} onChange={e=>update(i,{note:e.target.value})}/></label>
-            <button type="button" onClick={()=>setRows(rows.filter(r=>r.item.id!==item.id))}>Remove {item.sku}</button>
+            <button type="button" onClick={()=>{
+              if (boxes.some(b=>b.quantities[item.id])) return report("Clear "+item.sku+" from the cartons before removing this line.");
+              report("");setRows(rows.filter(r=>r.item.id!==item.id));
+            }}>Remove {item.sku}</button>
           </div>
         </fieldset>)}
         <small>Enter the supplier’s quoted tax amount for the entire line. Save to review the order total.</small>
+        <CartonPlan rows={rows} boxes={boxes} change={next=>{setBoxes(next);report("");}}
+          destination={options.branches.find(b=>b.id===branchId)?.name??""}/>
         {previous && <label>Reason for revision<input name="reason" required maxLength={240}/></label>}
         {error && <p role="alert">{error}</p>}
         <div className={css.actions}>

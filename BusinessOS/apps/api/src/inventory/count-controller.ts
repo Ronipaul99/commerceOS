@@ -33,6 +33,12 @@ export class CountController {
     return this.service.list(context(req,res,true),query);
   }
 
+  @Get("counts/:id/lookup/barcode")
+  lookupBarcode(@Req() req:ContractRequest,@Res({passthrough:true}) res:ServerResponse,
+    @Param("id") id:string,@Query() query:Record<string,unknown>) {
+    return this.service.lookupBarcode(context(req,res,true),id,query);
+  }
+
   @Get("counts/:id")
   async detail(@Req() req:ContractRequest,@Res({passthrough:true}) res:ServerResponse,@Param("id") id:string) {
     const {tag,result}=await this.service.detail(context(req,res),id);

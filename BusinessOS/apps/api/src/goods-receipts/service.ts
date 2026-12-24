@@ -5,29 +5,43 @@ import {mac,seal,uuid} from "../owner-auth/crypto.js";
 import {conflict,reject} from "../catalog-products/model.js";
 import {invalid,requireMatchingFingerprint} from "../http/contract.js";
 import {decimal,scaled} from "../inventory/model.js";
-import {ReceiptReader} from "./read.js";
+import {LabelReader} from "./labels.js";
+import {inspection} from "./cartons.js";
 import type {Auth} from "./read.js";
 import {normalized,parseReceipt,tag} from "./model.js";
 import type {Result} from "./model.js";
 
-export class GoodsReceipts extends ReceiptReader {
-  post(auth:Auth,input:unknown,match:unknown,key:string,request:string) {
+export class GoodsReceipts extends LabelReader {
+  post(auth:Auth,input:unknown,match:unknown,key:string,request:string,target?:string) {
     return this.scoped(auth,true,async ctx=>{
       const {tx,tenant,actor}=ctx;
       if(typeof match!=="string" || !/^"[1-9]\d{0,9}-\d{1,10}"$/.test(match)) invalid("If-Match");
-      const body=parseReceipt(input);
+      const box=target===undefined?undefined:inspection(target,input);
+      const claim=box?.claim;
+      const body=parseReceipt(box?box.receipt:input);
       const {orderId,locationId,deliveryReference,invoiceReference}=body;
       const digest=(purpose:string,...parts:string[])=>mac(this.identity.keys.lookup,"grn-"+purpose,tenant,...parts).toString("hex");
       const command=digest("key",key);
-      const fingerprint=digest("body",actor.membershipId,actor.userId,match,JSON.stringify(body));
+      const fingerprint=digest("body",actor.membershipId,actor.userId,match,JSON.stringify(claim?{body,claim}:body));
       const replay=(await tx.query<{result:Result;fingerprint:string}>(
         "SELECT result,fingerprint FROM goods_receipts WHERE tenant_id=$1 AND key_digest=$2",[tenant,command])).rows[0];
       if(replay){
         await this.checkReceipt(ctx,replay.result.id);
         requireMatchingFingerprint(replay.fingerprint,fingerprint);
-        return replay.result;
+        return claim?{result:replay.result,alreadyPosted:true}:replay.result;
       }
       const {order,branchId,supplierId}=await this.inspect(ctx,orderId);
+      if(claim){
+        const identity=await this.identify(ctx,claim.checkedCode,orderId);
+        if(identity.cartonId!==claim.cartonId||identity.source!==claim.source)throw new NotFoundException();
+        const prior=await this.prior(ctx,identity);
+        if(prior)return {result:prior,alreadyPosted:true};
+        const plan=await this.preview(ctx,{order,branchId},identity);
+        if(!plan.locationIds.includes(locationId)||body.lines.some(l=>!plan.lines.some(p=>p.variantId===l.variantId)))
+          throw new NotFoundException();
+        if(!claim.discrepancy && plan.lines.some(p=>!body.lines.some(l=>l.variantId===p.variantId && l.received===p.quantity)))
+          reject("discrepancy","Explain the difference from the expected carton contents.");
+      }
       if(!isMarketCurrency(order.currency,order.exponent))
         conflict("PO_STATE_CHANGED","New receipts require an INR purchase order.");
       const delivery=digest("delivery",supplierId,normalized(deliveryReference));
@@ -59,7 +73,7 @@ export class GoodsReceipts extends ReceiptReader {
       const result:Result={id:receipt,number:"GRN-"+number,orderId,orderNumber:order.number,branchName:order.branchName,
         supplierName:order.supplierName,postedAt:at.toISOString(),poVersion:order.poVersion,receiptSequence:order.receiptSequence+1,
         progressAtPost:order.lines.some(l=>l.open!=="0")?"PARTIALLY_RECEIVED":"RECEIVED",locationId,
-        hasDiscrepancy:postings.some(p=>p.links.length>0),lines:postings.map(p=>p.line)};
+        hasDiscrepancy:!!claim?.discrepancy||postings.some(p=>p.links.length>0),lines:postings.map(p=>p.line)};
       await tx.query(`INSERT INTO outbox_events(event_id,tenant_id,branch_id,event_type,schema_version,aggregate_type,
         aggregate_id,aggregate_version,correlation_id,causation_id,payload,consumer)
         VALUES($1,$2,$3,'purchasing.goods_received',1,'GOODS_RECEIPT',$4,1,$5,$6,$7,'receipt-verification')`,
@@ -81,6 +95,12 @@ export class GoodsReceipts extends ReceiptReader {
         for(const link of links) await tx.query(`INSERT INTO receipt_dispositions(tenant_id,id,line_id,branch_id,location_id,
           variant_id,adjustment_id,condition,quantity) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [tenant,link.id,line.id,branchId,locationId,line.variantId,link.adjustmentId,link.reason,link.quantity]);
+      }
+      if(claim){
+        await tx.query(`INSERT INTO receipt_cartons(tenant_id,order_id,carton_id,receipt_id,po_version,branch_id,location_id,source,evidence)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[tenant,orderId,claim.cartonId,receipt,order.poVersion,branchId,
+          locationId,claim.source,seal(this.identity.keys.sealing,"grn-box:"+tenant+":"+receipt,claim)]);
+        return {result,alreadyPosted:false};
       }
       return result;
     });

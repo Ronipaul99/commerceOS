@@ -173,6 +173,20 @@ M10 -. future ADR .-> MF[Native storefront + visual editor]
 
 
 
+### Barcode dependencies for design review
+
+[BC-01 through BC-12](../../docs/product/BARCODE_FLOW_PLAN.md) trace proposed changes and regression checks. Apply the original milestone dependencies and gates first. The order below describes design dependencies within authorized work. Existing implementation receives a scoped adjustment review, never a blanket rerun.
+
+| Work area | Required input | Handoff to verify |
+|---|---|---|
+| M03.02–03, M03.05, M03.07–09 · BC-01–03 | Existing variants and legacy conflict report | Exact authorized variant lookup, label identity and manual stock actions |
+| M04.02–04 · BC-04–06 | Stable variant IDs, existing PO and receipt controls | Planned or supplier carton, verified receipt, accepted labels and supplier variance review |
+| M05.01–09, M05.11–12 · BC-07–09 | Scoped lookup and order allocation | Verified pick, parcel-specific issue and carrier or manual delivery history |
+| M06.01–03, M06.09 · BC-10–11 | Register and order contracts for POS, delivery projection and document policy for tracking | Sale and reprint recovery independent of vendor availability, optional delivery QR |
+| M08.02–04, M08.07 and M12.05 · BC-12 | Previously authorized slices | Integrated parity, concurrency, privacy, rollout recovery and later mobile checks |
+
+Repeat the [two-carton scenario](../../docs/product/BARCODE_FLOW_PLAN.md#one-shipment-through-the-business) alongside the existing scenarios. Verify both manual and scanned outcomes and record unavailable dependencies.
+
 ## 6. Feature-by-feature implementation plan — 123 individually verifiable stories
 
 Each numbered story is a *work item*, not an already implemented feature. The feature sequence below is deliberately explicit: domain steps, data/API/UI contract, risk+scale checks and acceptance evidence. The universal development steps in Section 3 apply to **every** item. Stories may be split further but should never be merged into a giant uncontrolled coding-agent request.

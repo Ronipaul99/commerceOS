@@ -154,3 +154,18 @@ Record exact environment, commands, failures, skipped dependencies, security sca
 | Merge and release | BLOCKED pending separate independent review, human merge approval and applicable [M03/RG2 evidence](../../../prompts/CommerceOS_v3_3_General_BusinessOS_Execution_Pack/MILESTONE_GATES.md). Engineering and merchant operations own RG2. |
 
 Resume only M03.05 after approval. No automatic progression.
+
+## BC-03 inventory lookup
+
+M03.05 only · 23 December 2026 IST
+
+[Approved flow](../../product/BARCODE_FLOW_PLAN.md#bc-03) · [v3.4 §1A](../../../prompts/Amibey_BusinessOS_v3_4_M02_Transition_Pack/prompts/M03/M03.05.md) · B03 / INV-001/002. The earlier design and evidence remain historical.
+
+An authorized synthetic Owner chooses a branch and location in Inventory → Balances. Scan an exact primary or alternate code and press Enter, or type it and choose Find variant. Keep the manual SKU search and movement selection independent. Read the matched product, variant, SKU, unit, location, quantities and check time inline. Rescan to refresh. No quantity inference, drawer, stock command, approval or event follows a match.
+
+1. Use the shared keyboard form and BC-02 GET /api/v1/catalog/products/lookup/barcode?code=000123 with the active workspace context. Reject malformed, missing, ambiguous and inactive matches without disclosing a candidate.
+2. Only for an active match, GET /api/v1/inventory/balances with branchId, locationId and variantId. Keep existing cookie, context, permission, rate and unit checks. Require a single matching position and SKU before displaying any match. These are successive reads. No atomic snapshot across services is implied.
+3. Preserve server decimals and units. Distinguish empty positions from mismatched stock. Withhold availability on drift. Clear on edits or context changes, cancel superseded reads, announce pending, failure and success, keep keyboard rescan available and wrap on mobile. On expiry or access change clear the view. Retry transient failures manually.
+4. Compare repeated reads with the ledger and projection before and after. Exercise empty locations, stale responses, permission denial, manual lookup, reflow and existing receipt, concurrency and recovery paths. There is no application label reprint action to exercise yet. Repeat the no-movement assertion when that path exists.
+
+Reuse both existing contracts and their query ownership. No schema, backfill, permissions, logs, API, events, quantity math or posting changes. Printing, counting, transfers and adjustment workflows remain separate. Roll back by removing the lookup and its mount or redeploying the previous web build. Retain stock history and use manual search. Independent review remains required before merge.

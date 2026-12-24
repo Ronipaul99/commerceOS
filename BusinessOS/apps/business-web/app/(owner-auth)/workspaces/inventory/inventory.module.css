@@ -18,3 +18,7 @@
 .position { display:grid; gap:4px; padding:16px; border-radius:var(--ads-radius-control); background:var(--ads-primary-soft); }
 .position span { margin-top:8px; font-size:var(--ads-type-caption); color:var(--ads-text-secondary); }
 .position b { color:var(--ads-primary-pressed); font-size:var(--ads-type-section); line-height:var(--ads-line-section); font-weight:600; }
+
+.lookup { min-inline-size: 0; overflow-wrap: anywhere; scroll-margin-block: var(--ads-space-3); }
+.lookup form > div + div { margin-block-start: var(--ads-space-2); }
+.lookup .position { margin-block-start: var(--ads-space-3); }

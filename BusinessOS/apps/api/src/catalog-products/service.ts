@@ -9,7 +9,7 @@ import { mac } from "../owner-auth/crypto.js";
 import type { OwnerIdentity } from "../owner-auth/service.js";
 import type { Sql } from "../owner-auth/types.js";
 import type { WorkspaceService } from "../workspaces/service.js";
-import { assertTransition, conflict, productInput, reject, validateVariant } from "./model.js";
+import { aliasInput, assertTransition, conflict, productInput, reject, validateVariant } from "./model.js";
 import type { listQuery, ProductDetail, ProductInput, ProductStatus, VariantInput } from "./model.js";
 
 type Scope = RequestContext["auth"];
@@ -67,6 +67,10 @@ export class CatalogProductsService {
     } catch (error) {
       const failure = error as { code?: string; constraint?: string } | null;
       if (failure?.code === "23505" && failure.constraint === "catalog_variants_tenant_sku") return skuConflict();
+      if (failure?.code === "23505" && failure.constraint === "catalog_variant_codes_pkey") {
+        conflict("BARCODE_CONFLICT", "This code is reserved by a SKU, barcode or retired label. Choose a different code.");
+      }
+      if (failure?.code === "P0302") reject("barcode", "Use a barcode without spaces. AMV- is reserved for generated labels.");
       if (failure?.code === "P0305") conflict("STOCK_CHANGED","Stock history prevents this catalog change.");
       const code = failure?.code;
       if (typeof code === "string" && (/^08/.test(code)
@@ -110,6 +114,68 @@ export class CatalogProductsService {
     return this.scoped(scope, async (tx, owner) => ({ ...await this.read(tx, owner.tenantId, id), canEdit: owner.elevated }));
   }
 
+  // Internal identity only. Callers must authorize the task and its roster separately.
+  async resolveActiveBarcode(tx: Sql, tenant: string, code: string) {
+    if (!this.policy.entitled(tenant)) throw new NotFoundException();
+    // BC-01 reserves ambiguous legacy codes, SKUs and retired labels in the same index.
+    const { rows } = await tx.query<{
+      productId: string; variantId: string; sku: string; onePiece: boolean; kind: "PRIMARY" | "ALIAS"; source: "MANUFACTURER" | "INTERNAL" | "LEGACY";
+    }>(`SELECT v.product_id AS "productId", v.id AS "variantId", v.normalized_sku AS sku, v.one_piece AS "onePiece", c.kind, c.source
+      FROM catalog_variant_codes c
+      JOIN catalog_variants v ON v.tenant_id=c.tenant_id AND v.id=c.variant_id
+      JOIN catalog_products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id
+      WHERE c.tenant_id=$1 AND c.normalized_value=$2 AND c.retired_at IS NULL
+        AND c.kind IN ('PRIMARY','ALIAS') AND v.status='ACTIVE' AND p.status='ACTIVE'`,
+    [tenant, code]);
+    const match = rows[0];
+    if (!match || rows.length !== 1) throw new NotFoundException();
+    return match;
+  }
+
+  lookupBarcode(scope: Scope, code: string) {
+    return this.scoped(scope, async (tx, owner) => {
+      const match = await this.resolveActiveBarcode(tx, owner.tenantId, code);
+      const product = await this.read(tx, owner.tenantId, match.productId);
+      return {
+        product: { ...product, canEdit: owner.elevated },
+        variantId: match.variantId, kind: match.kind, source: match.source,
+      };
+    });
+  }
+
+  barcodes(scope: Scope, id: string) {
+    return this.scoped(scope, async (tx, owner) => {
+      const product = await this.read(tx, owner.tenantId, id);
+      const { rows } = await tx.query<{ variantId: string; review: boolean; aliases: string[] }>(
+        `SELECT v.id AS "variantId",v.barcode IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM catalog_variant_codes c WHERE c.tenant_id=v.tenant_id AND c.variant_id=v.id
+              AND c.kind='PRIMARY' AND c.normalized_value=upper(btrim(v.barcode) COLLATE "C")
+          ) AS review, ARRAY(SELECT a.value FROM catalog_variant_codes a
+            WHERE a.tenant_id=v.tenant_id AND a.variant_id=v.id AND a.kind='ALIAS'
+              AND a.retired_at IS NULL ORDER BY a.normalized_value) AS aliases
+          FROM catalog_variants v WHERE v.tenant_id=$1 AND v.product_id=$2 ORDER BY v.normalized_sku`,
+        [owner.tenantId, id]);
+      return { version: product.version, variants: rows };
+    });
+  }
+
+  private async replaceAliases(tx: Sql, tenant: string, current: ProductDetail,
+    input: ReturnType<typeof aliasInput>, version: number) {
+    const variant = current.variants.find(row => row.id === input.variantId);
+    if (!variant) throw new NotFoundException();
+    if (variant.status === "ARCHIVED") conflict("CATALOG_ARCHIVED", "Archived variants are read-only.");
+    await tx.query("UPDATE catalog_products SET version=$3 WHERE tenant_id=$1 AND id=$2", [tenant, current.id, version]);
+    await tx.query(`UPDATE catalog_variant_codes SET retired_at=now(),retired_version=$3
+      WHERE tenant_id=$1 AND variant_id=$2 AND kind='ALIAS' AND retired_at IS NULL
+        AND NOT (normalized_value=ANY($4::text[]))`,
+    [tenant, variant.id, version, input.aliases.map(code => code.toUpperCase())]);
+    await tx.query(`INSERT INTO catalog_variant_codes(tenant_id,variant_id,normalized_value,value,kind,source,assigned_version)
+      SELECT $1,$2,upper(code COLLATE "C"),code,'ALIAS','MANUFACTURER',$3 FROM unnest($4::text[]) AS codes(code)
+      WHERE NOT EXISTS (SELECT 1 FROM catalog_variant_codes a WHERE a.tenant_id=$1 AND a.variant_id=$2
+        AND a.kind='ALIAS' AND a.retired_at IS NULL AND a.normalized_value=upper(code COLLATE "C"))`,
+    [tenant, variant.id, version, input.aliases]);
+  }
+
   private async validateDefinition(tx: Sql, tenant: string, input: ProductInput) {
     const { rows: [definition] } = await tx.query<{ revision: number; definition: Category }>(
       "SELECT t.revision,c.definition FROM catalog_taxonomy_categories c JOIN catalog_taxonomies t ON t.tenant_id=c.tenant_id"
@@ -151,11 +217,11 @@ export class CatalogProductsService {
       : "Activate the product before activating its variants.");
   }
 
-  write(scope: Scope, command: Write, body: unknown, target?: string) {
+  write(scope: Scope, command: Write, body: unknown, target?: string, aliasesOnly = false) {
     return this.scoped(scope, async (tx, owner) => {
       if (!owner.elevated) throw new ForbiddenException();
       const { tenantId, membershipId, userId } = owner;
-      const input = productInput(body);
+      const input = aliasesOnly ? aliasInput(body) : productInput(body);
       const fingerprint = mac(this.identity.keys.lookup, "catalog-product-write",
         JSON.stringify([target ?? null, command.ifMatch, input])).toString("hex");
       const { rows: [previous] } = await tx.query<Receipt & { fingerprint: string }>(
@@ -170,12 +236,15 @@ export class CatalogProductsService {
       if (current) {
         requireCurrentVersion(command.ifMatch, current.version);
         if (current.status === "ARCHIVED") conflict("CATALOG_ARCHIVED", "Archived products are read-only.");
-        assertTransition(current.status, input.status);
-      } else if (input.status !== "DRAFT") {
+        if ("status" in input) assertTransition(current.status, input.status);
+      } else if (!("status" in input) || input.status !== "DRAFT") {
         reject("status", "New products begin as drafts.");
       }
       const version = current ? current.version + 1 : 1;
-      if (input.status === "ARCHIVED") {
+      if ("aliases" in input) {
+        if (!current) throw new NotFoundException();
+        await this.replaceAliases(tx, tenantId, current, input, version);
+      } else if (input.status === "ARCHIVED") {
         const supplied = new Map(input.variants.map(row => [row.id, row]));
         if (!current || input.categoryId !== current.categoryId || input.name !== current.name || input.description !== current.description
             || input.brand !== current.brand || !isDeepStrictEqual(input.tags, current.tags) || supplied.size !== current.variants.length
@@ -198,9 +267,10 @@ export class CatalogProductsService {
           + " one_piece=EXCLUDED.one_piece,attributes=EXCLUDED.attributes WHERE catalog_variants.product_id=EXCLUDED.product_id",
           [tenantId, id, JSON.stringify(input.variants)]);
       }
+      const status = "status" in input ? input.status : current!.status;
       await tx.query("INSERT INTO catalog_product_commands(tenant_id,membership_id,user_id,key,product_id,fingerprint,version,status,request_id)"
-        + " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)", [tenantId, membershipId, userId, command.key, id, fingerprint, version, input.status, command.requestId]);
-      return { id, version, status: input.status };
+        + " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)", [tenantId, membershipId, userId, command.key, id, fingerprint, version, status, command.requestId]);
+      return { id, version, status };
     });
   }
 }

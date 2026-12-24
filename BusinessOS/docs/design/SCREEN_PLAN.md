@@ -58,6 +58,21 @@
 
 All connected pages must handle scoped loading, empty and filtered-empty, validation, stale, offline, partial, denied, retry, confirmed and conflict outcomes when applicable. On workflow interruption preserve safe edits, re-read authority before retry, reuse the command key after uncertain delivery and clear stale workspace data. For irreversible commands show the effect, source, role and reason before confirmation. Reuse existing guards. A design preview simulates presentation only. Its local state is discarded on change of screen. Live provider, payroll, money, external access and statutory rules remain gated.
 
+## Barcode interactions for design review
+
+The [adjustment plan](../product/BARCODE_FLOW_PLAN.md) applies inside the named screens. These are proposed controls and acceptance checks. Preserve Sidebar v1.0, existing route availability and the preview inventory below.
+
+| Screen | First action and visible identity | Confirmation or recovery |
+|---|---|---|
+| Products | Scan or search above the list. Highlight exact size, colour, SKU and label status in the variant row. | Assign or reprint for the selected variant. Resolve conflicts before saving. |
+| Purchase order editor | Place optional carton assignments beside the PO lines with planned and remaining units. | Print or verify a box label. Mark stale labels after edits. |
+| Goods receipts | Lead with Scan carton, Find PO and manual entry. Show box reference, supplier, expected and observed items, authorized INR costs and destination. | Review disposition and post once. Offer accepted-unit labels on the receipt. Resume a posted box without a second receipt. |
+| Inventory, Stock counts, Stock transfers and Stock adjustments | Keep location and mode visible above scan entry. Distinguish Find item from Count units and Verify transfer. | Show progress, manual correction and the original review action. Keep blind quantities private. |
+| New order, Fulfilment and Pick and pack | Open work by reference or queue. Put current item, remaining units and selected parcel together. | Handle missing items inline. Verify the parcel before explicit dispatch. |
+| Shipments, Delivery exceptions and Return inspection | Identify parcel, carrier and last update. Verify the returned item against the original line. | Reconcile with authorized evidence. Inspect before disposition. |
+| Point of sale and Counter payment | Focus Scan or search while building the cart. Show the last item and quantity near the basket, with INR total beside payment. | Allow manual quantity edits. Suspend scanning during tender and recover confirmed sales after interruption. |
+| Document details and eligible bill | Place Track delivery and a readable reference away from payment or fiscal codes. | Show limited per-parcel progress, unavailable or expired state and a manual support path. |
+
 ## Planned screens
 
 68 design previews including contextual forms and details. The [fixture definitions](../../apps/business-web/app/%28owner-auth%29/ui-review/screens.json) supply the screen contracts and examples. Update this section with `node scripts/ui/screen-plan.mjs --write`.

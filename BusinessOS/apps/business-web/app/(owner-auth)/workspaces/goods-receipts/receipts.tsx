@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useCallback,useEffect,useRef,useState } from "react";
 import { ApiError,BusinessOSApiClient } from "@businessos/api-client";
-import type { GoodsReceiptDetail,GoodsReceiptInput,GoodsReceiptPage,ReceivingOrder,ReceivingOrderPage } from "@businessos/api-contracts";
-import { Panel } from "@businessos/ui-web";
+import type { ReceiptBox,GoodsReceiptDetail,GoodsReceiptInput,GoodsReceiptPage,ReceivingOrder,ReceivingOrderPage } from "@businessos/api-contracts";
+import type { Work } from "./request";
+import { Labels } from "./labels";
+import { BarcodeLookup,Panel } from "@businessos/ui-web";
 import { useNavigationGuard } from "../navigation/context";
 import { WorkspaceHeader } from "../navigation/workflows";
 import { Inspection } from "./inspection";
@@ -12,10 +14,9 @@ import { Note,progress } from "./note";
 import styles from "../workspace.module.css";
 import css from "../purchase-orders/orders.module.css";
 
-type Access={signal:AbortSignal;workspaceContextVersion:number;csrfToken:string};
-type Work=(api:BusinessOSApiClient,options:Access)=>Promise<void>;
-
 export function Receipts(){
+  const [box,setBox]=useState<ReceiptBox>();
+  const [scanError,feedback]=useState(""),[notice,tell]=useState("");
   const [orders,list]=useState<ReceivingOrderPage>();
   const [order,select]=useState<ReceivingOrder>();
   const [history,show]=useState<GoodsReceiptPage>();
@@ -35,7 +36,7 @@ export function Receipts(){
     "Posting is unconfirmed. Leave and check receipt history before trying again?":"Discard this unposted delivery?"));
   useNavigationGuard(canLeave);
   const reset=useCallback(()=>{
-    dirty.current=false;retry(undefined);conflict(false);select(undefined);view(undefined);renew(n=>n+1);
+    dirty.current=false;setBox(undefined);feedback("");tell("");retry(undefined);conflict(false);select(undefined);view(undefined);renew(n=>n+1);
   },[]);
   const clear=useCallback(()=>{
     reset();list(undefined);show(undefined);query("");identity.current="";
@@ -128,13 +129,63 @@ export function Receipts(){
       if(print)requestAnimationFrame(()=>window.print());
     });
   }
-  function post(body:GoodsReceiptInput){
+  function lookup(code:string){
+    if(!canLeave())return;
+    void run(async(api,opt)=>{
+      let scan;
+      try{scan=await api.lookupReceiptCarton({code,orderId:order?.orderId},opt);}
+      catch(e){
+        if(opt.signal.aborted)return;
+        if(e instanceof ApiError&&[400,404,409,422].includes(e.status)){
+          feedback(e.status===409?e.message:"No available carton. Check the label or find the PO for manual inspection.");return;
+        }
+        throw e;
+      }
+      if(opt.signal.aborted)return;
+      if(scan.receiptId){
+        const data=await api.getGoodsReceipt(scan.receiptId,opt);
+        if(!opt.signal.aborted){reset();show(undefined);list(undefined);view(data);tell("Already posted. Showing the original receipt.");}
+        return;
+      }
+      const plan=scan.preview!;
+      const current=await api.getReceivingOrder(plan.orderId,opt);
+      if(opt.signal.aborted)return;
+      if(current.poVersion!==plan.poVersion||current.receiptSequence!==plan.receiptSequence){
+        feedback("The order changed. Check the label again.");return;
+      }
+      reset();select(current);setBox(plan);list(undefined);show(undefined);
+      requestAnimationFrame(()=>document.getElementById("delivery-reference")?.focus());
+    });
+  }
+  function assign(body:GoodsReceiptInput){
+    if(!order||disabled||stale)return;
+    const ifMatch='"'+order.poVersion+"-"+order.receiptSequence+'"',idempotencyKey=crypto.randomUUID();
+    const save:Work=async(api,opt)=>{
+      try{
+        const plan=await api.assignReceiptCarton(body.orderId,{locationId:body.locationId,
+          lines:body.lines.map(l=>({variantId:l.variantId,quantity:l.received}))},{...opt,ifMatch,idempotencyKey});
+        if(!opt.signal.aborted){retry(undefined);setBox(plan);}
+      }catch(e){
+        if(opt.signal.aborted)return;
+        if(!(e instanceof ApiError)||e.status>=500){
+          retry(()=>save);report("Assignment unconfirmed. Retry to recover the same carton code.");return;
+        }
+        retry(undefined);throw e;
+      }
+    };
+    void run(save);
+  }
+  function post(body:GoodsReceiptInput,checkedCode:string,discrepancy:string){
     if(!order || disabled || stale || !navigator.onLine)return;
     const ifMatch='"'+order.poVersion+"-"+order.receiptSequence+'"',idempotencyKey=crypto.randomUUID();
     const save:Work=async(api,opt)=>{
-      let result;
+      let result,alreadyPosted=false;
       try{
-        result=await api.postGoodsReceipt(body,{...opt,ifMatch,idempotencyKey});
+        if(box){
+          const response=await api.receiveCarton(box.cartonId,{receipt:body,checkedCode,source:box.source,
+            ...(discrepancy?{discrepancy}:{})},{...opt,ifMatch,idempotencyKey});
+          result=response.result;alreadyPosted=response.alreadyPosted;
+        }else result=await api.postGoodsReceipt(body,{...opt,ifMatch,idempotencyKey});
       }catch(e){
         if(opt.signal.aborted)return;
         if(!(e instanceof ApiError) || e.status>=500){
@@ -144,6 +195,7 @@ export function Receipts(){
       }
       if(opt.signal.aborted)return;
       reset();show(undefined);
+      if(alreadyPosted)tell("Already posted. Compare the original inspection below. No new stock added.");
       report(result.number+" posted. Check receipt history if details cannot load.");
       const latest=await api.getGoodsReceipt(result.id,opt);
       if(!opt.signal.aborted){report("");view(latest);}
@@ -161,9 +213,17 @@ export function Receipts(){
     {stale && <button disabled={disabled} onClick={()=>{if(canLeave())void load(orderId);}}>Reload and inspect again</button>}
     <div className={css.stack}>
       {orderId && <div className={css.between}>
-        <Link href={"/workspaces/purchase-orders?order="+orderId} onClick={e=>{if(!canLeave())e.preventDefault();}}>View purchase order</Link>
+        <Link aria-disabled={busy} href={"/workspaces/purchase-orders?order="+orderId} onClick={e=>{if(!canLeave())e.preventDefault();}}>View purchase order</Link>
         {receipt && <button disabled={disabled} onClick={()=>void load(orderId)}>Order progress and receipts</button>}
       </div>}
+      {notice&&<p role="status">{notice}</p>}
+      {!receipt&&!box&&(orders||order)&&<Panel className={css.stack}>
+        <h2>Scan carton</h2>
+        <BarcodeLookup className={css.actions} disabled={disabled||stale} pending={busy} error={scanError}
+          hint="Scan a planned label or supplier reference. You can also find a PO and enter quantities manually."
+          actionLabel="Check carton" onChange={()=>feedback("")} onLookup={lookup}/>
+      </Panel>}
+      {receipt && <Labels key={receipt.id} receipt={receipt} disabled={disabled} run={run}/>}
       {receipt && <Note receipt={receipt} print={()=>detail(receipt.id,true)} disabled={disabled}/>}
       {orders && <Panel className={css.stack}>
         <h2>Ready to receive</h2>
@@ -184,7 +244,7 @@ export function Receipts(){
           <div><strong>{order.supplierName} · {order.branchName}</strong><small>Version {order.poVersion} · Expected {order.expectedDate}</small></div>
           <strong>{progress[order.progress]}</strong>
         </div>
-        {order.locations.length?<Inspection key={revision} order={order} submit={post} disabled={disabled||stale}
+        {order.locations.length?<Inspection key={revision} order={order} box={box} assign={assign} submit={post} disabled={disabled||stale}
           dirty={()=>{dirty.current=true;}} cancel={()=>{if(canLeave())void load(orderId);}}/>:
           <p>{["RECEIVED","CLOSED"].includes(order.progress)?"No outstanding units.":"No eligible destination. Check branch access and stock locations."}</p>}
       </>}

@@ -1,5 +1,5 @@
 "use client";
-import { TaskDialog } from "@businessos/ui-web";
+import { BarcodeLookup, TaskDialog } from "@businessos/ui-web";
 import { InventoryTabs } from "../tabs";
 
 import { WorkspaceHeader } from "../../navigation/workflows";
@@ -14,6 +14,9 @@ import styles from "../../workspace.module.css";
 import local from "./desk.module.css";
 
 class RequestUnavailable extends Error {}
+class NoBarcodeMatch extends Error {}
+type ExactPosition = Pick<AdjustmentPosition,"branchId"|"locationId"|"variantId"|"sku">;
+const noMatch = "No matching item at this location. Check the barcode or select an item manually.";
 type Kind=AdjustmentInput["kind"];
 type Access={workspaceContextVersion:number;csrfToken:string};
 type Context={name:string;owner:boolean;elevated:boolean;access:Access};
@@ -21,7 +24,7 @@ type Command={key:string;body:AdjustmentInput}|{key:string;item:AdjustmentReview
 type View={context:Context;positions:AdjustmentPosition[];position?:AdjustmentPosition;requests:AdjustmentReview[];
   sources:AdjustmentSource[];entries:AdjustmentEntry[];lots:QuarantineRecord[];checkedAt:string;kind:Kind;
   item?:AdjustmentReview;tag:string};
-type Selection={position?:string;kind?:Kind;id?:string;movement?:string};
+type Selection={position?:string;exact?:ExactPosition;kind?:Kind;id?:string;movement?:string};
 const kinds={QUARANTINE:"Report damage",DAMAGED_INBOUND:"Receive damaged item",WRITE_OFF:"Write off",CORRECTION:"Correct entry"};
 const statuses={PENDING:"Awaiting review",POSTED:"Posted",REJECTED:"Rejected",CANCELLED:"Withdrawn"};
 const label=(code:string)=>code.replaceAll("_"," ").toLowerCase();
@@ -47,10 +50,20 @@ async function start(){
   const current=await client.getCurrentWorkspace(access);
   return {name:current.tenant.displayName,owner:current.membership.kind==="OWNER",elevated:session.assurance==="ELEVATED",access};
 }
-async function read(context:Context,selection:Selection):Promise<View>{
-  const client=api(), access=context.access;
+async function read(context:Context,selection:Selection,scan?:{signal:AbortSignal;previous:AdjustmentPosition}):Promise<View>{
+  const client=api(), access=scan?{...context.access,signal:scan.signal}:context.access;
   const positions=context.owner?await pages<AdjustmentPosition>(cursor=>client.listAdjustmentPositions({cursor},access)):[];
-  const position=positions.find(p=>keyOf(p)===selection.position)??positions[0];
+  const exact=selection.exact;
+  let position:AdjustmentPosition|undefined;
+  if(exact){
+    // A scan must never fall back to another site or to the first available item.
+    if(scan && !positions.some(p=>keyOf(p)===keyOf(scan.previous) && p.branchId===scan.previous.branchId))
+      throw new RequestUnavailable();
+    const matches=positions.filter(p=>p.branchId===exact.branchId && p.locationId===exact.locationId &&
+      p.variantId===exact.variantId && p.sku===exact.sku);
+    if(matches.length!==1)throw scan?new NoBarcodeMatch():new RequestUnavailable();
+    position=matches[0];
+  }else position=positions.find(p=>keyOf(p)===selection.position)??positions[0];
   const scope=position?{branchId:position.branchId,locationId:position.locationId,variantId:position.variantId}:{};
   const kind=selection.kind??"QUARANTINE";
   let checkedAt="";
@@ -99,15 +112,25 @@ export function AdjustmentDesk(){
   const [pending,setPending]=useState<Command>();
   const [busy,setBusy]=useState(true),[stale,setStale]=useState(false),[offline,setOffline]=useState(false);
   const [error,setError]=useState("");
+  const scan=useRef<AbortController|null>(null);
+  const [manualSelection,setManualSelection]=useState(0);
+  const [lookup,setLookup]=useState<{pending?:boolean;error?:string;message?:string}>({});
+  const resetLookup=useCallback(()=>{
+    scan.current?.abort();
+    scan.current=null;
+    setLookup({});
+  },[]);
   const generation=useRef(0),running=useRef(false);
   const selected=useRef<Selection>({});
   const notice=useRef<HTMLParagraphElement>(null),heading=useRef<HTMLHeadingElement>(null);
   const clear=useCallback(()=>{
+    resetLookup();
     setView(undefined);setReceipt(undefined);setPending(undefined);setSource("");setQuantity("");setReference("");
     setReason("DAMAGED");setStale(false);setPanel(undefined);setFilter("");selected.current={};
-  },[]);
+  },[resetLookup]);
   const run=useCallback(async(context?:Context,choice?:Selection,command?:Command)=>{
     if(running.current)return;
+    resetLookup();
     running.current=true;
     const epoch=++generation.current;
     const current=()=>epoch===generation.current;
@@ -133,7 +156,7 @@ export function AdjustmentDesk(){
       if(choice){
         setQuantity("");setReference("");setSource(choice.movement??"");setReceipt(undefined);
       }
-      selected.current={position:next.position?keyOf(next.position):undefined,kind:next.kind,id:next.item?.id};
+      selected.current={exact:selection.exact,position:next.position?keyOf(next.position):undefined,kind:next.kind,id:next.item?.id};
       setView(next);setStale(false);
       if(command || choice?.id || (!context && !ctx.owner && next.item))setPanel("review");
       else if(choice?.movement)setPanel("report");
@@ -151,7 +174,7 @@ export function AdjustmentDesk(){
       }
       requestAnimationFrame(()=>notice.current?.focus());
     }finally{if(current()){setBusy(false);running.current=false;}}
-  },[clear]);
+  },[clear,resetLookup]);
   useEffect(()=>{
     const open=()=>{
       generation.current++;running.current=false;clear();
@@ -162,22 +185,73 @@ export function AdjustmentDesk(){
     };
     const channel=typeof BroadcastChannel==="undefined"?undefined:new BroadcastChannel("businessos-workspace-context");
     channel?.addEventListener("message",open);open();
-    return ()=>{generation.current++;running.current=false;channel?.close();};
+    return ()=>{scan.current?.abort();generation.current++;running.current=false;channel?.close();};
   },[clear,run]);
   const context=view?.context;
   useEffect(()=>{
     const refresh=()=>{if(context && navigator.onLine)void run(context);};
-    const network=()=>{setOffline(!navigator.onLine);if(navigator.onLine)refresh();else setStale(true);};
+    const network=()=>{setOffline(!navigator.onLine);if(navigator.onLine)refresh();else {resetLookup();setStale(true);}};
     setOffline(!navigator.onLine);
     window.addEventListener("offline",network);window.addEventListener("online",network);window.addEventListener("focus",refresh);
     return ()=>{window.removeEventListener("offline",network);window.removeEventListener("online",network);window.removeEventListener("focus",refresh);};
-  },[run,context]);
+  },[run,context,resetLookup]);
 
   const p=view?.position,item=view?.item,kind=view?.kind??"QUARANTINE";
   const source=view?.sources.find(s=>s.id===sourceId);
   const disabled=busy||offline||!!pending;
   const blocked=disabled||stale;
-  const choose=(choice:Selection)=>void run(context,{position:selected.current.position,kind,...choice});
+  const choose=(choice:Selection)=>void run(context,{
+    position:selected.current.position,exact:choice.position?undefined:selected.current.exact,kind,...choice,
+  });
+  async function findPosition(code:string){
+    if(!context?.owner || !p || opened || blocked || running.current || scan.current)return;
+    const controller=new AbortController();
+    scan.current=controller;
+    const {signal}=controller;
+    setLookup({pending:true});
+    let checkingPositions=false;
+    try{
+      const {product,variantId}=await api().lookupCatalogBarcode({code},{...context.access,signal});
+      if(signal.aborted)return;
+      const variant=product.variants.find(v=>v.id===variantId);
+      if(product.status!=="ACTIVE" || variant?.status!=="ACTIVE")throw new NoBarcodeMatch();
+      const exact={branchId:p.branchId,locationId:p.locationId,variantId,sku:variant.sku};
+      checkingPositions=true;
+      const next=await read(context,{exact,kind},{signal,previous:p});
+      if(signal.aborted || !next.position)return;
+      const match=next.position;
+      if(keyOf(match)!==keyOf(p)){
+        if((quantity || reference || sourceId || reason!=="DAMAGED") &&
+            !window.confirm("Discard the unsaved adjustment for "+p.sku+" and select "+match.sku+"?")){
+          setLookup({message:"Draft kept. "+p.sku+" is still selected."});
+          return;
+        }
+        setQuantity("");setReference("");setSource("");setReason("DAMAGED");setReceipt(undefined);
+      }
+      selected.current={position:keyOf(match),exact,kind,id:next.item?.id};
+      setView(next);setError("");
+      const available=match.available===null?"Stock needs review.":"Available "+match.available+" "+match.unit;
+      setLookup({message:match.sku+" selected at "+match.branchLabel+" / "+match.locationLabel+". "+available});
+    }catch(cause){
+      if(signal.aborted)return;
+      const failure=cause instanceof ApiError?cause:undefined;
+      if(cause instanceof RequestUnavailable || (failure && ([401,403].includes(failure.status) ||
+          failure.envelope.code==="VERSION_CONFLICT" || (checkingPositions && failure.status===404)))){
+        clear();
+        setError(failure?.status===401?"Sign in again to continue.":"Access or workspace changed. Reopen your workspace.");
+        requestAnimationFrame(()=>notice.current?.focus());
+      }else if(cause instanceof NoBarcodeMatch || failure?.status===404){
+        setLookup({error:noMatch});
+      }else{
+        setLookup({error:failure?.status===429?"Wait a moment before scanning again.":
+          failure?.status===409?"Stock changed. Refresh stock before scanning again.":
+          "Could not check the item. Check your connection and try again."});
+      }
+    }finally{
+      if(scan.current===controller)scan.current=null;
+    }
+  }
+
   function create(direct=false){
     if(!p||blocked||p.stockVersion===null||p.quarantineVersion===null||!p.allowedKinds.includes(kind))return;
     const base={branchId:p.branchId,locationId:p.locationId,variantId:p.variantId,expectedStockVersion:p.stockVersion,
@@ -213,7 +287,7 @@ export function AdjustmentDesk(){
   return <main className={styles.page} aria-labelledby="title">
     <WorkspaceHeader title="Inventory" titleId="title" description="Review stock changes and damaged stock.">
       {!opened && refreshButton}
-      {p && <button disabled={blocked} data-variant="primary" onClick={()=>setPanel("report")}>New adjustment</button>}
+      {p && <button disabled={blocked||lookup.pending} data-variant="primary" onClick={()=>{resetLookup();setPanel("report");}}>New adjustment</button>}
     </WorkspaceHeader>
     <InventoryTabs/>
     {!opened && messages}
@@ -221,9 +295,15 @@ export function AdjustmentDesk(){
         {p&&<Panel className={styles.panel+" "+local.position} aria-labelledby="stock">
           <h2 id="stock">Stock position</h2>
           <div className={styles.form}><label>Item and location<select disabled={disabled} value={keyOf(p)}
-            onChange={e=>choose({position:e.target.value})}>
+            onChange={e=>{setManualSelection(n=>n+1);choose({position:e.target.value});}}>
             {view.positions.map(v=><option key={keyOf(v)} value={keyOf(v)}>{v.sku} / {v.branchLabel} / {v.locationLabel}</option>)}
           </select></label></div>
+          {context.owner && !opened && <div className={local.lookup}>
+            <BarcodeLookup key={manualSelection} className={local.scan} disabled={blocked}
+              hint={"Select an item at "+p.branchLabel+" / "+p.locationLabel+". Stock stays unchanged."}
+              pending={!!lookup.pending} error={lookup.error??""} onChange={resetLookup} onLookup={findPosition}/>
+            <div role="status" aria-label="Adjustment barcode result" aria-atomic="true">{lookup.message}</div>
+          </div>}
           <dl className={local.summary}>{[["Available",p.available],["On hand",p.onHand],["Held",p.reserved],["Allocated",p.allocated],
             ["Pending damage",p.pendingDamage],["Quarantined",p.quarantined]].map(([name,value])=>
             <div key={name}><dt>{name}</dt><dd>{value===null?"Unknown":value+" "+p.unit}</dd></div>)}</dl>

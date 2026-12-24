@@ -55,3 +55,55 @@ git -c core.safecrlf=false diff --check
 ## Review limits
 
 NOT_RUN for hosted rollout, production traffic, full backup restoration, live migration of historic fixture openings, real merchant usability measures, full manual assistive technology and contrast certification. The UI tests use an elevated session. API tests exercise standard access and denial. The simulated inventory lease loss and the general outbox crash tests are separate. No independent reviewer has signed off on stock concurrency, permissions, recovery or RG2. Keep the synthetic flags off outside the controlled fixture. M03.06 has not been started.
+
+## BC-03 verification
+
+23 December 2026 IST · B03 / INV-001/002 / PROD-034 · [v3.4 M03.05 §1A](../../../prompts/Amibey_BusinessOS_v3_4_M02_Transition_Pack/prompts/M03/M03.05.md) · [Approval](APPROVAL.md) · [Implementation and rollback](IMPLEMENTATION_EVIDENCE.md)
+
+**PASS_REVIEW_REQUIRED** for the approved read-only inventory lookup. **BLOCKED** for proof of no movements on label reprint. The application has order and receipt printing but no variant label reprint action. Printing belongs to the separate catalog workflow in [BC-02](../../product/BARCODE_FLOW_PLAN.md#bc-02). Once available, repeat the movement, balance and event snapshot around reprint. A second scan is only evidence of a second read.
+
+Windows PowerShell, Node 22.22.2, pnpm 9.4.0, disposable Docker fixtures, local TLS and Chromium. Working tree based on 5f3c4ad including earlier BC-01 and BC-02 changes. No business records, production configuration, live tracker, commit, PR or release changed. Independent engineering review of this delta remains required before merge. The existing tracker points here.
+
+| Check | Observed result |
+| --- | --- |
+| [Inventory browser](../../../tests/inventory/barcode-browser.test.mjs) | Passed. Exact 00017 and alternate alt+7 returned Clay bowl / Small / BOWL. MAIN showed 1.25 KG available and 0 KG reserved. ANNEX had no movements and showed 0 KG. The repeated Enter issued a fresh balance GET. Database snapshots preserved the one movement, one balance and movement event count. No non-GET API requests, page exceptions or movement drawer observed during lookup. |
+| Failure and scope | Unknown label, interrupted balance read, delayed response across branch change, injected wrong location, missing unit, drift and revoked inventory permission exercised. Wrong or stale results did not replace the active site. Drift suppressed availability. Revocation cleared the stock view. |
+| Keyboard and reflow | Kept focus and selection after Enter. Verified mobile availability in view, manual button submission and no document overflow at 320, 390, 768 and 1440 CSS px under reduced motion. Visually inspected the focus outline and result layout in [desktop](bc03-1440.png), [tablet](bc03-768.png) and [mobile](bc03-390.png) captures. |
+| Existing workflow | Both browser tests passed on the final build in 97.261 s with no skips. The existing test covered receipt, excessive issue, correction, stale version, lost response, retry and refresh failure at seven widths. Initial browser pair also passed before refinements to mobile visibility and error handling. |
+| Arithmetic, HTTP and barcode | 5/5 arithmetic and HTTP checks plus 1/1 exact barcode parser test. Compatibility check against HEAD passed. |
+| Native, contract, recovery and load | 4/4 passed. Tenant isolation, permissions, branch/location mismatch, duplicate key, concurrent receipt, correction, immutable journal, failed transaction rollback, verifier retry and divergent projection checks. Fault injection produced expected 500/503 and mismatch telemetry. |
+| Local contention | 55 requests in 4.602 s, 11.95 requests/s, p50 2,319 ms and p95 4,436 ms. 45 HTTP 200, one 201, nine conflicting 409 and zero 5xx. Grid query 0.052 ms, prefix replay 10.85 ms. The existing benchmark measures requests contending for the same stock position. Scan latency was not measured. Review tail latency before wider rollout. |
+| Import and migration | 2/2 passed. Selected rows posted once and reversal was limited to unused inventory. PostgreSQL 17.9 advanced from 24 to 41 migrations with workspace, product and SKU preservation, Prisma drift check and repeat deployment. |
+| Build and security | Business Web production build, strict typecheck (14/14 tasks, 13 cached), ESLint, dependency boundaries (372 modules), targeted SAST (309 files), Gitleaks 8.30.1 (2,047 files, positive control detected) and diff check passed. Raw audit exited 1 with eight moderate and one low finding. The release guard passed with zero high or critical advisories. Dependencies unchanged. |
+
+### Commands for this delta
+
+```powershell
+pnpm.cmd --filter @businessos/business-web build
+pnpm.cmd exec eslint tests/inventory/barcode-browser.test.mjs --max-warnings 0
+pnpm.cmd lint
+pnpm.cmd typecheck
+node --test tests/inventory/arithmetic.test.mjs tests/contracts/http.test.mjs
+node --test tests/catalog-media/barcode-query.test.mjs
+node scripts/contracts/generate.mjs --check --base-ref (git rev-parse HEAD)
+$env:CHECKPOINT_DISABLE='1'
+node --test --test-concurrency=1 tests/inventory/native.test.mjs tests/inventory/recovery.test.mjs tests/inventory/contract.test.mjs tests/inventory/load.test.mjs
+node --test --test-concurrency=1 tests/inventory/imports.test.mjs tests/inventory/migration.test.mjs
+$env:M0202_PLAYWRIGHT_MODULE="$env:LOCALAPPDATA/npm-cache/_npx/31e32ef8478fbf80/node_modules/playwright/index.mjs"
+$env:M0202_OPENSSL="C:/Program Files/Git/usr/bin/openssl.exe"
+$env:M0305_EVIDENCE_DIR="$PWD/.turbo/m0305-bc03"
+node --test --test-concurrency=1 tests/inventory/barcode-browser.test.mjs tests/inventory/browser.test.mjs
+node scripts/release/sast.mjs
+$env:GITLEAKS_BIN=(Resolve-Path .turbo/m02-01/scanner/gitleaks.exe).Path
+node scripts/security/scan-secrets.mjs
+$report=Join-Path (Resolve-Path .turbo) ("dependency-audit-bc03-"+[Guid]::NewGuid().ToString()+".json")
+$raw=pnpm.cmd audit --audit-level high --json
+$status=$LASTEXITCODE
+[IO.File]::WriteAllLines($report,[string[]]$raw,[Text.UTF8Encoding]::new($false))
+Write-Output "pnpm audit exit $status"
+(Get-Content -Raw $report | ConvertFrom-Json).metadata.vulnerabilities | ConvertTo-Json
+node scripts/release/gate.mjs audit $report $status
+git -c core.safecrlf=false diff --check -- .
+```
+
+NOT_RUN for physical scanners, label printing, external merchant timing, full assistive technology or contrast certification, hosted deployment and production traffic. Scanning was exercised through keyboard input and Enter. No adjustment, count or transfer scanning was implemented.

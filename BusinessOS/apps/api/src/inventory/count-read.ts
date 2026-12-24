@@ -5,7 +5,8 @@ import { clock, closed } from "./reservation-model.js";
 import { CountAccess } from "./count-access.js";
 import type { CountAuth, CountContext, CountLine, CountRow, CountViewer } from "./count-model.js";
 import type { CountLocation } from "./count-policy.js";
-import { countId, states } from "./count-model.js";
+import { barcodeQuery } from "../catalog-products/model.js";
+import { countId, isStale, stateChanged, states } from "./count-model.js";
 import { decimal, scaled } from "./model.js";
 
 export class CountRead extends CountAccess {
@@ -63,6 +64,29 @@ export class CountRead extends CountAccess {
   private progress(lines:CountLine[],view:CountViewer,row:CountRow) {
     const verifying=view==="VERIFIER" || view!=="COUNTER" && row.state==="SECOND_COUNT";
     return {completed:lines.filter(l=>(verifying?l.verified:l.counted)!==null).length,total:lines.length};
+  }
+
+  lookupBarcode(auth:CountAuth,id:unknown,query:Record<string,unknown>) {
+    const code=barcodeQuery(query);
+    return this.scoped(auth,async ctx=>{
+      const row=await this.record(ctx,countId(id));
+      const p=this.binding(ctx,row.branch_id,row.location_id);
+      const view=await this.viewAs(ctx,p,row);
+      if(view!=="COUNTER" && view!=="VERIFIER") throw new ForbiddenException();
+      if(row.state!==(view==="COUNTER"?"OPEN":"SECOND_COUNT")) return stateChanged();
+      if(!this.policy.accepting(ctx.tenant) || row.policy_version!==p.policyVersion) return isStale();
+      await this.ledger.check(ctx.tx,ctx.tenant,p.branchId,p.locationId,true);
+      const item=await this.ledger.products.resolveActiveBarcode(ctx.tx,ctx.tenant,code);
+      const lines=(await this.lines(ctx,row)).filter(line=>line.variant_id===item.variantId);
+      const line=lines[0];
+      if(!line || lines.length!==1) throw new NotFoundException();
+      const unit=this.ledger.unit(ctx.tenant,{id:item.variantId,...item,active:true});
+      if(item.sku!==line.sku || item.onePiece!==line.one_piece || unit.unit!==line.unit || unit.scale!==line.scale)
+        return isStale();
+      const own=view==="COUNTER"?line.counted:line.verified;
+      const canTally=line.unit==="EA" && line.scale===0 && (!line.one_piece || scaled(own??"0")===0n);
+      return {lineId:line.id,round:row.round,version:row.version,canTally};
+    });
   }
 
   detail(auth:CountAuth,id:unknown) {

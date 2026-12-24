@@ -49,9 +49,9 @@ export function extended(quantity:bigint,unit:bigint) {
   const raw=quantity*unit, integral=raw/100000000n, rest=raw%100000000n;
   return integral+(rest>50000000n || rest===50000000n && integral%2n===1n ? 1n : 0n);
 }
-export function draft(value:unknown,revision:boolean) {
+export function draft(value:unknown,revision:boolean,planned=false) {
   const body=record(value,["branchId","supplierId","supplierVersion","policyVersion","pricingVersion","shipping",
-    "shippingMinor","expectedDate","lines",...(revision?["reason"]:[])]);
+    "shippingMinor","expectedDate","lines",...(planned && value && typeof value==="object" && Object.hasOwn(value,"cartons")?["cartons"]:[]),...(revision?["reason"]:[])]);
   const expectedDate=text(body.expectedDate,"expected date",10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expectedDate) || expectedDate.startsWith("0000") ||
     !Number.isFinite(Date.parse(expectedDate)) || new Date(expectedDate).toISOString().slice(0,10)!==expectedDate) reject("expected date");
@@ -63,7 +63,7 @@ export function draft(value:unknown,revision:boolean) {
       taxMinor,taxNote:text(l.taxNote,"tax reference",120,taxMinor!=="0")};
   });
   if (new Set(lines.map(l=>l.variantId)).size!==lines.length) reject("duplicate SKU");
-  return {branchId:id(body.branchId),supplierId:id(body.supplierId),supplierVersion:body.supplierVersion,
+  return {cartons:body.cartons,branchId:id(body.branchId),supplierId:id(body.supplierId),supplierVersion:body.supplierVersion,
     pricingVersion:body.pricingVersion,policyVersion:body.policyVersion,shipping:text(body.shipping,"shipping"),
     shippingMinor:minor(body.shippingMinor,"shipping charge"),expectedDate,lines,reason:revision?text(body.reason,"reason"):""};
 }

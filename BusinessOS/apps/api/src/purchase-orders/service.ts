@@ -1,3 +1,5 @@
+import { boxes, cartonView, planCartons, saveCartons } from "./cartons.js";
+import { barcodeQuery } from "../catalog-products/model.js";
 import { isMarketCurrency } from "../market-currency.js";
 import { ForbiddenException, HttpException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
@@ -8,7 +10,7 @@ import type { OwnerIdentity } from "../owner-auth/service.js";
 import type { Sql } from "../owner-auth/types.js";
 import type { WorkspaceService } from "../workspaces/service.js";
 import { decimal, scaled } from "../inventory/model.js";
-import { close, conflict, draft, minor, price, record, remaining, text } from "./model.js";
+import { close, conflict, draft, minor, price, record, reject, remaining, text } from "./model.js";
 import type { Action, Line, Product, PurchasePolicy, Status, Terms } from "./model.js";
 
 type Auth=RequestContext["auth"];
@@ -122,7 +124,7 @@ export class PurchaseOrders {
     return {row,lines,requiresChecker,canApprove,received};
   }
 
-  detail(auth:Auth,order:string,query:Query) {
+  detail(auth:Auth,order:string,query:Query,planned=false) {
     return this.scoped(auth,async s=>{
       const {version,...rest}=query;
       record(rest,[]);
@@ -132,7 +134,8 @@ export class PurchaseOrders {
         FROM po_versions WHERE tenant_id=$1 AND order_id=$2 ORDER BY version`,[s.tenantId,order])).rows;
       const {snapshot,...fields}=row;
       const {reviewFromMinor,...terms}=snapshot;
-      return {...fields,...terms,requiresChecker,canApprove:canApprove && row.status==="DRAFT" && row.version===row.currentVersion
+      const cartons=planned?await cartonView(s,row,lines,received):[];
+      return {...fields,...terms,...(cartons.length?{cartons}:{}),requiresChecker,canApprove:canApprove && row.status==="DRAFT" && row.version===row.currentVersion
         && s.policy.version===terms.policyVersion && reviewFromMinor===s.policy.reviewFromMinor,
         lines:lines.map(line=>({...line,remaining:decimal(scaled(remaining(line))-(received.get(line.variantId)??0n))})),timeline};
     });
@@ -150,7 +153,50 @@ export class PurchaseOrders {
     if (products.length!==variantIds.length) throw new NotFoundException();
     return {supplier,products,pricing:await this.pricing(s)};
   }
-  command(auth:Auth,action:Action,input:unknown,key:string,request:string,order?:string,match?:unknown) {
+  private async label(s:Scope,order:string,cartonId:string,match?:unknown) {
+    const {row,lines,received}=await this.read(s,order);
+    if (match!==undefined) requireCurrentVersion(match,row.version);
+    const box=(await cartonView(s,row,lines,received)).find(b=>b.cartonId===cartonId);
+    if (!box) throw new NotFoundException();
+    if (box.eligibility!=="READY" || s.policy.version!==row.snapshot.policyVersion)
+      conflict("This carton is not available. Reload and check the current order and receipts.");
+    return {box,version:row.version};
+  }
+
+  verifyCarton(auth:Auth,order:string,cartonId:string,query:Query) {
+    const code=barcodeQuery(query);
+    return this.scoped(auth,async s=>{
+      const {box,version}=await this.label(s,order,cartonId);
+      if (box.code!==code) throw new NotFoundException();
+      return {cartonId,version};
+    });
+  }
+
+  printCarton(auth:Auth,order:string,cartonId:string,input:unknown,key:string,match:unknown) {
+    const reason=text(record(input,["reason"]).reason,"reason",240,false);
+    return this.scoped(auth,async s=>{
+      const {tx,tenantId:tenant,membershipId:member}=s;
+      if (typeof match!=="string") invalid("If-Match");
+      const {box,version}=await this.label(s,order,cartonId,match);
+      const fingerprint=mac(this.identity.keys.lookup,"po-carton-print",tenant,member,
+        JSON.stringify([order,cartonId,version,reason])).toString("hex");
+      const prior=(await tx.query<{id:string;fingerprint:string}>(`SELECT id,fingerprint FROM po_carton_prints
+        WHERE tenant_id=$1 AND member_id=$2 AND command_key=$3`,[tenant,member,key])).rows[0];
+      if (prior) {
+        requireMatchingFingerprint(prior.fingerprint,fingerprint);
+        return {printId:prior.id,cartonId,version,code:box.code};
+      }
+      if (box.printCount && !reason) reject("reprint reason");
+      if (!box.printCount && reason) reject("first print");
+      const printId=randomUUID();
+      await tx.query(`INSERT INTO po_carton_prints(tenant_id,order_id,version,carton_id,id,member_id,user_id,
+        command_key,fingerprint,method,reason) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [tenant,order,version,cartonId,printId,member,s.userId,key,fingerprint,box.printCount?"REPRINT":"PRINT",reason]);
+      return {printId,cartonId,version,code:box.code};
+    });
+  }
+
+  command(auth:Auth,action:Action,input:unknown,key:string,request:string,order?:string,match?:unknown,planned=false) {
     return this.scoped(auth,async s=>{
       const {tx,tenantId:tenant,membershipId:member,policy}=s;
       if (action==="APPROVE" && !policy.canApprove) throw new ForbiddenException();
@@ -169,9 +215,11 @@ export class PurchaseOrders {
       if (prior?.received.size && (action==="REVISE" || action==="CANCEL"))
         conflict("Goods have been received. Only outstanding quantities can be closed.");
       const target=order??randomUUID(),version=(prior?.row.version??0)+1;
+      const previous=prior?await boxes(s,prior.row):[];
+      let cartons=previous;
       let status:Status,lines:Line[],snapshot:Terms,reason="",branchId:string;
       if (action==="CREATE" || action==="REVISE") {
-        const data=draft(input,!!prior);
+        const data=draft(input,!!prior,planned);
         branchId=data.branchId;
         if (prior && (prior.row.branchId!==branchId || prior.row.supplierId!==data.supplierId ||
           !["APPROVED","DRAFT"].includes(prior.row.status))) conflict("Only an open draft or untouched approval can be revised for the same supplier and branch.");
@@ -184,6 +232,7 @@ export class PurchaseOrders {
         snapshot={...supplier,...pricing,policyVersion:policy.version,reviewFromMinor:policy.reviewFromMinor,
           shipping:data.shipping,shippingMinor:data.shippingMinor,expectedDate:data.expectedDate,totalMinor:priced.totalMinor};
         lines=priced.lines;
+        cartons=planCartons(data.cartons,lines,previous,prior?.lines??[]);
         status="DRAFT";
         reason=data.reason;
         // The workspace authority lock serializes number allocation per tenant through commit.
@@ -207,6 +256,7 @@ export class PurchaseOrders {
             lines.some(l=>!products.some(p=>p.id===l.variantId && p.sku===l.sku && p.unit===l.unit && p.scale===l.scale &&
               p.label===l.label && (!p.onePiece || l.quantity==="1"))))
             conflict("Terms or policy changed. Revise the draft before approval.");
+          cartons=planCartons(undefined,lines,previous,lines);
           status="APPROVED";
         } else {
           const data=record(input,action==="CANCEL"?["reason"]:["reason","all","lines"]);
@@ -242,6 +292,7 @@ export class PurchaseOrders {
           (l->>'quantity')::numeric,(l->>'cancelled')::numeric,(l->>'unitCostMinor')::bigint,
           (l->>'taxMinor')::bigint,l->>'taxNote',(l->>'totalMinor')::bigint
         FROM jsonb_array_elements($4::jsonb) WITH ORDINALITY AS items(l,n)`,[tenant,target,version,JSON.stringify(lines)]);
+      await saveCartons(s,target,version,cartons,previous);
       return {id:target,version,status};
     });
   }

@@ -42,3 +42,15 @@
 .review div {display:flex;gap:12px;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--ads-border)}
 .review dt {color:var(--ads-text-secondary)}
 .review dd {margin:0;text-align:right;font-weight:600}
+
+.lookup { min-inline-size:0; overflow-wrap:anywhere; }
+.scan { display:flex; align-items:end; flex-wrap:wrap; gap:var(--ads-space-2); margin-block-end:var(--ads-space-2); }
+.scan label { display:grid; gap:var(--ads-space-1); flex:1 1 11rem; min-inline-size:0; }
+.scan button { flex:auto; }
+.lookup > [role="status"]:not(:empty) {
+  margin-block-start:var(--ads-space-2);
+  padding:var(--ads-space-3);
+  background:var(--ads-primary-soft);
+  border-radius:var(--ads-radius-control);
+  font-weight:600;
+}

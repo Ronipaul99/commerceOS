@@ -3,7 +3,7 @@ import { Icon } from "../navigation/icons";
 
 import workflow from "../navigation/workflows.module.css";
 import { WorkspaceHeader, StepLink, useTaskShortcut } from "../navigation/workflows";
-import { TaskDialog, Panel, Toolbar, DataTable, StatusBadge, EmptyState } from "@businessos/ui-web";
+import { BarcodeLookup, TaskDialog, Panel, Toolbar, DataTable, StatusBadge, EmptyState } from "@businessos/ui-web";
 
 import { NavigationContext, useNavigationGuard } from "../navigation/context";
 
@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useContext, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError, BusinessOSApiClient } from "@businessos/api-client";
-import type { CatalogSnapshot, ProductDetail, ProductPage, ProductStatus, ProductWrite } from "@businessos/api-contracts";
+import type { CatalogBarcodeMatch, CatalogSnapshot, ProductDetail, ProductPage, ProductStatus, ProductWrite } from "@businessos/api-contracts";
 import { Pricing } from "./pricing";
 import { Gallery } from "./gallery";
 import { newVariant, VariantFields } from "./variant-fields";
@@ -51,6 +51,11 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
   const [query, setQuery] = useState<Query>({});
   const [section, setSection] = useState("Details");
   const [variantIndex, setVariantIndex] = useState<number>();
+  const [match, setMatch] = useState<Omit<CatalogBarcodeMatch, "product"> & { code: string }>();
+  const [lookupError, setLookupError] = useState("");
+  const [lookingUp, setLookingUp] = useState(false);
+  const matchedRow = useRef<HTMLDivElement>(null);
+  const [labels, setLabels] = useState<{ variantId: string; aliases: string[]; review: boolean }>();
   const [saved, setSaved] = useState<ProductDetail>();
   const [draft, setDraft] = useState<ProductWrite>();
   const [tags, setTags] = useState("");
@@ -67,6 +72,7 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
   const currentId = saved?.id;
 
   function loadDraft(product: ProductDetail, revision: number) {
+    setMatch(undefined);
     setVariantIndex(undefined);
     setSaved(product);
     setDraft(draftOf(product, revision));
@@ -79,6 +85,10 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
     active.current = controller;
     const { signal } = controller;
     setView(undefined);
+    setMatch(undefined);
+    setLookupError("");
+    setLookingUp(false);
+    setLabels(undefined);
     setVariantIndex(undefined);
     setDraft(undefined);
     setSaved(undefined);
@@ -121,6 +131,10 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
     else document.getElementById(nameInput)?.focus();
   }, [editorOpen, currentId]);
 
+  useEffect(() => {
+    if (match) matchedRow.current?.focus();
+  }, [match]);
+
   const navigation = useContext(NavigationContext);
   useNavigationGuard(mayDiscard);
   function mayDiscard() {
@@ -147,7 +161,76 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
     finally { if (!controller.signal.aborted) setBusy(false); }
   }
 
+  function clearLookup() {
+    if (lookingUp) {
+      active.current?.abort();
+      setLookingUp(false);
+      setBusy(false);
+    }
+    setMatch(undefined);
+    setLookupError("");
+  }
+
+  function lookup(code: string) {
+    if (!view || busy) return;
+    setMatch(undefined);
+    setLookupError("");
+    setLookingUp(true);
+    void run(async (current, signal) => {
+      try {
+        const result = await client().lookupCatalogBarcode({ code }, { ...current.access, signal });
+        if (signal.aborted) return;
+        const { product, ...selection } = result;
+        if (!mayDiscard()) return;
+        retry.current = undefined;
+        loadDraft(product, current.taxonomy.revision);
+        setSection("Variants");
+        setMatch({ ...selection, code });
+      } catch (cause) {
+        if (signal.aborted) return;
+        setLookupError(cause instanceof ApiError && cause.status === 404
+          ? "No active variant matched. Check the full barcode or search by SKU."
+          : message(cause));
+      } finally {
+        if (!signal.aborted) setLookingUp(false);
+      }
+    });
+  }
+
+  function reviewLabels(variantId: string) {
+    if (!saved) return;
+    void run(async (current, signal) => {
+      const data = await client().getCatalogBarcodes(saved.id, { ...current.access, signal });
+      if (signal.aborted) return;
+      const row = data.variants.find(v => v.variantId === variantId);
+      if (!row || data.version !== saved.version) {
+        setError("The product changed. Reload before reviewing barcodes.");
+        return;
+      }
+      setLabels(row);
+    });
+  }
+
+  function saveLabels() {
+    if (!labels || !saved) return;
+    const body = { variantId: labels.variantId, aliases: labels.aliases.map(code => code.trim()).filter(Boolean) };
+    void run(async (current, signal) => {
+      const fingerprint = JSON.stringify([saved.id, saved.version, body]);
+      if (retry.current?.fingerprint !== fingerprint) retry.current = { fingerprint, key: crypto.randomUUID() };
+      const result = await client().updateCatalogBarcodes(saved.id, body, {
+        ...current.access, signal, idempotencyKey: retry.current.key, ifMatch: '"' + saved.version + '"',
+      });
+      if (signal.aborted) return;
+      retry.current = undefined;
+      setMatch(undefined);
+      setSaved({ ...saved, version: result.version });
+      setLabels(undefined);
+      setStatus("Alternate barcodes saved.");
+    });
+  }
+
   function filter(event: FormEvent<HTMLFormElement>) {
+    clearLookup();
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const next: Query = {
@@ -163,6 +246,7 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
 
   function newProduct() {
     if (!view || !mayDiscard()) return;
+    clearLookup();
     setSaved(undefined);
     setTags(""); setSection("Details"); setVariantIndex(undefined);
     setError("");
@@ -223,6 +307,7 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
   useTaskShortcut("#new", canEdit && !!categories.length && !busy, newProduct);
   const close = () => {
     if (!mayDiscard()) return;
+    clearLookup();
     setDraft(undefined); setSaved(undefined); setError(""); setStatus(""); setVariantIndex(undefined);
   };
   return <main className={styles.page} aria-labelledby="products-title">
@@ -235,7 +320,7 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
       {saved && <button type="button" disabled={busy} onClick={close}>Close product</button>}
       {!creating && canEdit && <button type="button" data-variant={draft ? "ghost" : "primary"} disabled={busy || !categories.length} onClick={newProduct}><Icon name="plus" size={18}/>Add product</button>}
     </WorkspaceHeader>
-    {error && <p className={styles.notice} role="alert">{error}</p>}
+    {error && !labels && <p className={styles.notice} role="alert">{error}</p>}
     <div className={styles.notice} role="status">{loading ? "Loading products…" : status}</div>
     {!draft && view && <section aria-label="Loaded products" className={styles.summary}>
         <div>Products loaded<strong>{view.page.items.length}{view.page.nextCursor?"+":""}</strong></div>
@@ -270,6 +355,9 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
               </div></details>
             </fieldset>
           </form>
+          <BarcodeLookup className={local.search} disabled={busy && !lookingUp} pending={lookingUp}
+            error={lookupError} onChange={clearLookup} onLookup={lookup} />
+          {match && <strong>Text search results</strong>}
           {draft && view.page.items.length ? <div className={local.matches}>
             {view.page.items.map(product=>
               <button key={product.id} type="button" data-variant="ghost" disabled={busy}
@@ -302,7 +390,7 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
         </Toolbar>
         {saved && <div className={styles.tabs} aria-label="Product sections">
           {["Details","Variants",...(pricingEnabled?["Pricing"]:[]),...(mediaEnabled?["Images"]:[])].map(tab=>
-            <button key={tab} type="button" aria-pressed={section===tab} onClick={()=>setSection(tab)}>{tab}</button>)}
+            <button key={tab} type="button" aria-pressed={section===tab} onClick={()=>{ if (tab !== "Variants") setMatch(undefined); setSection(tab); }}>{tab}</button>)}
         </div>}
         {view && saved?.status === "ACTIVE" && navigation?.allowed.has("inventory") &&
           <div className={workflow.variants}>{saved.variants.filter(v => v.status === "ACTIVE").map(v =>
@@ -342,7 +430,26 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
             </div>
             {creating && <h3>First variant</h3>}
             {saved && section==="Variants" && <DataTable label="Variants" rows={draft.variants} rowKey={v=>v.id} columns={[
-              {name:"Variant",render:v=><strong>{v.label}</strong>},{name:"SKU",render:v=>v.sku},
+              {name:"Variant",render:v=>match?.variantId === v.id
+                ? <div className={local.matched} tabIndex={-1} ref={matchedRow} role="group"
+                    aria-label={"Barcode match: " + v.label + " · " + v.sku}>
+                    <StatusBadge tone="success">Barcode match</StatusBadge>
+                    <strong>{v.label}</strong>
+                    {Object.entries(v.attributes).map(([key, value]) =>
+                      <small key={key}>{category?.attributes.find(a => a.key === key)?.label ?? key} · {String(value)}</small>)}
+                  </div>
+                : <strong>{v.label}</strong>},{name:"SKU",render:v=>v.sku},
+              {name:"Barcode", render:v=><div className={local.code}>
+                {match?.variantId === v.id ? <>
+                  <strong>{match.kind === "ALIAS" ? match.code : v.barcode}</strong>
+                  <small>{match.kind === "ALIAS" ? "Alternate" : "Primary"} · {match.source === "INTERNAL"
+                    ? "Internal" : match.source === "LEGACY" ? "Existing" : "Manufacturer"}</small>
+                  {match.kind === "ALIAS" && <span>Primary · {v.barcode || "Unassigned"}</span>}
+                </> : v.barcode || "Unassigned"}
+                {v.status !== "ARCHIVED" && saved.variants.some(row=>row.id===v.id) &&
+                  <button type="button" data-variant="ghost" aria-label={"Review barcodes for " + v.sku}
+                    onClick={()=>reviewLabels(v.id)}>Review codes</button>}
+              </div>},
               {name:"Status",render:v=><StatusBadge tone={v.status==="ACTIVE"?"success":"neutral"}>{v.status}</StatusBadge>},
               {name:"Action",render:v=><button type="button" data-variant="ghost" onClick={()=>setVariantIndex(draft.variants.indexOf(v))}>Edit variant</button>},
             ]}/>}
@@ -365,8 +472,27 @@ export function Products({ mediaEnabled, pricingEnabled }: { mediaEnabled: boole
           </div>}
         </form>
         </div>
+        {labels && saved && <TaskDialog title="Review barcodes" busy={busy} onDismiss={() => { if (!busy) { setLabels(undefined); setError(""); } }}>
+          <form className={styles.form} onSubmit={e => { e.preventDefault(); saveLabels(); }}>
+            {saved.variants.filter(v => v.id === labels.variantId).map(v =>
+              <div className={local.code} key={v.id}><strong>{v.label} · {v.sku}</strong>
+                <span>Saved barcode · {v.barcode ?? "Unassigned"}</span>
+                {labels.review && <p role="alert">This existing code conflicts with another code or uses an unsupported format. Check the label and correct it in Edit variant.</p>}
+              </div>)}
+            <label>Alternate manufacturer codes
+              <textarea data-initial-focus value={labels.aliases.join("\n")} rows={5} disabled={busy} spellCheck={false}
+                onChange={e=>setLabels({...labels, aliases:e.target.value.split("\n")})} />
+            </label>
+            <p>Enter up to eight codes, one per line. Check them against this variant. Removed codes stay reserved.</p>
+            {error && <p role="alert">{error}</p>}
+            <div className="ads-task-actions">
+              <button type="button" disabled={busy} onClick={()=>{setLabels(undefined); setError("");}}>Cancel</button>
+              <button type="submit" disabled={busy || !editable} data-variant="primary">{busy ? "Saving…" : "Save alternate codes"}</button>
+            </div>
+          </form>
+        </TaskDialog>}
         {variantIndex!==undefined && saved && <VariantEditor index={variantIndex} draft={draft} saved={saved} editable={editable}
-          attributes={category?.attributes ?? []} close={()=>setVariantIndex(undefined)} update={variants=>{setDraft({...draft,variants});setVariantIndex(undefined);}}/>}
+          attributes={category?.attributes ?? []} close={()=>setVariantIndex(undefined)} update={variants=>{setMatch(undefined);setDraft({...draft,variants});setVariantIndex(undefined);}}/>}
         <div hidden={section!=="Pricing"}>
         {pricingEnabled && saved && view && <Pricing key={saved.id} product={saved} access={view.access} pending={pricePending} />}
         </div><div hidden={section!=="Images"}>

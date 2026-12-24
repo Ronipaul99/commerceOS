@@ -11,6 +11,7 @@ import { ApiError, BusinessOSApiClient } from "@businessos/api-client";
 import type { TransferArrival,TransferMissing,TransferDetail,TransferPage,TransferOptions,TransferHistory,TransferStock,TransferReceipt,TransferSummary } from "@businessos/api-contracts";
 import styles from "../../workspace.module.css";
 import local from "./transfers.module.css";
+import { TransferBarcode } from "./transfer-barcode";
 
 type Access={workspaceContextVersion:number;csrfToken:string};
 type Write=(client:BusinessOSApiClient,access:Access)=>Promise<TransferReceipt>;
@@ -31,6 +32,7 @@ function Snapshot({stock}:{stock:TransferStock}){
 export function TransferDesk({initialId}:{initialId?:string}){
   const [page,setPage]=useState<TransferPage>(),[opts,setOpts]=useState<TransferOptions>();
   const [detail,setDetail]=useState<TransferDetail>(),[history,setHistory]=useState<TransferHistory>();
+  const [contextVersion,setContextVersion]=useState<number>();
   const [tag,setTag]=useState(""),[routeId,setRoute]=useState("");
   const [draft,setDraft]=useState<Record<string,string>>({});
   const [busy,setBusy]=useState(true),[offline,setOffline]=useState(false),[stale,setStale]=useState(false);
@@ -41,7 +43,7 @@ export function TransferDesk({initialId}:{initialId?:string}){
   const filterRef=useRef<TransferSummary["state"]|undefined>(undefined);
   const heading=useRef<HTMLHeadingElement>(null),alert=useRef<HTMLParagraphElement>(null);
   const clear=useCallback(()=>{
-    scope.current="";current.current=undefined;routeRef.current="";setRoute("");setPage(undefined);setDetail(undefined);
+    setContextVersion(undefined);scope.current="";current.current=undefined;routeRef.current="";setRoute("");setPage(undefined);setDetail(undefined);
     setHistory(undefined);setDraft({});setPending(undefined);setOpts(undefined);setTag("");setNotice("");
   },[]);
   const load=useCallback(async(write?:Write,cursor?:string,older?:string,more?:string)=>{
@@ -83,7 +85,7 @@ export function TransferDesk({initialId}:{initialId?:string}){
         });
         const [record,facts]=await Promise.all([reader.getStockTransfer(transfer,access),client.getTransferHistory(transfer,{cursor:older},access)]);
         if(!live())return;
-        setDetail(record);setTag(etag);
+        setDetail(record);setTag(etag);setContextVersion(access.workspaceContextVersion);
         if(confirmed&&record.partial)setNotice("Receipt saved. "+record.lines.filter(l=>positive(l.outstanding))
           .map(l=>l.sku+" has "+l.outstanding+" "+l.unit+" outstanding.").join(" "));
         setHistory(prev=>older&&prev?{...facts,items:[...prev.items,...facts.items]}:facts);
@@ -188,6 +190,7 @@ export function TransferDesk({initialId}:{initialId?:string}){
     }
   };
   const receive=detail?.allowedActions.includes("RECEIVE");
+  const leg=receive?"RECEIVE":detail?.allowedActions.includes("PICK")?"PICK":undefined;
   const missing=detail?.allowedActions.includes("EXCEPTION");
   useNavigationGuard(() => (!pending && !Object.values(draft).some(Boolean)) ||
     window.confirm("Leave this transfer? Check pending requests before entering quantities again."));
@@ -251,9 +254,13 @@ export function TransferDesk({initialId}:{initialId?:string}){
           <p className={local.meta}>Checked {time(detail.checkedAt)} / Version {detail.version}</p>
           {detail.state==="IN_TRANSIT"&&<p>Stock in transit is unavailable at both branches until accepted.</p>}
           {detail.state==="EXCEPTION"&&<p>{detail.lines.some(l=>positive(l.outstanding))?"Keep damage separate. Account for outstanding items before manager review.":"All items accounted for. Review the discrepancy before closing."}</p>}
+          {leg&&contextVersion!==undefined&&<TransferBarcode key={[contextVersion,detail.id,detail.version,leg].join(":")}
+            detail={detail} leg={leg} workspaceContextVersion={contextVersion} disabled={blocked}
+            onDenied={()=>{clear();setError("Access changed. Refresh and check both branches with your Owner.");}}
+            onConflict={()=>{setStale(true);setError("The transfer or stock changed. Refresh transfers and check the lines again.");}}/>}
           {receive&&<><label>Delivery reference<input id="reference" value={draft.reference??""} maxLength={48} disabled={disabled}
             onChange={e=>setDraft({...draft,reference:e.target.value})}/></label><p>Inspect each item. Leave unreceived quantities blank.</p></>}
-          {detail.lines.map(l=><div className={local.line} key={l.lineId}>
+          {detail.lines.map(l=><div className={local.line} key={l.lineId} id={"pick-"+l.lineId} tabIndex={leg==="PICK"?-1:undefined}>
             <strong>{l.sku} / {l.requested} {l.unit} requested</strong>{positive(l.picked)&&<p>Picked {l.picked} {l.unit}</p>}
             <dl>{[["Sent",l.dispatched],["Accepted",l.accepted],["Damaged",l.damaged],["Outstanding",l.outstanding]].map(([k,v])=>
               <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>

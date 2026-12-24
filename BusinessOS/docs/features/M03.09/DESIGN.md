@@ -190,3 +190,47 @@ Phase B would touch only the transfer domain and controller in apps/api/src/inve
 | BLOCKED | [Decision register](../M00.05/DECISIONS_LOG.md) governs Product/Domain item scope G-02/G-15, Finance costing G-03, Product live exceptions G-04, Platform capacity G-11, Privacy retention G-12, research G-16 and jurisdiction G-17. No live transfers, loss write-off, valuation or commercial claims authorized. |
 
 Stop at Phase A. Resume only M03.09 after explicit approval.
+
+## BC-03 transfer line verification
+
+23 December 2026 IST · Phase A · **PROPOSED, pending separate approval** · B03 / INV-004 / INV-AC4 / PROD-034-F
+
+[Updated M03.09 §1A](../../../prompts/Amibey_BusinessOS_v3_4_M02_Transition_Pack/prompts/M03/M03.09.md) · [Barcode plan](../../product/BARCODE_FLOW_PLAN.md#bc-03) · [Original approval](APPROVAL.md) · [Original verification](VERIFICATION.md)
+
+### Current implementation and boundary
+
+At 5f3c4ad with existing local barcode work, [TransferDesk](../../../apps/business-web/app/%28owner-auth%29/workspaces/inventory/transfers/desk.tsx) already supports the manual workflow. [TransferRead](../../../apps/api/src/inventory/transfer-read.ts) binds both ends and filters actions and stock fields. [StockTransfers](../../../apps/api/src/inventory/stock-transfers.ts) checks version, stock snapshot, authorization and command identity before posting. The missing step is checking a physical item label against the current transfer line. This addendum preserves M03.09-A and its evidence. It depends on the existing [catalog resolver](../../../apps/api/src/catalog-products/service.ts) and [shared barcode field](../../../packages/ui-web/src/barcode-lookup.tsx).
+
+### Operator experience
+
+| Leg | Who and when | Successful check and separate next action |
+| --- | --- | --- |
+| Source | Authorized picker, APPROVED, PICK allowed | Show the source label above the field. Match the exact SKU to the approved line, identify requested quantity and unit, and provide a keyboard link to the line. The operator still checks the entire pick and confirms it separately. Dispatch remains a later explicit action. |
+| Destination | Authorized receiver, IN_TRANSIT or EXCEPTION, RECEIVE allowed, positive line remainder | Show the destination label and the matched SKU, unit and outstanding quantity. Offer focus on its Accepted field. Preserve any existing delivery reference and accepted or damaged drafts. The operator inspects the delivery, enters quantities and confirms the receipt separately. |
+
+- Use one standalone scan or typed-code field in the existing detail panel. Keep manual lines available without a scanner. Enter checks a label only. Repeated checks replace the result and leave all quantities unchanged. No unit increments, case conversions, proof of physical site, automatic submission or mandatory scan. A label identifies a variant. The authorized transfer fixes the site.
+- Use existing ADS styles, a visible leg and location, text feedback, announced loading, match and error states, keyboard focus and responsive reflow. Keep focus ready for another scan. Clear the match on edits or context changes. Ignore superseded responses. Disable lookup while offline, stale, saving or awaiting a command retry. Never restore an old match after refresh. A mismatch clears the prior result and directs the operator to recheck the label or inspect lines manually. Discard restricted details on access loss.
+- No scanning on request, approval, dispatch, cancellation, closed transfers or Owner oversight alone. Existing manager review, exception handling, history and Owner visibility stay intact.
+
+### Read contract and stock integrity
+
+1. Add typed GET `/api/v1/stock-transfers/{id}/lookup/barcode?leg=PICK&code=00017` to the [controller](../../../apps/api/src/inventory/transfer-controller.ts), [OpenAPI](../../../packages/api-contracts/openapi.json) and generated contracts and client. Require a transfer UUID, leg PICK or RECEIVE and one full BC-02 code of 1–48 visible ASCII characters without spaces. Preserve leading zeroes and normalize with barcodeQuery. Reject arrays, extra fields and route, tenant or location overrides.
+2. Reuse the scoped cookie session, workspace revision, active membership, paired branch grants, configured route and location bindings, enabled and accepting policy, action checks and dispatcher/receiver separation. Validate the requested leg against [current transitions](../../../apps/api/src/inventory/transfer-model.ts). A caller cannot use a leg to switch sites or gain stock or catalog read access.
+3. Resolve one active tenant primary or alternate code internally. Require one eligible transfer line with matching variant, SKU, unit, scale and one-piece policy. Check the current transfer snapshot and reject stock mismatches. At pick check source availability against the request. At receipt compute dispatched less accepted less damaged using scaled quantities. A missing report does not reduce outstanding units. Exclude settled lines.
+4. Return a closed match, for example `{"lineId":"00000000-0000-4000-8000-000000000017","leg":"PICK","version":2}`. Derive the display from the matching authorized detail only. Compare transfer, workspace, version and leg before showing it. A check never refreshes the write ETag or authorizes a command. Return 400 for malformed queries, 401/403 for authentication or action denial, a uniform 404 for inaccessible resources or unmatched, retired, ambiguous, unrelated or exhausted labels, 409 for stale state or stock conflicts and existing 429/503 responses for throttling or unavailability. Refresh on conflict. Do not reveal a different branch, catalog object, balance or raw code in errors, logs or telemetry.
+5. Retain the existing POST pick, dispatch and receive commands, with CSRF, expectedVersion, If-Match, original delivery reference and idempotency key on exact retry. Recheck permissions and stock under existing locks. Pick allocates, dispatch posts the source issue once and only accepted receipts post destination stock. Damaged goods remain segregated. Keep in-transit units unavailable at both ends. An uncertain command uses its existing retry path. A later physical delivery uses a new reference.
+
+### Verification and recovery
+
+Planned after approval using [synthetic transfer fixtures](../../../tests/transfers/fixture.mjs) and the commands in section 9. No new test results are claimed here.
+
+| Case | Planned proof |
+| --- | --- |
+| TR09-BC03-A | Native and browser checks of primary and alternate labels at source and destination, repeat scans, manual fallback, fractional input, draft preservation, fresh and stale results. Verify no commands, movements, allocations or events from scanning. Compare with the manual control. |
+| TR09-BC03-B | Test another tenant, wrong branch or leg, revoked grant, dispatcher receiving, malformed input, unknown and excluded variants, closed and exhausted lines including one settled line in a still open transfer. Inspect payload and UI for restricted stock data. |
+| TR09-BC03-C | Dispatch 5, accept 3, verify 2 open, then accept 1 and segregate 1 damaged. Replay dispatch and receipt, race two final receipts and reject over-receipt. Assert one issue of 5, accepted receipts totalling 4, one segregated unit and zero outstanding. Reconcile movements, commands and outbox. |
+| Regression | Run TR09-01 through TR09-08 plus new barcode tests, typed contract checks, builds, lint, typecheck and security checks. Measure query and browser timing. Check desktop, tablet, mobile, keyboard, focus, reduced motion, reflow, offline recovery and retry. Report simulated input separately from physical hardware. |
+
+**Operations and rollback.** Reuse the tenant code index, bounded transfer lines (up to 25 in current fixtures), existing transaction limits, no-store responses, rate limits and redacted request telemetry. One lookup per explicit submission. Measure contention on the existing balance snapshot path and watch for conflict, timeout and throttle rates. No new persistence, migrations, background work, events, provider or entitlement. Restore manual-only entry first, then retire the additive lookup after clients roll back. Preserve every command receipt, draft under active review, movement and discrepancy. Reconcile uncertain postings through history before retrying. Escalate confirmed posting errors through the existing correction policy.
+
+**Decision.** Existing ADR-003/004/005/010 and [ADR-024](../../adr/ADR-024.md) remain in force. The [prior approval](APPROVAL.md) covers the original transfer design. M03.09 §1A and Phase A require separate human approval for this synthetic BC-03 change before code. Independent Security and Inventory Engineering review and human authorization remain required before merge. Live exception policy, deployment and other work items are outside this decision.

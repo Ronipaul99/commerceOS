@@ -15,5 +15,9 @@ Each prompt asks for exact design specs, domain invariants, migration, OpenAPI, 
 ## v3.4 product direction and revision
 Read master §0.2 and each prompt’s §1A operational acceptance. Preserve complete feature contracts, human/system split, routine action and adverse recovery checks. Capture usability measures or NOT_RUN. Never replace the full technical design with a simplified UI. New behavior requires an approved delta; planning/assurance/deferred work retains its original limits.
 
+## Barcode workflow checks
+
+For a linked §1A item, read its [BC adjustment](../../docs/product/BARCODE_FLOW_PLAN.md#prompt-coverage). In design identify the actor, code type, permitted scope, resolved identity, manual path and exact command that changes state. Separate the original contract from any pending delta. Preserve the original gates. For authorized behavior test wrong and repeated scans, manual parity and failure recovery, then record actual device evidence separately from simulated input. An earlier item retains its evidence and status pending separate change approval.
+
 ## Checkpoint adoption
 Use the [transition specification](../../docs/transition/M02_TRANSITION_SPECIFICATION.md) for existing M00–M02 work. Retain original exact feature contracts, preserve status history, and require approved delta and applicable regression evidence. Never interpret migration as permission to execute later prompts.

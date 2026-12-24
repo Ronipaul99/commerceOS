@@ -1,7 +1,8 @@
 import { useRef,useState } from "react";
-import type { GoodsReceiptInput,GoodsReceiptLineInput,ReceivingOrder,ReceivingOrderLine } from "@businessos/api-contracts";
+import type { ReceiptBox,GoodsReceiptInput,GoodsReceiptLineInput,ReceivingOrder,ReceivingOrderLine } from "@businessos/api-contracts";
 import { Panel } from "@businessos/ui-web";
 import { display } from "../purchase-orders/editor";
+import {useLabelPrint} from "./print";
 import css from "../purchase-orders/orders.module.css";
 import { quantity,units } from "./quantity";
 
@@ -20,11 +21,16 @@ function split(item:ReceivingOrderLine,row:Draft):GoodsReceiptLineInput|undefine
     ...(row.inspectionNote.trim()?{inspectionNote:row.inspectionNote.trim()}:{}),
     ...(row.lotReference.trim()?{lotReference:row.lotReference.trim()}:{})};
 }
-export function Inspection({order,disabled,submit,dirty,cancel}:{
-  order:ReceivingOrder;disabled:boolean;submit:(body:GoodsReceiptInput)=>void;dirty:()=>void;cancel:()=>void
+export function Inspection({order,disabled,submit,dirty,cancel,box,assign}:{
+  order:ReceivingOrder;disabled:boolean;box?:ReceiptBox;assign:(body:GoodsReceiptInput)=>void;
+  submit:(body:GoodsReceiptInput,checked:string,reason:string)=>void;dirty:()=>void;cancel:()=>void
 }) {
-  const [rows,update]=useState<Record<string,Draft>>({});
-  const [locationId,destination]=useState(order.locations.length===1?order.locations[0]!.id:"");
+  const {print,sheet}=useLabelPrint();
+  const [checked,verify]=useState(""),[reason,explain]=useState("");
+  const [rows,update]=useState<Record<string,Draft>>(()=>Object.fromEntries(
+    box?.lines.map(l=>[l.variantId,{...empty,received:l.quantity}])??[]));
+  const locations=order.locations.filter(l=>!box||box.locationIds.includes(l.id));
+  const [locationId,destination]=useState(locations.length===1?locations[0]!.id:"");
   const [deliveryReference,delivery]=useState("");
   const [invoiceReference,invoice]=useState("");
   const [term,search]=useState("");
@@ -32,9 +38,10 @@ export function Inspection({order,disabled,submit,dirty,cancel}:{
   const [review,preview]=useState<GoodsReceiptInput>();
   const scan=useRef<HTMLInputElement>(null);
   const heading=useRef<HTMLHeadingElement>(null);
-  const selected=order.lines.filter(item=>rows[item.variantId]);
+  const items=order.lines.filter(item=>!box||box.lines.some(l=>l.variantId===item.variantId));
+  const selected=items.filter(item=>rows[item.variantId]);
   const find=term.trim().toUpperCase();
-  const options=order.lines.filter(l=>l.open!=="0" && !rows[l.variantId] &&
+  const options=items.filter(l=>l.open!=="0" && !rows[l.variantId] &&
     [l.sku,l.label,l.barcode].some(v=>v?.toUpperCase().includes(find)));
   function change(id:string,delta:Partial<Draft>) {
     dirty();update(old=>({...old,[id]:{...empty,...old[id],...delta}}));
@@ -45,6 +52,16 @@ export function Inspection({order,disabled,submit,dirty,cancel}:{
     search("");say(item.sku+(rows[item.variantId]?" already added. Check the quantity.":" added."));
     requestAnimationFrame(()=>document.getElementById("received-"+item.variantId)?.focus());
   }
+  const mismatch=box?.lines.some(p=>!review?.lines.some(l=>l.variantId===p.variantId&&l.received===p.quantity));
+  const summary=box&&<div className={css.totals}>
+    <strong>{box.source==="SUPPLIER"?"Supplier carton":box.source==="DOCK"?"Dock carton":"Planned carton"} · {box.code}</strong>
+    <span>Expected at PO cost · INR {display(box.totalMinor,order.exponent)}</span>
+    {box.lines.map(line=>{
+      const item=items.find(i=>i.variantId===line.variantId)!;
+      return <small key={line.variantId}>{item.sku} · Expected {line.quantity} {item.unit} × INR {display(item.unitCostMinor,order.exponent)} = INR {display(line.extensionMinor,order.exponent)} · Ordered {item.ordered} · Open {item.open}</small>;
+    })}
+    <small>Supplier prices unavailable. Check differences against the supplier bill. Use a distinct delivery reference for each box.</small>
+  </div>;
   if(review) return <div onKeyDown={e=>{if(!disabled && e.key==="Escape")preview(undefined);}}><Panel className={css.stack}>
     <h2 ref={heading} tabIndex={-1}>Review delivery</h2>
     <p>{order.locations.find(l=>l.id===locationId)?.name} · {deliveryReference} {invoiceReference && "· Invoice "+invoiceReference}</p>
@@ -58,25 +75,37 @@ export function Inspection({order,disabled,submit,dirty,cancel}:{
         <div><small>Still due</small>{quantity(units(item.open)-units(line.received))}</div>
       </article>;
     })}
+    {summary}
+    {box?<fieldset disabled={disabled} className={css.stack}>
+      {sheet}
+      {box.source==="DOCK"&&<button onClick={()=>print(box.code,order.number+" · Carton",1)}>Print carton label</button>}
+      <label>Recheck carton label<input value={checked} autoComplete="off" onChange={e=>verify(e.target.value)}/></label>
+      <small role="status">{checked.toUpperCase()===box.code?"Label matches.":"Scan or type the applied label again before posting."}</small>
+      {mismatch&&<label>Explain missing or different quantities<input maxLength={240} required value={reason} onChange={e=>explain(e.target.value)}/></label>}
+    </fieldset>:<div className={css.actions}>
+      <button disabled={disabled} onClick={()=>assign(review)}>Assign new carton label</button>
+      <small>Optional for unplanned boxes only. This reserves a code without posting stock.</small>
+    </div>}
     <p>Posting is permanent. Keep damaged and rejected goods separate until a different manager reviews them.</p>
     <div className={css.actions}>
       <button disabled={disabled} onClick={()=>preview(undefined)}>Edit inspection</button>
-      <button disabled={disabled} data-variant="primary" onClick={()=>submit(review)}>Confirm receipt</button>
+      <button disabled={disabled||!!box&&(checked.toUpperCase()!==box.code||!!mismatch&&!reason.trim())} data-variant="primary" onClick={()=>submit(review,checked,mismatch?reason.trim():"")}>Confirm receipt</button>
     </div>
   </Panel></div>;
   return <Panel className={css.stack}>
     <h2>Delivery details</h2>
+    {summary}
     <fieldset disabled={disabled} className={css.stack} onChange={dirty}>
       <div className={css.grid}>
         <label>Receive at<select value={locationId} onChange={e=>destination(e.target.value)}>
-          <option value="">Choose location</option>{order.locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
+          <option value="">Choose location</option>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
         </select></label>
-        <label>Delivery reference<input required maxLength={80} value={deliveryReference} onChange={e=>delivery(e.target.value)}/></label>
+        <label>Delivery reference<input id="delivery-reference" required maxLength={80} value={deliveryReference} onChange={e=>delivery(e.target.value)}/></label>
         <label>Invoice reference (optional)<input maxLength={80} value={invoiceReference} onChange={e=>invoice(e.target.value)}/></label>
       </div>
       <form className={css.actions} onSubmit={e=>{
         e.preventDefault();
-        const hits=order.lines.filter(l=>find && (l.sku.toUpperCase()===find || l.barcode?.toUpperCase()===find));
+        const hits=items.filter(l=>find && (l.sku.toUpperCase()===find || l.barcode?.toUpperCase()===find));
         if(hits.length===1) add(hits[0]!);
         else {say(hits.length?"Multiple matches. Choose the correct line.":"No exact match. Search or choose a line below.");scan.current?.select();}
       }}>

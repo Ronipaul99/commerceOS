@@ -35,3 +35,18 @@ Invoice reference and note use existing tenant- and bill-bound sealing. Keyed di
 ## Rollout and recovery
 
 Use BUSINESSOS_SUPPLIER_BILLS_FIXTURE_UI only with the synthetic workspace, supplier, PO, receipt, inventory and adjustment flags. Disable entry and bill writes to roll back. Keep migration 34, journal, links, receipts, lookup and sealing keys. Drain signed verification jobs. Check outbox, inbox and dead-letter evidence against the bill ID and linked order before replay. Never recreate a bill to repair a job. Restore a matched backup in isolation, reconcile draft totals per currency, unique invoice keys and receipt associations, and require financial/security review before reopening. Prefer a forward correction. No deletion, automatic credit, transfer or stock reversal.
+
+## BC-05 · Supplier bill regression
+
+24 December 2026 IST · M04.04 / PUR-003 / PROD-034 B04 and B10 · [Approval and design](DESIGN.md#bc-05-supplier-bill-regression) · [Test results](VERIFICATION.md#bc-05-supplier-bill-verification)
+
+The [v3.4 task](../../../prompts/Amibey_BusinessOS_v3_4_M02_Transition_Pack/prompts/M04/M04.04.md) requires proof that a scan cannot authorize a financial change. The [carton workflow](../../product/BARCODE_FLOW_PLAN.md#bc-05) identifies M04.04 as regression coverage for receiving. The change adds two test files to this work item and preserves existing acceptance evidence.
+
+| File | Purpose |
+| --- | --- |
+| [carton-billing.test.mjs](../../../tests/supplier-bills/carton-billing.test.mjs) | SB05 exercises the actual NestJS routes with PostgreSQL. Compare saved costs, quantities, receipt links, journal count and outbox count before and after scanning, receiving, previewing and explicitly saving drafts. Include cross-tenant denial, revoked positions, CSRF, stale versions, forbidden overrides, retry, duplicate reference, a disputed draft and a clean match. |
+| [carton-browser.test.mjs](../../../tests/supplier-bills/carton-browser.test.mjs) | SB06 follows the synthetic owner from supplier scan to posted receipt, supplier invoice comparison and outstanding draft. Reopen the receipt and bill, then verify the PO source. Check keyboard access, visible focus, narrow reflow and automatic prefill without assuming a supplier total. |
+
+**Existing ownership.** [Receipt posting](../../../apps/api/src/goods-receipts/service.ts) rejects extra amount fields. The [invoice editor](../../../apps/business-web/app/%28owner-auth%29/workspaces/supplier-bills/editor.tsx) seeds received quantities and PO prices from the authorized GRN handoff. [Bill source and capture](../../../apps/api/src/supplier-bills/service.ts) read the current PO and linked physical quantities and run the [server comparison](../../../apps/api/src/supplier-bills/model.ts) on each preview and save. The [review screen](../../../apps/business-web/app/%28owner-auth%29/workspaces/supplier-bills/comparison.tsx) distinguishes stated and calculated amounts, review reasons and original documents. An authorized entry may record a price difference for review. It cannot change the PO, stock cost or payment status.
+
+**Impact and rollback.** No production file, migration, OpenAPI operation, client, screen, permission, event or dependency changed. Withdraw the new tests independently if necessary and retain the evidence. There is no database rollback. If a future regression is detected, stop affected bill writes, reconcile the PO, GRN, supplier reference, draft and verification event, and preserve the original records for review. Never repeat stock receipt or infer payment to repair a discrepancy.

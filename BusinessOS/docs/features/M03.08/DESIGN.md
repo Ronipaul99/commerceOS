@@ -144,3 +144,39 @@ Proposed new files include the inventory count domain and controller files, one 
 | BLOCKED | Human approval of M03.08-A is required before implementation. Separate Security and Inventory Engineering review, human merge approval, approved live exception policies, external validation and RG2 remain open. G-02/G-15 gate item expansion, G-04 gates live policies, G-16 gates external claims, G-17 gates jurisdiction-specific effects and G-18 gates any future change in tooling or provider choices. [Decision register](../M00.05/DECISIONS_LOG.md) |
 
 Phase A ends at this proposal. Resume M03.08 after explicit design approval.
+
+## BC-03 blind count barcode workflow
+
+**M03.08 only · 23 December 2026 IST · HIGH · Phase A proposal**
+
+[Amibey v3.4 §1A](../../../prompts/Amibey_BusinessOS_v3_4_M02_Transition_Pack/prompts/M03/M03.08.md) · [BC-03](../../product/BARCODE_FLOW_PLAN.md#bc-03) · [Screen plan](../../design/SCREEN_PLAN.md#barcode-interactions-for-design-review) · B03 / INV-004 / PROD-034. The [prior approval](APPROVAL.md) covers the original text above. The [M03.07 decision](../M03.07/APPROVAL.md) covers adjustment selection. This addendum needs its own approval. Preserve earlier evidence and tracker history.
+
+### Current implementation and boundary
+
+The [count desk](../../../apps/business-web/app/%28owner-auth%29/workspaces/inventory/counts/desk.tsx) already supports manual quantities, partial resume, independent verification, recount and supervisor approval. [Blind detail](../../../apps/api/src/inventory/count-read.ts) exposes the assigned lines and the actor’s own quantities. [Count commands](../../../apps/api/src/inventory/stock-counts.ts) lock and version the session, authorize the participant, validate precision, persist an idempotent SAVE receipt and separate saving from posting. The [catalog lookup](../../../apps/api/src/catalog-products/service.ts) returns full product detail to an Owner. Counters need only a line within their own count. No expansion of catalog permissions or stock visibility is proposed.
+
+### Experience and permissions
+
+1. An assigned counter during OPEN or the independent verifier during SECOND_COUNT can use the existing full or cycle roster. Show branch, location, round, mode and progress. Default to **Find item** on entry or context change. Use the shared labelled scan field with typed entry and Enter. Highlight the permitted SKU, unit and own tally without saving. Keep the manual line forms and explicit zero entry. Owners and supervisors retain their existing screens.
+2. **Count units** requires an explicit choice. Each accepted unit scan adds one to that operator’s saved observation, starting from zero if uncounted. Limit automatic addition to known individual units (EA, scale zero). Preserve the one-piece maximum of one. For measured or unrecognized units select the line and require manual quantity. No carton conversion or inferred contents. Announce the confirmed tally, retain scan focus while active and distinguish pending, unsaved, rejected and confirmed entries. No global key capture.
+3. Preserve unsaved edits. Require resolution before tallying. Correct an observation deliberately with the existing quantity field and Save, including zero. Keep Submit separate and unavailable during unresolved work. A scan cannot submit, approve, post a movement or alter quarantine or reservations. Disagreement and intervening stock changes retain the existing recount, supervisor limit, ETag and journal rules.
+4. Serialize rapid input within the current assignment. Give each deliberate tally a new operation ID. Never treat a transport retry as another scan. Pause on ambiguous delivery, offline, contention or version conflict. Recover the original receipt with the identical key and payload where necessary, then refresh the blind detail. Never rebase an old increment onto a newer tally. Drop stale lookup responses on edits, mode or context changes. No background offline posting. Require a fresh decision for any unconfirmed physical units.
+
+### Contracts and consistency
+
+- Add a typed, read-only GET /api/v1/inventory/counts/{id}/lookup/barcode?code=00017 to the [count controller](../../../apps/api/src/inventory/count-controller.ts), [OpenAPI](../../../packages/api-contracts/openapi.json) and generated client. Return only lineId, round, version and unit-tally eligibility. Bind the cookie session and workspace revision to the assigned actor, active location, count, round, policy and editable phase using [count access](../../../apps/api/src/inventory/count-access.ts). Derive scope from the session and count. Accept one exact BC-02 label, preserving leading zeroes. Use a catalog-owned internal resolver for a single active primary or alias in this tenant, then require one corresponding active line in this round. No catalog payload, expected quantities, other tally, balance, variance or approval fields in the response.
+- Validate closed input. Reject malformed codes with 400, use a neutral miss for unknown, ambiguous, retired or out-of-roster labels, and preserve existing authorization, stale version, throttling and unavailable responses. Never expose another site’s match. Suppress raw codes in logs. Keep existing no-store headers, query bounds and rate limits.
+- Tally only when the returned round and version agree with the current blind view. Reuse PUT /api/v1/inventory/counts/{id}/lines/{lineId} with the exact next quantity as a decimal string, expectedVersion, CSRF, workspace revision and one idempotency key. For example, two confirmed unit scans from an uncounted line save 1 then 2. Replaying the second save returns its original receipt. Manual entry uses the same contract. The existing locked server save validates the line and count version and rejects stale competing writes. Re-read after confirmation before processing the next unit.
+- No new tables, backfill, ledger command, event, worker, policy, dependency or provider. Reuse the tenant code index, bounded current-round lines, stock_count_commands and original transaction, audit and recovery rules. No changes to product listing, receiving, adjustments, transfers or POS.
+
+### Verification, recovery and decision
+
+| Case | Required proof in tests/counts |
+| --- | --- |
+| CNT08-BC03-A | Primary and alternate lookup leave counts and ledger unchanged. Two real input events yield two units. A lost response followed by the same retry yields one effect. Manual correction and resume preserve the saved tally. Test fractional units, zero, one-piece limits and rapid input. |
+| CNT08-BC03-B | Tenant A/B, wrong site, missing line, inactive code, role revocation, concurrent sessions, independent verifier, stale round and conflicting writes. Inspect actual HTTP payloads and UI for blind data leakage. No silent overwrite or duplicate posting. |
+| CNT08-BC03-C | Existing end-to-end count, intervening issue, recount, supervisor approval, posting replay and fault recovery. Check desktop, tablet, mobile, keyboard, reduced motion, focus, reflow and retry. Measure local timing and separate simulated input from device evidence. Verify lint, types, build, contracts, database, security and load checks. |
+
+**Rollback.** Stop scan input, reconcile uncertain receipts, return to the preceding manual count UI and retire only the additive lookup after clients roll back. Preserve saved observations, permissions, command receipts and all stock history. Review discrepancies through the existing recount or authorized correction workflow.
+
+**Decision.** Pending human approval for synthetic implementation and verification of this M03.08 delta. ADR-024 and existing G-04, RG2 and release boundaries stand. Security and Inventory Engineering review is required before merge. No live policies or later work items are authorized.

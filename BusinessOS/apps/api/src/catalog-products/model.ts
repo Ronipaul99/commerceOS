@@ -97,6 +97,14 @@ export function productInput(input: unknown): ProductInput {
   };
 }
 
+export function barcodeQuery(query: Record<string, unknown>): string {
+  const { code } = query;
+  if (Object.keys(query).length !== 1 || typeof code !== "string" || !/^[!-~]{1,48}$/.test(code)) {
+    invalid("code");
+  }
+  return code.toUpperCase();
+}
+
 export function listQuery(query: Record<string, unknown>) {
   const { limit = "25", cursor, categoryId, status: filter, q, tag } = query;
   if (Object.keys(query).some(key => !["limit", "cursor", "categoryId", "status", "q", "tag"].includes(key))) invalid("query");
@@ -120,4 +128,20 @@ export function validateVariant(category: Category, value: VariantInput) {
 export function assertTransition(previous: ProductStatus, next: ProductStatus) {
   if (previous === next || (previous === "DRAFT" && next === "ACTIVE") || (previous === "ACTIVE" && next === "ARCHIVED")) return;
   return conflict("CATALOG_STATUS_CONFLICT", "This catalog status change is unavailable.");
+}
+
+export function aliasInput(input: unknown) {
+  const value = record(input, "barcodes", ["variantId", "aliases"]);
+  if (!Array.isArray(value.aliases) || value.aliases.length > 8) return reject("aliases", "Use up to eight alternate barcodes.");
+  const aliases = value.aliases.map((entry: unknown) => {
+    const code = text(entry, "aliases", 48);
+    if (!/^[!-~]+$/.test(code) || /^AMV-/i.test(code)) {
+      reject("aliases", "Use a manufacturer code without spaces or the reserved AMV- prefix.");
+    }
+    return code;
+  }).sort();
+  if (new Set(aliases.map(code => code.toUpperCase())).size !== aliases.length) {
+    reject("aliases", "Use each alternate barcode once.");
+  }
+  return { variantId: identifier(value.variantId, "variantId"), aliases };
 }

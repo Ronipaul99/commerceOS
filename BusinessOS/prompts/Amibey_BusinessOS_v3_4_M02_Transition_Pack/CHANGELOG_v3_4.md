@@ -8,3 +8,8 @@
 
 ### M02 transition supplement (same v3.4 product version)
 Added checkpoint-specific entry point, sync/reconciliation prompts, 27-item review matrix and conditional preflight to all 123 prompts. No new scope, runtime work, milestone or status changes.
+
+## 23 December 2026 · Barcode proposal v0.1.0
+
+- Added [BC-01 through BC-12](../../docs/product/BARCODE_FLOW_PLAN.md), a planning amendment to PROD-034 covering PO cartons, variants, stock, order fulfilment, POS and delivery tracking.
+- Linked 29 existing §1A prompt checks and their feature trace entries. Preserved all 123 IDs, exact contracts, queue, risk and approval gates, live status and historical evidence. Implementation and release decisions remain pending.

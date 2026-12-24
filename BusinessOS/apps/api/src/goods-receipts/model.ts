@@ -13,7 +13,7 @@ export type Result={id:string;number:string;orderId:string;orderNumber:string;br
   postedAt:string;progressAtPost:Progress;hasDiscrepancy:boolean;poVersion:number;receiptSequence:number;
   locationId:string;lines:OutputLine[]};
 
-function closed(value:unknown,fields:string[]) {
+export function closed(value:unknown,fields:string[]) {
   if (!value || typeof value!=="object" || Array.isArray(value) || Object.keys(value).some(k=>!fields.includes(k))) invalid("body");
   return value as Record<string,unknown>;
 }

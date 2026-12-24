@@ -177,3 +177,15 @@ Before this change, `submitPassword` in `apps/business-web/app/(owner-auth)/owne
 **Implementation and acceptance** · Update owner-auth service/controller, OpenAPI and generated client, gateway route allowlist, access forms, launcher checks and tests. Reuse the current identity schema and encrypted delivery pipeline. Check invalid, expired, throttled, replayed, concurrent, wrong-purpose and cross-browser requests, mismatched passwords, duplicate addresses, JWT refresh and revocation, Google callback failures and recovery. Exercise keyboard focus, mobile, tablet and desktop layouts. Independent engineering and security review remains required before merge.
 
 **Rollback** · Restore the previous web client before closing the new routes and reverting the API. Outstanding setup proofs expire and users can request another code. Preserve accounts, sessions and audit history. No schema change is required. [Verification evidence](../features/M02.01/VERIFICATION.md#signup-verification-and-sign-in-choices)
+
+### Post-checkpoint barcode screen review, 23 December 2026
+
+Planning only. The original 27 checkpoint dispositions remain unchanged. See [source inspection, proposed adjustments and rollback](../product/BARCODE_FLOW_PLAN.md#current-implementation-and-gaps) for the later screens.
+
+| Existing route and actor | Confirmed gap and proposed review |
+|---|---|
+| `/workspaces/products` · catalog editor · M03.02–03 | Variant barcode is optional and list search uses name, SKU and label. Review exact variant lookup, conflict handling and label assignment under BC-01–02. |
+| `/workspaces/inventory` and its adjustments, counts and transfers · authorized staff · M03.05, M03.07–09 | Review BC-03 for task-specific lookup and verification while retaining stock commands, blind counts and approvals. |
+| `/workspaces/purchase-orders` and `/workspaces/goods-receipts` · buyer and receiver · M04.02–03 | Existing receipt scan selects a matching PO line. Review carton identity, actual quantities, cost comparison and accepted-unit labels under BC-04–06. |
+
+Future fulfilment, POS and delivery screens stay with their original prompts. No runtime changes or checkpoint reruns are authorized by this entry.

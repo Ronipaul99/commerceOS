@@ -77,6 +77,82 @@ test("M03.03 Owner finds a variant, retries an upload and orders private images"
         await page.screenshot({ path: resolve(process.env.M0303_EVIDENCE_DIR, "gallery-" + width + ".png"), fullPage: true });
       }
     }
+    await verifyExactLookup(page, owner);
     t.diagnostic("Verified variant search, rejected scan recovery, keyboard reorder, persisted alt text and gallery reflow.");
   });
 });
+
+async function verifyExactLookup(page, owner) {
+  const draft = product(owner.category.id, [
+    variant("BOWL-L", {label:"Large",barcode:"000240",attributes:{width:"25"}}),
+    variant("BOWL-S", {label:"Small",barcode:"000241",attributes:{width:"15"}}),
+  ],{name:"Ceramic bowl"});
+  const created = (await owner.send("post","products",{body:draft}).expect(201)).body;
+  const path = "products/"+created.id;
+  const active = {...draft, status:"ACTIVE", variants:draft.variants.map(v=>({...v,status:"ACTIVE"}))};
+  await owner.send("put",path,{body:active,match:1}).expect(200);
+  await owner.send("put",path+"/barcodes",{body:{variantId:draft.variants[1].id,aliases:["Blue+17"]},match:2}).expect(200);
+  const button = name => page.getByRole("button",{name,exact:true});
+  const field = page.getByLabel("Scan or enter barcode",{exact:true});
+  const match = page.getByRole("group",{name:/Barcode match/});
+  const scan = async code => {
+    await field.fill("");
+    await field.pressSequentially(code);
+    await field.press("Enter");
+  };
+  await page.setViewportSize({width:1440,height:960});
+  await scan("blue+17");
+  await match.getByText("Small",{exact:true}).waitFor();
+  assert.equal(await match.count(),1);
+  assert.equal(await match.evaluate(el=>el.ownerDocument.activeElement === el),true);
+  const row = page.getByRole("row").filter({has:match});
+  assert.match(await row.innerText(),/BOWL-S/);
+  assert.match(await row.innerText(),/blue\+17/);
+  assert.match(await row.innerText(),/Primary · 000241/);
+  assert.match(await row.innerText(),/Alternate · Manufacturer/);
+  assert.match(await row.innerText(),/Width · 15/);
+  for (const width of [1440,768,390,320]) {
+    await page.setViewportSize({width,height:960});
+    assert.equal(await page.evaluate(()=>globalThis.document.documentElement.scrollWidth<=globalThis.innerWidth),true);
+    if (process.env.M0303_EVIDENCE_DIR && [1440,390].includes(width)) {
+      await page.screenshot({path:resolve(process.env.M0303_EVIDENCE_DIR,"barcode-"+width+".png"),fullPage:true});
+    }
+  }
+  await field.fill("240");
+  await button("Find variant").click();
+  await page.getByRole("alert").filter({hasText:"No active variant"}).waitFor();
+  assert.equal(await match.count(),0);
+  await field.fill("0".repeat(49));
+  await field.press("Enter");
+  await page.getByRole("alert").filter({hasText:"48 characters"}).waitFor();
+  await field.fill("000240");
+  await button("Find variant").click();
+  await match.getByText("Large",{exact:true}).waitFor();
+
+  // A result arriving after the operator starts a second scan cannot replace the newer selection.
+  const delayed = "**/lookup/barcode?code=000241";
+  let release;
+  const gate = new Promise(resolveGate => { release = resolveGate; });
+  await page.route(delayed, async route => {
+    const response = await route.fetch();
+    await gate;
+    await route.fulfill({response});
+  }, {times:1});
+  const sent = page.waitForRequest(delayed);
+  await scan("000241");
+  await sent;
+  await scan("000240");
+  await match.getByText("Large",{exact:true}).waitFor();
+  release();
+  await page.unrouteAll({behavior:"wait"});
+  assert.match(await match.innerText(), /Large/);
+  await button("Details").click();
+  const name = page.getByLabel("Product name",{exact:true});
+  await name.fill("Keep this draft");
+  const cancel = page.waitForEvent("dialog").then(dialog=>dialog.dismiss());
+  await scan("000241");
+  await cancel;
+  assert.equal(await name.inputValue(),"Keep this draft");
+  assert.equal(await match.count(),0);
+  assert.equal((await owner.send("get",path).expect(200)).body.version,3);
+}

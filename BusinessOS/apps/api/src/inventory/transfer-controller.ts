@@ -27,6 +27,10 @@ export class TransferController {
   list(@Req() req:ContractRequest,@Res({passthrough:true}) res:ServerResponse,@Query() q:Record<string,unknown>){
     return this.service.read(context(req,res,true),q,"list");
   }
+  @Get(":id/lookup/barcode")
+  lookupBarcode(@Req() req:ContractRequest,@Res({passthrough:true}) res:ServerResponse,@Param("id") id:string,@Query() q:Record<string,unknown>){
+    return this.service.lookupBarcode(context(req,res,true),id,q);
+  }
   @Get(":id/history")
   history(@Req() req:ContractRequest,@Res({passthrough:true}) res:ServerResponse,@Query() q:Record<string,unknown>,@Param("id") id:string){
     return this.service.read(context(req,res,true),q,"history",id);

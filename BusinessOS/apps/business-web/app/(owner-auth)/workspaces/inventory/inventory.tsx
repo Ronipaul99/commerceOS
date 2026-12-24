@@ -1,6 +1,7 @@
 "use client";
 import { useTaskShortcut } from "../navigation/workflows";
 import { TaskDialog } from "@businessos/ui-web";
+import { InventoryBarcodeLookup } from "./barcode-lookup";
 import { InventoryTabs } from "./tabs";
 
 import { NavigationContext, useNavigationGuard } from "../navigation/context";
@@ -227,6 +228,11 @@ export function Inventory({reservations=false,adjustments=false,movement,initial
           placeholder={journal?"Search SKU or reference":"Search SKU or unit"}/></label>
         {!journal && <Panel className={styles.panel} aria-labelledby="balances">
           <div className={styles.actions}><h2 id="balances">Stock balances</h2></div>
+          {branch && location && locationName && balances && !drawer && <InventoryBarcodeLookup
+            key={[context.access.workspaceContextVersion,branch.id,location,balances.checkedAt,disabled,offline,stale].join(":")}
+            client={api} workspaceContextVersion={context.access.workspaceContextVersion}
+            branchId={branch.id} locationId={location} site={branch.name+" / "+locationName}
+            disabled={disabled || stale || offline} onAccessChange={()=>void open()} />}
           {balances && !!balances.items.length && !balances.items.some(b=>matches(b.sku+" "+b.unit)) && <p role="status">No matching SKUs on this page.</p>}
           {balances && <>
             {!balances.items.length ? <EmptyState title="No stock recorded here.">Find a SKU to receive stock.</EmptyState> :

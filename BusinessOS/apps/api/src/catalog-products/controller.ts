@@ -6,7 +6,7 @@ import type { ContractRequest } from "../http/contract.js";
 import { requireExecutionContext, RequireScope } from "../http/scoped.js";
 import { CookieAuth } from "../security/http.js";
 import { workspaceRead } from "../workspaces/service.js";
-import { identifier, listQuery } from "./model.js";
+import { barcodeQuery, identifier, listQuery } from "./model.js";
 import { CatalogProductsService } from "./service.js";
 
 export function scope(request: ContractRequest) {
@@ -38,6 +38,13 @@ export class CatalogProductsController {
     return this.service.list(scope(request), listQuery(query));
   }
 
+  @Get("lookup/barcode")
+  async lookupBarcode(@Req() request: ContractRequest, @Query() query: Record<string, unknown>,
+    @Res({ passthrough: true }) response: ServerResponse) {
+    responseHeaders(response);
+    return this.service.lookupBarcode(scope(request), barcodeQuery(query));
+  }
+
   @Get(":productId")
   async get(@Req() request: ContractRequest, @Param("productId") id: string, @Query() query: Record<string, unknown>,
     @Res({ passthrough: true }) response: ServerResponse) {
@@ -47,12 +54,33 @@ export class CatalogProductsController {
     return product;
   }
 
+  @Get(":productId/barcodes")
+  async barcodes(@Req() request: ContractRequest, @Param("productId") id: string, @Query() query: Record<string, unknown>,
+    @Res({ passthrough: true }) response: ServerResponse) {
+    if (Object.keys(query).length) invalid("query");
+    const result = await this.service.barcodes(scope(request), identifier(id, "productId", true));
+    responseHeaders(response, result.version);
+    return result;
+  }
+
   @Post()
   @RequireIdempotency()
   async create(@Req() request: ContractRequest, @Body() body: unknown, @Query() query: Record<string, unknown>,
     @Res({ passthrough: true }) response: ServerResponse) {
     if (Object.keys(query).length) invalid("query");
     const result = await this.service.write(scope(request), { key: request.idempotencyKey!, requestId: request.requestId ?? randomUUID() }, body);
+    responseHeaders(response, result.version);
+    return result;
+  }
+
+  @Put(":productId/barcodes")
+  @RequireIdempotency()
+  async aliases(@Req() request: ContractRequest, @Param("productId") id: string, @Body() body: unknown,
+    @Query() query: Record<string, unknown>, @Res({ passthrough: true }) response: ServerResponse) {
+    if (Object.keys(query).length) invalid("query");
+    const result = await this.service.write(scope(request), {
+      key: request.idempotencyKey!, requestId: request.requestId ?? randomUUID(), ifMatch: request.headers["if-match"],
+    }, body, identifier(id, "productId", true), true);
     responseHeaders(response, result.version);
     return result;
   }

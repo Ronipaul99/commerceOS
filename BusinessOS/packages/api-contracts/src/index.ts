@@ -1111,6 +1111,27 @@ export type CatalogValidation = {
 
 export type ProductStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
 
+export type CatalogBarcodeMatch = {
+  "product": ProductDetail;
+  "variantId": string;
+  "kind": "PRIMARY" | "ALIAS";
+  "source": "MANUFACTURER" | "INTERNAL" | "LEGACY";
+};
+
+export type ProductBarcodeWrite = {
+  "variantId": string;
+  "aliases": Array<string>;
+};
+
+export type ProductBarcodes = {
+  "version": number;
+  "variants": Array<{
+  "variantId": string;
+  "review": boolean;
+  "aliases": Array<string>;
+}>;
+};
+
 export type ProductVariant = {
   "id": string;
   "sku": string;
@@ -1740,6 +1761,13 @@ export type CountSummaryPage = {
   "nextCursor": string | null;
 };
 
+export type CountBarcodeMatch = {
+  "lineId": string;
+  "round": number;
+  "version": number;
+  "canTally": boolean;
+};
+
 export type CountReceipt = {
   "countId": string;
   "state": "OPEN" | "SECOND_COUNT" | "IN_REVIEW" | "NEEDS_RECOUNT" | "POSTED" | "CANCELLED";
@@ -1920,6 +1948,12 @@ export type TransferSummary = {
   "lineCount": number;
   "updatedAt": string;
   "dispatchedAt": string | null;
+};
+
+export type TransferBarcodeMatch = {
+  "lineId": string;
+  "leg": "PICK" | "RECEIVE";
+  "version": number;
 };
 
 export type TransferDetail = {
@@ -2199,6 +2233,117 @@ export type PoLineInput = {
   "taxNote": string;
 };
 
+export type PlannedPoDraft = {
+  "cartons"?: Array<PoCartonInput>;
+  "branchId": string;
+  "supplierId": string;
+  "supplierVersion": number;
+  "policyVersion": number;
+  "pricingVersion": number;
+  "expectedDate": string;
+  "shipping": string;
+  "shippingMinor": string;
+  "lines": Array<PoLineInput>;
+};
+
+export type PlannedPoRevision = {
+  "cartons"?: Array<PoCartonInput>;
+  "branchId": string;
+  "supplierId": string;
+  "supplierVersion": number;
+  "policyVersion": number;
+  "pricingVersion": number;
+  "expectedDate": string;
+  "shipping": string;
+  "shippingMinor": string;
+  "lines": Array<PoLineInput>;
+  "reason": string;
+};
+
+export type PlannedPoDetail = {
+  "cartons"?: Array<PoCarton>;
+  "id": string;
+  "version": number;
+  "status": "DRAFT" | "APPROVED" | "PARTIALLY_CLOSED" | "CLOSED" | "CANCELLED";
+  "number": string;
+  "branchName": string;
+  "supplierName": string;
+  "expectedDate": string;
+  "totalMinor": string;
+  "currency": string;
+  "exponent": number;
+  "pricingVersion": number;
+  "policyVersion": number;
+  "branchId": string;
+  "supplierId": string;
+  "supplierVersion": number;
+  "supplierCode": string;
+  "paymentTerms": string;
+  "shipping": string;
+  "shippingMinor": string;
+  "canApprove": boolean;
+  "requiresChecker": boolean;
+  "currentVersion": number;
+  "lines": Array<{
+  "variantId": string;
+  "quantity": string;
+  "unitCostMinor": string;
+  "taxMinor": string;
+  "taxNote": string;
+  "sku": string;
+  "label": string;
+  "unit": string;
+  "scale": number;
+  "cancelled": string;
+  "remaining": string;
+  "totalMinor": string;
+}>;
+  "timeline": Array<{
+  "version": number;
+  "action": "CREATE" | "REVISE" | "APPROVE" | "CLOSE" | "CANCEL";
+  "status": "DRAFT" | "APPROVED" | "PARTIALLY_CLOSED" | "CLOSED" | "CANCELLED";
+  "reason": string;
+  "at": string;
+  "actorId": string;
+}>;
+};
+
+export type PoCartonLine = {
+  "variantId": string;
+  "quantity": string;
+};
+
+export type PoCartonInput = {
+  "cartonId"?: string;
+  "supplierRef"?: string;
+  "lines": Array<PoCartonLine>;
+};
+
+export type PoCarton = {
+  "cartonId": string;
+  "supplierRef"?: string;
+  "lines": Array<PoCartonLine>;
+  "code": string;
+  "eligibility": "DRAFT" | "READY" | "HISTORICAL" | "CLOSED" | "RECONCILE" | "UNAVAILABLE";
+  "printCount": number;
+};
+
+export type PoCartonPrintInput = {
+  "reason": string;
+};
+
+export type PoCartonPrint = {
+  "cartonId": string;
+  "version": number;
+  "code": string;
+  "printId": string;
+};
+
+export type PoCartonMatch = {
+  "cartonId": string;
+  "version": number;
+};
+
 export type PoDraft = {
   "branchId": string;
   "supplierId": string;
@@ -2363,6 +2508,94 @@ export type GoodsReceiptLineInput = {
   "damaged": string;
   "lotReference"?: string;
   "inspectionNote"?: string;
+};
+
+export type DockItem = {
+  "variantId": string;
+  "quantity": string;
+};
+
+export type DockInput = {
+  "locationId": string;
+  "lines": Array<DockItem>;
+};
+
+export type ReceiptExpectedLine = {
+  "variantId": string;
+  "quantity": string;
+  "extensionMinor": string;
+};
+
+export type ReceiptBox = {
+  "cartonId": string;
+  "code": string;
+  "source": "PLANNED" | "SUPPLIER" | "DOCK";
+  "orderId": string;
+  "poVersion": number;
+  "receiptSequence": number;
+  "locationIds": Array<string>;
+  "lines": Array<ReceiptExpectedLine>;
+  "totalMinor": string;
+};
+
+export type ReceiptScan = {
+  "state": "POSTED" | "OPEN";
+  "receiptId"?: string;
+  "preview"?: ReceiptBox;
+};
+
+export type BoxInspection = {
+  "receipt": GoodsReceiptInput;
+  "checkedCode": string;
+  "source": "PLANNED" | "SUPPLIER" | "DOCK";
+  "discrepancy"?: string;
+};
+
+export type BoxResult = {
+  "result": GoodsReceiptResult;
+  "alreadyPosted": boolean;
+};
+
+export type ReceiptLabelLine = {
+  "lineId": string;
+  "variantId": string;
+  "code"?: string;
+  "accepted": string;
+  "confirmed": string;
+  "remaining": string;
+  "pending": number;
+  "batchId"?: string;
+  "replacement": boolean;
+  "version": number;
+  "outcome": string;
+};
+
+export type ReceiptLabels = {
+  "lines": Array<ReceiptLabelLine>;
+  "canWrite": boolean;
+  "discrepancy"?: string;
+  "cartonCode"?: string;
+};
+
+export type ReceiptLabelInput = {
+  "lineId": string;
+  "action": "FLAG" | "EXISTING" | "PRINT" | "REPRINT";
+  "copies": number;
+  "sample"?: string;
+  "reason"?: string;
+};
+
+export type LabelConfirmation = {
+  "lineId": string;
+  "applied": number;
+  "sample"?: string;
+  "reason"?: string;
+};
+
+export type ReceiptLabelResult = {
+  "actionId": string;
+  "line": ReceiptLabelLine;
+  "replayed": boolean;
 };
 
 export type GoodsReceiptInput = {
